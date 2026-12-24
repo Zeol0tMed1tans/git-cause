@@ -187,6 +187,27 @@ pub fn write_eval_report(out: &mut impl Write, report: &EvalReport, json: bool) 
         c.selective_top1_precision * 100.0,
         b.selective_top1_precision * 100.0
     )?;
+    writeln!(
+        out,
+        "  head-to-head: {} win, {} loss, {} tie-hit, {} tie-miss",
+        report.cause_wins, report.blame_wins, report.ties_hit, report.ties_miss
+    )?;
+    if c.total > 0 {
+        let avg_ms = report.total_elapsed_ms / (c.total as u64);
+        writeln!(
+            out,
+            "  runtime: {} ms total ({avg_ms} ms/case)",
+            report.total_elapsed_ms
+        )?;
+    }
+    if !report.abstain_reasons.is_empty() {
+        let parts: Vec<String> = report
+            .abstain_reasons
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
+        writeln!(out, "  abstain reasons: {}", parts.join(", "))?;
+    }
 
     if !report.cases.is_empty() {
         writeln!(out, "\nPer-case results:")?;

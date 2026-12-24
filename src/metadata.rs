@@ -73,20 +73,39 @@ pub fn classify_commit(meta: &CommitMeta, breadth: DiffBreadth) -> CommitClassif
     }
 }
 
+/// Trailer source type for benchmark case mining.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MinedTrailerKind {
+    /// Explicit `Fixes:` trailer naming an introducing commit SHA.
+    Fixes,
+    /// `This reverts commit <sha>` trailer.
+    Revert,
+}
+
 /// Extracts ground-truth fix target revisions from `Fixes:` and `This reverts commit` trailers.
 ///
 /// Strictly for benchmark mining — never called by causal analysis on the fix commit itself.
 #[must_use]
 pub fn extract_fixes_targets(meta: &CommitMeta) -> Vec<String> {
-    let mut targets = Vec::new();
+    extract_fixes_targets_classified(meta)
+        .into_iter()
+        .map(|(sha, _)| sha)
+        .collect()
+}
+
+/// Extracts ground-truth fix targets paired with their trailer kind (`Fixes` vs `Revert`).
+///
+/// Supports `Fixes: <hex>`, `Fixes: commit <hex>`, and `Fixes: https://.../commit/<hex>`.
+/// Strictly for benchmark mining — never called by causal analysis on the fix commit itself.
+#[must_use]
+pub fn extract_fixes_targets_classified(meta: &CommitMeta) -> Vec<(String, MinedTrailerKind)> {
+    let mut targets: Vec<(String, MinedTrailerKind)> = Vec::new();
     let full = format!("{}\n{}", meta.subject, meta.body);
     for raw_line in full.lines() {
         let line = raw_line.trim();
         if let Some(rest) = strip_ascii_prefix_ignore_case(line, "fixes:") {
-            let token = rest.split_whitespace().next().unwrap_or("");
-            let cleaned = token.trim_matches(|c: char| !c.is_ascii_hexdigit());
-            if is_hex_rev(cleaned) {
-                push_unique(&mut targets, cleaned.to_ascii_lowercase());
+            if let Some(sha) = parse_fixes_sha(rest) {
+                push_unique_classified(&mut targets, sha, MinedTrailerKind::Fixes);
             }
         } else if let Some(rest) = strip_ascii_prefix_ignore_case(line, "this reverts commit ") {
             let token = rest
@@ -96,11 +115,46 @@ pub fn extract_fixes_targets(meta: &CommitMeta) -> Vec<String> {
                 .next()
                 .unwrap_or("");
             if is_hex_rev(token) {
-                push_unique(&mut targets, token.to_ascii_lowercase());
+                push_unique_classified(
+                    &mut targets,
+                    token.to_ascii_lowercase(),
+                    MinedTrailerKind::Revert,
+                );
             }
         }
     }
     targets
+}
+
+fn parse_fixes_sha(rest: &str) -> Option<String> {
+    let mut tokens = rest.split_whitespace();
+    let first = tokens.next()?;
+    let candidate = if first.eq_ignore_ascii_case("commit") {
+        tokens.next().unwrap_or("")
+    } else if let Some(sha) = extract_commit_sha_from_url(first) {
+        return Some(sha);
+    } else {
+        first
+    };
+    let cleaned = candidate.trim_matches(|c: char| !c.is_ascii_hexdigit());
+    if is_hex_rev(cleaned) {
+        Some(cleaned.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+fn extract_commit_sha_from_url(token: &str) -> Option<String> {
+    let (_, tail) = token.rsplit_once("/commit/")?;
+    let end = tail.find(['#', '?', ')', '/', '.']).unwrap_or(tail.len());
+    let sha = tail
+        .get(..end)?
+        .trim_matches(|c: char| !c.is_ascii_hexdigit());
+    if is_hex_rev(sha) {
+        Some(sha.to_ascii_lowercase())
+    } else {
+        None
+    }
 }
 
 fn is_hex_rev(s: &str) -> bool {
@@ -282,9 +336,13 @@ fn detect_cosmetic_message(subject: &str) -> bool {
     })
 }
 
-fn push_unique(items: &mut Vec<String>, item: String) {
-    if !items.contains(&item) {
-        items.push(item);
+fn push_unique_classified(
+    items: &mut Vec<(String, MinedTrailerKind)>,
+    item: String,
+    kind: MinedTrailerKind,
+) {
+    if !items.iter().any(|(existing, _)| existing == &item) {
+        items.push((item, kind));
     }
 }
 
@@ -329,15 +387,26 @@ mod tests {
             author_name: "Bob".to_owned(),
             timestamp: 1_700_000_000,
             subject: "fix: guard null".to_owned(),
-            body: "Fixes: deadbeef1234 (\"bad change\")\nThis reverts commit 0123456789abcdef0123456789abcdef01234567.\n".to_owned(),
+            body: "Fixes: deadbeef1234 (\"bad change\")\nFixes: commit 112233445566\nFixes: https://github.com/org/repo/commit/998877665544#diff-1\nThis reverts commit 0123456789abcdef0123456789abcdef01234567.\n".to_owned(),
         };
         let targets = extract_fixes_targets(&meta);
         assert_eq!(
             targets,
             vec![
                 "deadbeef1234".to_owned(),
+                "112233445566".to_owned(),
+                "998877665544".to_owned(),
                 "0123456789abcdef0123456789abcdef01234567".to_owned()
             ]
+        );
+        let classified = extract_fixes_targets_classified(&meta);
+        assert_eq!(
+            classified.first().map(|(_, k)| *k),
+            Some(MinedTrailerKind::Fixes)
+        );
+        assert_eq!(
+            classified.get(3).map(|(_, k)| *k),
+            Some(MinedTrailerKind::Revert)
         );
         Ok(())
     }

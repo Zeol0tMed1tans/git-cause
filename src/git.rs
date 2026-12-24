@@ -241,11 +241,11 @@ impl CliGit {
         }
     }
 
-    /// Resolves the canonical repository top-level directory for `path`.
+    /// Resolves the canonical repository root (or `.git` dir for bare repositories).
     ///
     /// # Errors
     ///
-    /// Returns an error if `path` is not inside a git work tree or `git` is unavailable.
+    /// Returns an error if `path` is not inside a git repository or `git` is unavailable.
     pub fn discover(path: &Path) -> Result<Self> {
         let output = Command::new("git")
             .arg("-C")
@@ -253,15 +253,45 @@ impl CliGit {
             .args(["rev-parse", "--show-toplevel"])
             .output()
             .map_err(map_spawn_error)?;
-        if !output.status.success() {
-            return Err(CauseError::GitCommandFailed {
-                args: vec!["rev-parse".to_owned(), "--show-toplevel".to_owned()],
-                status: output.status.code(),
-                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-            });
+        if output.status.success() {
+            let top = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            if !top.is_empty() {
+                return Ok(Self::new(PathBuf::from(top)));
+            }
         }
-        let top = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-        Ok(Self::new(PathBuf::from(top)))
+
+        let bare = Command::new("git")
+            .arg("-C")
+            .arg(path)
+            .args(["rev-parse", "--is-bare-repository"])
+            .output()
+            .map_err(map_spawn_error)?;
+        if bare.status.success() && String::from_utf8_lossy(&bare.stdout).trim() == "true" {
+            let git_dir_out = Command::new("git")
+                .arg("-C")
+                .arg(path)
+                .args(["rev-parse", "--git-dir"])
+                .output()
+                .map_err(map_spawn_error)?;
+            if git_dir_out.status.success() {
+                let raw_dir = String::from_utf8_lossy(&git_dir_out.stdout)
+                    .trim()
+                    .to_owned();
+                let dir_path = PathBuf::from(&raw_dir);
+                let resolved = if dir_path.is_relative() {
+                    path.join(dir_path)
+                } else {
+                    dir_path
+                };
+                return Ok(Self::new(resolved));
+            }
+        }
+
+        Err(CauseError::GitCommandFailed {
+            args: vec!["rev-parse".to_owned(), "--show-toplevel".to_owned()],
+            status: output.status.code(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        })
     }
 
     /// Returns the repository root path.
@@ -1525,6 +1555,36 @@ filename src/new.rs
                 deletions: 1,
             }
         );
+        Ok(())
+    }
+
+    #[test]
+    fn discover_supports_bare_repositories() -> Result<()> {
+        let work = tempfile::TempDir::new()?;
+        let bare = tempfile::TempDir::new()?;
+        let run = |dir: &Path, args: &[&str]| -> Result<()> {
+            let out = Command::new("git").arg("-C").arg(dir).args(args).output()?;
+            assert!(out.status.success(), "git {args:?} failed");
+            Ok(())
+        };
+        run(work.path(), &["init", "-b", "main"])?;
+        run(work.path(), &["config", "user.name", "Test"])?;
+        run(work.path(), &["config", "user.email", "test@example.com"])?;
+        run(work.path(), &["config", "commit.gpgsign", "false"])?;
+        std::fs::write(work.path().join("f.c"), "int f() { return 1; }\n")?;
+        run(work.path(), &["add", "-A"])?;
+        run(work.path(), &["commit", "-q", "-m", "init"])?;
+        let bare_path = bare.path().join("repo.git");
+        let work_str = work.path().to_string_lossy().into_owned();
+        let bare_str = bare_path.to_string_lossy().into_owned();
+        let clone_out = Command::new("git")
+            .args(["clone", "--bare", &work_str, &bare_str])
+            .output()?;
+        assert!(clone_out.status.success());
+
+        let git = CliGit::discover(&bare_path)?;
+        let head = git.resolve_commit("HEAD")?;
+        assert_eq!(git.commit_meta(&head)?.subject, "init");
         Ok(())
     }
 }

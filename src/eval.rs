@@ -1,7 +1,9 @@
 //! Real-repo (`Fixes:` / revert trailer) and manifest-driven evaluation harness.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -9,9 +11,9 @@ use crate::baseline::baseline_blame;
 use crate::candidates::CandidateConfig;
 use crate::error::Result;
 use crate::git::GitRepo;
-use crate::metadata::extract_fixes_targets;
+use crate::metadata::{MinedTrailerKind, extract_fixes_targets_classified};
 use crate::ranking::analyze_commit;
-use crate::types::{CommitId, Confidence};
+use crate::types::{AbstainReason, CommitId, Confidence};
 
 /// A single labeled benchmark case pairing a fix commit with its known causal commit(s).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +86,9 @@ pub struct CaseEval {
     pub is_pure_addition: bool,
     /// `git-cause` calibrated confidence tier.
     pub cause_confidence: Confidence,
+    /// Abstention reason when `cause_confidence == Confidence::Abstain`.
+    #[serde(default)]
+    pub cause_abstain_reason: Option<AbstainReason>,
     /// 1-based rank of first matching cause in `git-cause` output, if found.
     pub cause_rank: Option<usize>,
     /// Top 3 candidates returned by `git-cause`.
@@ -94,6 +99,9 @@ pub struct CaseEval {
     pub blame_top3: Vec<CommitId>,
     /// Head-to-head Top-1 outcome.
     pub outcome: CaseOutcome,
+    /// Wall-clock evaluation time for this case in milliseconds.
+    #[serde(default)]
+    pub elapsed_ms: u64,
 }
 
 /// Complete evaluation report comparing `git-cause` against plain `git blame`.
@@ -106,6 +114,24 @@ pub struct EvalReport {
     pub git_cause: MethodMetrics,
     /// Metrics for plain `git blame`.
     pub plain_blame: MethodMetrics,
+    /// Cases where `git-cause` hit Top-1 and plain `git blame` missed.
+    #[serde(default)]
+    pub cause_wins: usize,
+    /// Cases where plain `git blame` hit Top-1 and `git-cause` missed.
+    #[serde(default)]
+    pub blame_wins: usize,
+    /// Cases where both hit Top-1.
+    #[serde(default)]
+    pub ties_hit: usize,
+    /// Cases where neither hit Top-1.
+    #[serde(default)]
+    pub ties_miss: usize,
+    /// Counts of `git-cause` abstentions keyed by snake-case [`AbstainReason`].
+    #[serde(default)]
+    pub abstain_reasons: BTreeMap<String, usize>,
+    /// Total wall-clock benchmark time in milliseconds.
+    #[serde(default)]
+    pub total_elapsed_ms: u64,
     /// Individual case results.
     pub cases: Vec<CaseEval>,
 }
@@ -113,46 +139,82 @@ pub struct EvalReport {
 /// Mines benchmark cases from `Fixes:` and `This reverts commit` trailers in git history.
 ///
 /// Verifies every mined cause commit resolves cleanly and is strictly an ancestor
-/// of the fix commit's first parent.
+/// of the fix commit's first parent. Merge commits are skipped.
 ///
 /// # Errors
 ///
 /// Propagates git subprocess errors.
 pub fn mine_benchmark_cases(repo: &impl GitRepo, max_cases: usize) -> Result<Vec<BenchmarkCase>> {
-    let metas =
-        repo.list_commits_with_grep("Fixes:|This reverts commit ", max_cases.saturating_mul(3))?;
+    mine_benchmark_cases_filtered(repo, max_cases, false)
+}
+
+/// Mines benchmark cases with optional filtering to `Fixes:` trailers only (excluding reverts).
+///
+/// Verifies every mined cause commit resolves cleanly and is strictly an ancestor
+/// of the fix commit's single parent. Merge commits are skipped.
+///
+/// # Errors
+///
+/// Propagates git subprocess errors.
+pub fn mine_benchmark_cases_filtered(
+    repo: &impl GitRepo,
+    max_cases: usize,
+    fixes_only: bool,
+) -> Result<Vec<BenchmarkCase>> {
+    let pattern = if fixes_only {
+        "Fixes:"
+    } else {
+        "Fixes:|This reverts commit "
+    };
+    let metas = repo.list_commits_with_grep(pattern, max_cases.saturating_mul(4))?;
     let mut cases = Vec::new();
 
     for meta in metas {
         if cases.len() >= max_cases {
             break;
         }
+        // Skip root and merge commits so PR merges repeating `Fixes:` do not distort evaluation.
+        if meta.parents.len() != 1 {
+            continue;
+        }
         let Some(first_parent) = meta.parents.first() else {
             continue;
         };
-        let raw_targets = extract_fixes_targets(&meta);
+        let raw_targets = extract_fixes_targets_classified(&meta);
         if raw_targets.is_empty() {
             continue;
         }
         let mut expected_causes = Vec::new();
-        for target in raw_targets {
+        let mut saw_fixes = false;
+        for (target, kind) in raw_targets {
+            if fixes_only && kind != MinedTrailerKind::Fixes {
+                continue;
+            }
             if let Ok(resolved) = repo.resolve_commit(&target)
                 && resolved != meta.id
                 && repo.is_ancestor(&resolved, first_parent)?
                 && !expected_causes.contains(&resolved)
             {
+                if kind == MinedTrailerKind::Fixes {
+                    saw_fixes = true;
+                }
                 expected_causes.push(resolved);
             }
         }
         if expected_causes.is_empty() {
             continue;
         }
+        let category = if saw_fixes {
+            "fixes_trailer"
+        } else {
+            "revert_trailer"
+        };
         let id = format!("mined-{}", meta.id.short());
         cases.push(BenchmarkCase {
             id,
             fix_commit: meta.id,
             expected_causes,
-            category: Some("fixes_trailer".to_owned()),
+            category: Some(category.to_owned()),
             description: Some(meta.subject),
         });
     }
@@ -184,10 +246,18 @@ pub fn evaluate_benchmark(
     let mut cause_acc = MetricsAccumulator::default();
     let mut blame_acc = MetricsAccumulator::default();
     let mut evals = Vec::with_capacity(cases.len());
+    let mut cause_wins = 0usize;
+    let mut blame_wins = 0usize;
+    let mut ties_hit = 0usize;
+    let mut ties_miss = 0usize;
+    let mut abstain_reasons: BTreeMap<String, usize> = BTreeMap::new();
+    let started = Instant::now();
 
     for case in cases {
+        let case_start = Instant::now();
         let cause_report = analyze_commit(repo, case.fix_commit.as_str(), config)?;
         let blame_report = baseline_blame(repo, case.fix_commit.as_str())?;
+        let elapsed_ms = duration_to_ms(case_start.elapsed());
         let is_pure_add = cause_report.fix_profile.pure_addition_only;
 
         let cause_ids: Vec<CommitId> = cause_report
@@ -200,6 +270,10 @@ pub fn evaluate_benchmark(
 
         let cause_abstained = cause_report.confidence == Confidence::Abstain;
         let blame_abstained = blame_report.candidates.is_empty();
+        if cause_abstained {
+            let key = abstain_reason_key(cause_report.abstain_reason);
+            *abstain_reasons.entry(key.to_owned()).or_insert(0) += 1;
+        }
 
         cause_acc.record(cause_rank, cause_abstained, is_pure_add, cause_ids.len());
         blame_acc.record(
@@ -212,10 +286,22 @@ pub fn evaluate_benchmark(
         let cause_top1 = cause_rank == Some(1) && !cause_abstained;
         let blame_top1 = blame_rank == Some(1);
         let outcome = match (cause_top1, blame_top1) {
-            (true, false) => CaseOutcome::CauseWin,
-            (false, true) => CaseOutcome::BlameWin,
-            (true, true) => CaseOutcome::TieHit,
-            (false, false) => CaseOutcome::TieMiss,
+            (true, false) => {
+                cause_wins += 1;
+                CaseOutcome::CauseWin
+            }
+            (false, true) => {
+                blame_wins += 1;
+                CaseOutcome::BlameWin
+            }
+            (true, true) => {
+                ties_hit += 1;
+                CaseOutcome::TieHit
+            }
+            (false, false) => {
+                ties_miss += 1;
+                CaseOutcome::TieMiss
+            }
         };
 
         evals.push(CaseEval {
@@ -225,11 +311,13 @@ pub fn evaluate_benchmark(
             category: case.category.clone(),
             is_pure_addition: is_pure_add,
             cause_confidence: cause_report.confidence,
+            cause_abstain_reason: cause_report.abstain_reason,
             cause_rank,
             cause_top3: cause_ids.into_iter().take(3).collect(),
             blame_rank,
             blame_top3: blame_report.candidates.into_iter().take(3).collect(),
             outcome,
+            elapsed_ms,
         });
     }
 
@@ -237,8 +325,28 @@ pub fn evaluate_benchmark(
         schema_version: crate::types::REPORT_SCHEMA_VERSION,
         git_cause: cause_acc.finish(),
         plain_blame: blame_acc.finish(),
+        cause_wins,
+        blame_wins,
+        ties_hit,
+        ties_miss,
+        abstain_reasons,
+        total_elapsed_ms: duration_to_ms(started.elapsed()),
         cases: evals,
     })
+}
+
+const fn abstain_reason_key(reason: Option<AbstainReason>) -> &'static str {
+    match reason {
+        Some(AbstainReason::RootCommit) => "root_commit",
+        Some(AbstainReason::NoSubstantiveDiff) => "no_substantive_diff",
+        Some(AbstainReason::NoCandidates) => "no_candidates",
+        Some(AbstainReason::OnlyCosmeticCandidates) => "only_cosmetic_candidates",
+        None => "unspecified",
+    }
+}
+
+fn duration_to_ms(duration: std::time::Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 fn first_match_rank(candidates: &[CommitId], expected: &[CommitId]) -> Option<usize> {

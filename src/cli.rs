@@ -12,7 +12,7 @@ use crate::adjudicate::{
 };
 use crate::candidates::CandidateConfig;
 use crate::error::{CauseError, Result};
-use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases};
+use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases_filtered};
 use crate::git::{CachingGit, CliGit, GitRepo};
 use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
 use crate::output::{
@@ -200,6 +200,9 @@ enum Commands {
         /// Maximum number of cases to mine when `--manifest` is omitted.
         #[arg(long, default_value_t = 50)]
         max_cases: usize,
+        /// Mine only explicit `Fixes:` trailers (skip `This reverts commit` trailers).
+        #[arg(long)]
+        fixes_only: bool,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -456,12 +459,13 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             repo,
             manifest,
             max_cases,
+            fixes_only,
             json,
         } => {
             let git = CachingGit::new(CliGit::discover(&repo)?);
             let cases = match manifest {
                 Some(path) => load_manifest(&path)?,
-                None => mine_benchmark_cases(&git, max_cases)?,
+                None => mine_benchmark_cases_filtered(&git, max_cases, fixes_only)?,
             };
             let report = evaluate_benchmark(&git, &cases, &config)?;
             write_eval_report(out, &report, json)?;
