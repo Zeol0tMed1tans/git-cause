@@ -1,0 +1,29 @@
+[
+  {
+    "id": "aya-96f19734b282",
+    "fix_commit": "96f19734b2826c0e1c9ed739fbe0d068c61c20a7",
+    "expected_causes": [
+      "83ec27f06b6859f455f2b2baf985b8fd3fb4adc5"
+    ],
+    "category": "introduced_by_sha",
+    "description": "aya-log: restore logging of IPv6 segments"
+  },
+  {
+    "id": "aya-3d03c8a8e0a9",
+    "fix_commit": "3d03c8a8e0a9033be8c1ab020129db7790cc7493",
+    "expected_causes": [
+      "cb28533e2f9eb0b2cd80f4bf9515cdec31763749"
+    ],
+    "category": "fixes_trailer",
+    "description": "aya-obj: Add new map types"
+  },
+  {
+    "id": "aya-12927cf6992b",
+    "fix_commit": "12927cf6992bc0f8b1e4221d48b34f4c0098b93d",
+    "expected_causes": [
+      "d6cb1a16ad0f8df483e2234fb01ab55bdbeaa8b8"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Don't panic in init when bpf programs don't log"
+  }
+]

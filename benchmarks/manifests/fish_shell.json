@@ -1,0 +1,227 @@
+[
+  {
+    "id": "fish_shell-e45e146ce036",
+    "fix_commit": "e45e146ce036b7fbaf50ca2aa9231e0a84672bf0",
+    "expected_causes": [
+      "abaf54f0f8e2f331e4c3038c1cfb21cfbdcc7a04"
+    ],
+    "category": "introduced_by_sha",
+    "description": "tokenizer: fix crash caused by char/string mix-up"
+  },
+  {
+    "id": "fish_shell-1f18b9715f86",
+    "fix_commit": "1f18b9715f86440a194aed76c470e3f42e32be42",
+    "expected_causes": [
+      "2f6b1eaaf9ca609a3425000b6c35ce282a26b4a1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix repeated tab causing repeated smartcase completion insertion"
+  },
+  {
+    "id": "fish_shell-38513de954d9",
+    "fix_commit": "38513de954d9fe16d6cb01e49dad4947df22491b",
+    "expected_causes": [
+      "289057f981cc6ff125bfbde87e798027eb69fa88"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove duplicated code introduced in commit 289057f"
+  },
+  {
+    "id": "fish_shell-a7f0138fc750",
+    "fix_commit": "a7f0138fc7504dc52fca1d6924c31facc4747ae2",
+    "expected_causes": [
+      "7914c92824dfbb07466a37f12c7a06c7dd5f4de4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtin function: fix a misleading error message"
+  },
+  {
+    "id": "fish_shell-9a04c15894b1",
+    "fix_commit": "9a04c15894b10621b72ac3814ec712ab5e3cfa3b",
+    "expected_causes": [
+      "b9d9e7edc65af16a5867bad3c0063cefb56ba530"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix new-style bindings shadowing raw escape sequence bindings"
+  },
+  {
+    "id": "fish_shell-1d6fa258f670",
+    "fix_commit": "1d6fa258f670f2e9664f123fddc9d42e17b3c921",
+    "expected_causes": [
+      "55fd43d86caebb076f5cf7b35147d0c68990c50b"
+    ],
+    "category": "regression_from_sha",
+    "description": "Restore terminal state on SIGTERM again"
+  },
+  {
+    "id": "fish_shell-d4b4d44f14be",
+    "fix_commit": "d4b4d44f14bee888dedf4cfd2855a129018fdbef",
+    "expected_causes": [
+      "d51f669647f1cb7ea1cbd88876040f5c076e928c"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix Vi mode glitch when replacing at last character"
+  },
+  {
+    "id": "fish_shell-107e4d11de72",
+    "fix_commit": "107e4d11de721797a17f780e29185a3ec2887cec",
+    "expected_causes": [
+      "d51f669647f1cb7ea1cbd88876040f5c076e928c"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix Vi mode glitch when replacing at last character"
+  },
+  {
+    "id": "fish_shell-cb719cd41865",
+    "fix_commit": "cb719cd41865af947b7d420b06228d56e58db718",
+    "expected_causes": [
+      "149594f974350bb364a76c73b91b1d5ffddaa1fa"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove dead code"
+  },
+  {
+    "id": "fish_shell-044afefc5c78",
+    "fix_commit": "044afefc5c78998458b55f9264f5a63ffce1cc4f",
+    "expected_causes": [
+      "a5dfa84f73cc4f23e549e3c9bcb35e2612b4fe31"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing cursor shape commands to leak into noninteractive shell"
+  },
+  {
+    "id": "fish_shell-495083249bbc",
+    "fix_commit": "495083249bbcd381f72ffc628b0552dedddda8d5",
+    "expected_causes": [
+      "a5dfa84f73cc4f23e549e3c9bcb35e2612b4fe31"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing cursor shape commands to leak into noninteractive shell"
+  },
+  {
+    "id": "fish_shell-db48cd547b6f",
+    "fix_commit": "db48cd547b6fd326ed1e4e22ac16018f78ec5690",
+    "expected_causes": [
+      "6638c78b30310c9c0b235e989827d9639a7897c4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Reset read_limit back to default"
+  },
+  {
+    "id": "fish_shell-6d8f1aeb2767",
+    "fix_commit": "6d8f1aeb27671fc3735fc936919ddfdb167b6b13",
+    "expected_causes": [
+      "6638c78b30310c9c0b235e989827d9639a7897c4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Reset read_limit back to default"
+  },
+  {
+    "id": "fish_shell-acadf00718a2",
+    "fix_commit": "acadf00718a25dcb8cecf3307eb4ff54d37db336",
+    "expected_causes": [
+      "17bd7d0e40ac7b0d2209b3b808bccf05ab63c47a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing variable completions to not have description"
+  },
+  {
+    "id": "fish_shell-5ecf5aef8ad4",
+    "fix_commit": "5ecf5aef8ad4deb80200f11b7f4d2af5ea50c0d3",
+    "expected_causes": [
+      "17bd7d0e40ac7b0d2209b3b808bccf05ab63c47a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing variable completions to not have description"
+  },
+  {
+    "id": "fish_shell-9882849fdae3",
+    "fix_commit": "9882849fdae3cc71b57f0bbf5feb2fd5d5e0a155",
+    "expected_causes": [
+      "55fd43d86caebb076f5cf7b35147d0c68990c50b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing builtin commandline to report wrong relative cursor"
+  },
+  {
+    "id": "fish_shell-c651a79cb6f9",
+    "fix_commit": "c651a79cb6f98f355c61ba2b0535c4a1090b3344",
+    "expected_causes": [
+      "55fd43d86caebb076f5cf7b35147d0c68990c50b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression causing builtin commandline to report wrong relative cursor"
+  },
+  {
+    "id": "fish_shell-0e512f803363",
+    "fix_commit": "0e512f8033639a708f5e680a0a81c55e7018aeff",
+    "expected_causes": [
+      "610338cc708f25434a2b2c4e2537489f7d9e078a"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix spurious blank lines when executing scrolled commandline"
+  },
+  {
+    "id": "fish_shell-f5c682967029",
+    "fix_commit": "f5c6829670299307086b60d214978729a3ab4322",
+    "expected_causes": [
+      "43e2d7b48c21d1377c2bd34b3b2ef9c0016a38e4"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix pager being blank when token prefix contains newline"
+  },
+  {
+    "id": "fish_shell-390b40e02b13",
+    "fix_commit": "390b40e02b13326bbf4f638516d4bfb181fd7894",
+    "expected_causes": [
+      "29f2da8d186e5267f4b320aa6966c3e5d7aadca4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression not refreshing TTY timestamps after external command from binding"
+  },
+  {
+    "id": "fish_shell-d4ecea56df42",
+    "fix_commit": "d4ecea56df42a714992269e3f4315e950095258e",
+    "expected_causes": [
+      "00432df420de02dcf1d7f13671d73b28a1cb2ab8"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix regression spuriously expanding abbr with cursor outside token"
+  },
+  {
+    "id": "fish_shell-7ffe02373524",
+    "fix_commit": "7ffe023735241b8cc635d64307946149767c6b4d",
+    "expected_causes": [
+      "8164855b70e81c6c88a5d57d7315f9bf2e51dc82"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtin read: enable terminal protocols again"
+  },
+  {
+    "id": "fish_shell-dc7536734398",
+    "fix_commit": "dc753673439804c60afac2201d51fb478879aa0c",
+    "expected_causes": [
+      "77aeb6a2a88af77077cc1c42b8a11c6b2a59d744"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtins set: fix regressions querying undefined indices"
+  },
+  {
+    "id": "fish_shell-f118dbc4b9c1",
+    "fix_commit": "f118dbc4b9c1e953b887bc74c6208c2b02363fc7",
+    "expected_causes": [
+      "eacbd6156d9474b544d247894a7bc7668832aac7"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix \"fish --private\" regression"
+  },
+  {
+    "id": "fish_shell-55c3df7f41f7",
+    "fix_commit": "55c3df7f41f724a94eb5d87b357b9c5b04b48f1d",
+    "expected_causes": [
+      "1ecf9d013d58a786f9fcaeede0e1e89b142456f2"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix BSD test failure regression"
+  }
+]

@@ -1,0 +1,119 @@
+[
+  {
+    "id": "pytest-ac40b39e12c8",
+    "fix_commit": "ac40b39e12c888a1d5d71a3980e4b7033f21a210",
+    "expected_causes": [
+      "46478fad53774fad76d829f51679824d0131a0b3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix rootdir conftest fixtures not visible outside rootdir (#14683)"
+  },
+  {
+    "id": "pytest-f36b07a43210",
+    "fix_commit": "f36b07a432100b55e4c0fd768b1d9339dd7c3415",
+    "expected_causes": [
+      "b665afc848a83f7498b9a52c467ec255bbd208a1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "config: fix regression causing <invocation_dir>/tests* conftests to not be initial"
+  },
+  {
+    "id": "pytest-60173b59fd26",
+    "fix_commit": "60173b59fd269bdcaa660b7a5ed813f380b721bc",
+    "expected_causes": [
+      "19e99ab4131fbd709ce0e5a17694e1be3b22f355"
+    ],
+    "category": "regression_from_sha",
+    "description": "Move CLI options to correct help section"
+  },
+  {
+    "id": "pytest-23ca9798f7a1",
+    "fix_commit": "23ca9798f7a119615017c177fc884e2f77c23abc",
+    "expected_causes": [
+      "4588653b2497ed25976b7aaff225b889fb476756"
+    ],
+    "category": "introduced_by_sha",
+    "description": "doc: fix broken code blocks (#12449)"
+  },
+  {
+    "id": "pytest-37fa0fb4d34e",
+    "fix_commit": "37fa0fb4d34eb99df13434c533b096740693fafb",
+    "expected_causes": [
+      "fac8f284cd6ffd44c7d401093c67799766473be1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "testing: fix tests when run under `-v` or `-vv`"
+  },
+  {
+    "id": "pytest-f08a77de77fc",
+    "fix_commit": "f08a77de77fc8e9198d649efb4b71827e39f8b77",
+    "expected_causes": [
+      "062d91ab474881b58ae1ff49b4844402677faf45"
+    ],
+    "category": "introduced_by_sha",
+    "description": "python: add back `instance` accessor to all python nodes, not just Function"
+  },
+  {
+    "id": "pytest-cf4495ffe1e6",
+    "fix_commit": "cf4495ffe1e681db02bb932b9d04d15052667ce4",
+    "expected_causes": [
+      "c4b9b14a44339ffd440572ad09427876c87ffc61"
+    ],
+    "category": "introduced_by_sha",
+    "description": "mark/structures: fix NodeKeywords.{__iter__,__len__} given duplicates"
+  },
+  {
+    "id": "pytest-112204cf8d29",
+    "fix_commit": "112204cf8d292ee3221d46fa16d4f22334682e6d",
+    "expected_causes": [
+      "12de92cd2b818906d342dbdfaf96999887bc9658"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix non-sensical error message (#9077)"
+  },
+  {
+    "id": "pytest-0e0275d8d999",
+    "fix_commit": "0e0275d8d999863921121d08baab8231f8fa27d8",
+    "expected_causes": [
+      "fcbaab8b0b89abc622dbfb7982cf9bd8c91ef301"
+    ],
+    "category": "introduced_by_sha",
+    "description": "logging: fix capture handler level not reset on teardown after caplog.set_level()"
+  },
+  {
+    "id": "pytest-04a6d378234e",
+    "fix_commit": "04a6d378234e3c72055c7e90084b1a2d36d3f89d",
+    "expected_causes": [
+      "7259c453d6c1dba6727cd328e6db5635ccf5821c"
+    ],
+    "category": "introduced_by_sha",
+    "description": "nodes: fix string possibly stored in Node.keywords instead of MarkDecorator"
+  },
+  {
+    "id": "pytest-b7f2e3d4f54d",
+    "fix_commit": "b7f2e3d4f54d260b38637199c2f6534125423f60",
+    "expected_causes": [
+      "8adac2878f183e2250d1ed53457b60f19e7316f9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Inline PyobjContext"
+  },
+  {
+    "id": "pytest-b90f57d25c43",
+    "fix_commit": "b90f57d25c43f797f8afdb9f5a336dac5631c28a",
+    "expected_causes": [
+      "da6830f19b13dba32956f27d0493c26e0ab29322"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove wrong/outdated doc with UnformattedWarning"
+  },
+  {
+    "id": "pytest-73bbff2b7459",
+    "fix_commit": "73bbff2b7459e2523973ac90dcbf15c3b4e1684a",
+    "expected_causes": [
+      "fa6acdcfd49d84d5ffb85b23a63a4ed0459d81cc"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Introduce record_testsuite_property fixture"
+  }
+]

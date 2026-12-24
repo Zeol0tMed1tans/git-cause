@@ -1,0 +1,20 @@
+[
+  {
+    "id": "nlohmann_json-35b47c2793d1",
+    "fix_commit": "35b47c2793d1b005993d965cf7ca11d0867aae98",
+    "expected_causes": [
+      "0f073e26eb62df4743b8da03679ed8e43cc95583"
+    ],
+    "category": "introduced_by_sha",
+    "description": "iteration_proxy: Fix integer truncation from std::size_t to int"
+  },
+  {
+    "id": "nlohmann_json-bb1b4c934e72",
+    "fix_commit": "bb1b4c934e728e9bedaa6d3a97f90807a2857fcd",
+    "expected_causes": [
+      "6e4910d5c5638bedbc3ff650d1b6b91249a927a3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fix from_json implementation for pair/tuple"
+  }
+]

@@ -148,6 +148,8 @@ pub fn mine_benchmark_cases(repo: &impl GitRepo, max_cases: usize) -> Result<Vec
     mine_benchmark_cases_filtered(repo, max_cases, false)
 }
 
+const FIXES_SHA_GREP: &str = "Fixes:[[:space:]]*[^[:space:]#0-9a-f]*(commit[[:space:]]+[^[:space:]0-9a-f]*|https?://[^[:space:]]+/commit/)?[0-9a-f]{7,}";
+
 /// Mines benchmark cases with optional filtering to `Fixes:` trailers only (excluding reverts).
 ///
 /// Verifies every mined cause commit resolves cleanly and is strictly an ancestor
@@ -161,10 +163,12 @@ pub fn mine_benchmark_cases_filtered(
     max_cases: usize,
     fixes_only: bool,
 ) -> Result<Vec<BenchmarkCase>> {
+    let combined_pattern;
     let pattern = if fixes_only {
-        "Fixes:"
+        FIXES_SHA_GREP
     } else {
-        "Fixes:|This reverts commit "
+        combined_pattern = format!("{FIXES_SHA_GREP}|This reverts commit [0-9a-f]{{7,}}");
+        &combined_pattern
     };
     let metas = repo.list_commits_with_grep(pattern, max_cases.saturating_mul(4))?;
     let mut cases = Vec::new();

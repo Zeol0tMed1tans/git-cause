@@ -1,0 +1,227 @@
+[
+  {
+    "id": "fish_shell_cpp-20d36cd9a22b",
+    "fix_commit": "20d36cd9a22bf28c6945b7bec837ad02835fce8d",
+    "expected_causes": [
+      "aacc71e58520309027fd39e30038e6c42bdc9a2f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "set: Remove a broken array read"
+  },
+  {
+    "id": "fish_shell_cpp-6df09b375321",
+    "fix_commit": "6df09b37532192d0f55473204ef9fd7ea820b4e9",
+    "expected_causes": [
+      "a2d816710fc336e0a964e11b798cd5fb19043760"
+    ],
+    "category": "introduced_by_sha",
+    "description": "completions: Offer ../ and ./ again (#9477)"
+  },
+  {
+    "id": "fish_shell_cpp-0305c842e605",
+    "fix_commit": "0305c842e6056f926569e167afbef49f05c9c438",
+    "expected_causes": [
+      "9d303a74e3197c82fe48171e9189912c9e0e2a22"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix build on CentOS 7"
+  },
+  {
+    "id": "fish_shell_cpp-dcf52dbba5e2",
+    "fix_commit": "dcf52dbba5e2fcbcc9910e306acf298e1a019c3e",
+    "expected_causes": [
+      "7bc4c9674bb24f09e0b7af89442f700864217327"
+    ],
+    "category": "regression_from_sha",
+    "description": "fix path --null-out"
+  },
+  {
+    "id": "fish_shell_cpp-426fa82f8fb6",
+    "fix_commit": "426fa82f8fb687bff856971b208ea2f870a01fbf",
+    "expected_causes": [
+      "7ad855a844a271770ad659622a10f9fe273566b4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix recently broken escape_code_length() result"
+  },
+  {
+    "id": "fish_shell_cpp-552c7bc40bc1",
+    "fix_commit": "552c7bc40bc1792a9283bfe2b01a7f8c28fae97f",
+    "expected_causes": [
+      "e27d97b02e6c0f9fad079e1bf7ec937661077f86"
+    ],
+    "category": "regression_from_sha",
+    "description": "Don't add a space if completion only added a single \"/\""
+  },
+  {
+    "id": "fish_shell_cpp-7da93e26176f",
+    "fix_commit": "7da93e26176f9996a0d49cc7da2a8151c8550a36",
+    "expected_causes": [
+      "2e38cf2a4b004108a4d93f5b2d2069c655b762c4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtin functions: don't mix up multiple arguments"
+  },
+  {
+    "id": "fish_shell_cpp-1215717d20c9",
+    "fix_commit": "1215717d20c9ef5654a0953a9ebe67a6e5f5459f",
+    "expected_causes": [
+      "d415350aaf050104d1a8c1d4f4b1179f202aa105"
+    ],
+    "category": "regression_from_sha",
+    "description": "Set exit status with delete-or-exit"
+  },
+  {
+    "id": "fish_shell_cpp-f67673de7133",
+    "fix_commit": "f67673de71337fe5e513e7ebffc1584e3a8562a3",
+    "expected_causes": [
+      "6d339df612a62992979f203235407cf283f576be"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Repaint on pager search"
+  },
+  {
+    "id": "fish_shell_cpp-976ed6d2e83c",
+    "fix_commit": "976ed6d2e83cf3bcbc419997dea815d21db24c00",
+    "expected_causes": [
+      "6eab9275d0770dd7c75e328ee43e260f17f6854f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix std::hash overload on g++ 6"
+  },
+  {
+    "id": "fish_shell_cpp-bc756a981ec3",
+    "fix_commit": "bc756a981ec3ae2a9a14083349008f3ca347f024",
+    "expected_causes": [
+      "d62576ce22b6ba53d9632011325cdd605933bc9d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Recover from bad redirections in the middle of a job pipeline"
+  },
+  {
+    "id": "fish_shell_cpp-8eadef81a46b",
+    "fix_commit": "8eadef81a46b18efe617dc6a3cf9af09eb8d596c",
+    "expected_causes": [
+      "8a033b9f3d81411897483faf8dbaea3e210ec64f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix crash on escape in complete-and-search pager"
+  },
+  {
+    "id": "fish_shell_cpp-b31b52c272ae",
+    "fix_commit": "b31b52c272ae9d7cb0afcb6553e38588d030dead",
+    "expected_causes": [
+      "8a033b9f3d81411897483faf8dbaea3e210ec64f"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix another egregious regression from 8a033b9f3 Add undo"
+  },
+  {
+    "id": "fish_shell_cpp-6702c84d1517",
+    "fix_commit": "6702c84d1517fe56521593a9a7cce26898b3e1a5",
+    "expected_causes": [
+      "a7ea7648c3a1656515badac6e78d7519220b069a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Prevent buffer overflow when custom completions edit the commandline"
+  },
+  {
+    "id": "fish_shell_cpp-f2896b2d83c4",
+    "fix_commit": "f2896b2d83c473bbd0d429cf08f7f86d9c388733",
+    "expected_causes": [
+      "1cd5b2f4e100cc18d70d3e37aca747a61ca42f3f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix junk memory read introduced in 1cd5b2f4e100cc18d70d3e37aca747a61ca42f3f"
+  },
+  {
+    "id": "fish_shell_cpp-1b551e553b5b",
+    "fix_commit": "1b551e553b5b06fca777396d4c44b0e9de56c10b",
+    "expected_causes": [
+      "364c83927968c7fd8936bfb3d9f895d60886c071"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression for #4178 and others introduced by 364c839"
+  },
+  {
+    "id": "fish_shell_cpp-0d8334a31bf4",
+    "fix_commit": "0d8334a31bf40bb45269e6a04acc924565ef45ac",
+    "expected_causes": [
+      "1b1bc28c0ae0fd10e9d3854b1d8cc8125623e1d9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix `hup_background_jobs` (n\u00e9e `kill_background_jobs`) implementation"
+  },
+  {
+    "id": "fish_shell_cpp-fde74d489c85",
+    "fix_commit": "fde74d489c85375ce9894d2df11125e0120f9979",
+    "expected_causes": [
+      "dc250e0c294970d4b424e8760792fdd372793e64"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix build on Linux"
+  },
+  {
+    "id": "fish_shell_cpp-1c59a3f1a8fd",
+    "fix_commit": "1c59a3f1a8fddf366e2c6c14fe1061d26f4b8cc0",
+    "expected_causes": [
+      "e51e854d8d11c154a17d48ab781a1f05222829ff"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix traversal order of tokens in history completion"
+  },
+  {
+    "id": "fish_shell_cpp-4caf4ec5e5cc",
+    "fix_commit": "4caf4ec5e5cc979b159d2beaaeec8f56cd15eabe",
+    "expected_causes": [
+      "4414d5c8885b5cd53c7ab42f70bd2824050907f0"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix completions for functions in custom paths"
+  },
+  {
+    "id": "fish_shell_cpp-1c06067d0d9b",
+    "fix_commit": "1c06067d0d9b70a9a67bf1f3a2b3bf6c12d09799",
+    "expected_causes": [
+      "c114cbc9af4b5a07fb6e87b50f36e78aa8aba615"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fix bug in ~ completion"
+  },
+  {
+    "id": "fish_shell_cpp-eff2a3c3a369",
+    "fix_commit": "eff2a3c3a369b5c48fdd4f10236d18358bf00531",
+    "expected_causes": [
+      "c114cbc9af4b5a07fb6e87b50f36e78aa8aba615"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fix bug in ~ completion"
+  },
+  {
+    "id": "fish_shell_cpp-ee572a13c8e5",
+    "fix_commit": "ee572a13c8e542b847a540227d12a682d6fe2ad7",
+    "expected_causes": [
+      "21521b295397f44d073e94276b8b761f009410ea"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fix regression introduced by 21521b2"
+  },
+  {
+    "id": "fish_shell_cpp-8f78e71b6d71",
+    "fix_commit": "8f78e71b6d71bd26fabbe4ab88aa44fba1f68351",
+    "expected_causes": [
+      "21521b295397f44d073e94276b8b761f009410ea"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fix regression introduced by 21521b2"
+  },
+  {
+    "id": "fish_shell_cpp-a26419557f0a",
+    "fix_commit": "a26419557f0a64955a7c598c0b129266823fd964",
+    "expected_causes": [
+      "e52a04e341022d80db961902f754e68a83715abb"
+    ],
+    "category": "introduced_by_sha",
+    "description": "fixes identical code in both if branches introduced in e52a04e34"
+  }
+]

@@ -1,0 +1,178 @@
+[
+  {
+    "slug": "fish_shell_cpp",
+    "url": "https://github.com/fish-shell/fish-shell.git",
+    "language": "cpp",
+    "extensions": [
+      ".cpp",
+      ".cc",
+      ".cxx",
+      ".hpp",
+      ".hh",
+      ".hxx",
+      ".ipp",
+      ".h"
+    ],
+    "head": "f3a384229114c3802675fef4cdfe99013ddece04",
+    "cases": 25
+  },
+  {
+    "slug": "fmt",
+    "url": "https://github.com/fmtlib/fmt.git",
+    "language": "cpp",
+    "extensions": [
+      ".cpp",
+      ".cc",
+      ".cxx",
+      ".hpp",
+      ".hh",
+      ".hxx",
+      ".ipp",
+      ".h"
+    ],
+    "head": "427452b47f22ca267dae6604044d1d3ae63ee3d0",
+    "cases": 3
+  },
+  {
+    "slug": "nlohmann_json",
+    "url": "https://github.com/nlohmann/json.git",
+    "language": "cpp",
+    "extensions": [
+      ".cpp",
+      ".cc",
+      ".cxx",
+      ".hpp",
+      ".hh",
+      ".hxx",
+      ".ipp",
+      ".h"
+    ],
+    "head": "f19ae72ba9be6d51f0c360915228bfd52077f114",
+    "cases": 2
+  },
+  {
+    "slug": "gitextensions",
+    "url": "https://github.com/gitextensions/gitextensions.git",
+    "language": "csharp",
+    "extensions": [
+      ".cs"
+    ],
+    "head": "86a89ca280f0330876f81d72026f2fb146e0a1a4",
+    "cases": 25
+  },
+  {
+    "slug": "ebpf",
+    "url": "https://github.com/cilium/ebpf.git",
+    "language": "go",
+    "extensions": [
+      ".go"
+    ],
+    "head": "2192186692d551debd95d2663edc10e7bb2d642d",
+    "cases": 3
+  },
+  {
+    "slug": "fzf",
+    "url": "https://github.com/junegunn/fzf.git",
+    "language": "go",
+    "extensions": [
+      ".go"
+    ],
+    "head": "9438a918fbdefe05b1ead1fcfe598d906c3011f1",
+    "cases": 3
+  },
+  {
+    "slug": "jgit",
+    "url": "https://github.com/eclipse-jgit/jgit.git",
+    "language": "java",
+    "extensions": [
+      ".java"
+    ],
+    "head": "66ebc617e2fc3a1646d7da3f6b535b8a2f13838b",
+    "cases": 25
+  },
+  {
+    "slug": "junit5",
+    "url": "https://github.com/junit-team/junit5.git",
+    "language": "java",
+    "extensions": [
+      ".java"
+    ],
+    "head": "d33f47993d543c6e7c40e1e87fcc49a5e34d2fe2",
+    "cases": 1
+  },
+  {
+    "slug": "codemirror5",
+    "url": "https://github.com/codemirror/codemirror5.git",
+    "language": "javascript",
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".mjs",
+      ".cjs",
+      ".jsx"
+    ],
+    "head": "9b4f0603cb042286a7ac2262b98245493d0d7e4b",
+    "cases": 14
+  },
+  {
+    "slug": "eslint",
+    "url": "https://github.com/eslint/eslint.git",
+    "language": "javascript",
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".mjs",
+      ".cjs",
+      ".jsx"
+    ],
+    "head": "a317552d1ecd184c5ec85c3feccf66235ac58cc9",
+    "cases": 1
+  },
+  {
+    "slug": "express",
+    "url": "https://github.com/expressjs/express.git",
+    "language": "javascript",
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".mjs",
+      ".cjs",
+      ".jsx"
+    ],
+    "head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "cases": 2
+  },
+  {
+    "slug": "pytest",
+    "url": "https://github.com/pytest-dev/pytest.git",
+    "language": "python",
+    "extensions": [
+      ".py"
+    ],
+    "head": "a7c379643b67faedab706756dc5d6ad7dc4315fc",
+    "cases": 13
+  },
+  {
+    "slug": "aya",
+    "url": "https://github.com/aya-rs/aya.git",
+    "language": "rust",
+    "extensions": [
+      ".rs"
+    ],
+    "head": "a948c61f4b0cf0d55ef52add5316adc4f116f251",
+    "cases": 3
+  },
+  {
+    "slug": "fish_shell",
+    "url": "https://github.com/fish-shell/fish-shell.git",
+    "language": "rust",
+    "extensions": [
+      ".rs"
+    ],
+    "head": "f3a384229114c3802675fef4cdfe99013ddece04",
+    "cases": 25
+  }
+]

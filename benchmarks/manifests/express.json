@@ -1,0 +1,20 @@
+[
+  {
+    "id": "express-f53686a2f3d9",
+    "fix_commit": "f53686a2f3d998b12b981c20266def845f45210a",
+    "expected_causes": [
+      "1c2e9a476c50640ea4a15700727156b8da9008dd"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fixed index view resolution bug introduced by 1c2e9a476c50"
+  },
+  {
+    "id": "express-9ff2f81a10d0",
+    "fix_commit": "9ff2f81a10d07565f053696229aefbc6e92087da",
+    "expected_causes": [
+      "1bc9a1af6a9eb007415cb58bc9f079f55648a21c"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fixed cache bugs introduced by 1bc9a1a"
+  }
+]

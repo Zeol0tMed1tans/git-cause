@@ -1,0 +1,29 @@
+[
+  {
+    "id": "ebpf-b56cdb8d8268",
+    "fix_commit": "b56cdb8d8268a214730f1fe3f044863b5f937b45",
+    "expected_causes": [
+      "61fea719f583d994a8ce3fb87bcda9e7231cb174"
+    ],
+    "category": "fixes_trailer",
+    "description": "internal/testutils: split fdtrace out of testmain"
+  },
+  {
+    "id": "ebpf-04f5d394e9dd",
+    "fix_commit": "04f5d394e9dd2deb7512a8a6ff779d02a6839edf",
+    "expected_causes": [
+      "b6738990cfa30326ea1b5a0916a85d50f2c3e528"
+    ],
+    "category": "fixes_trailer",
+    "description": "collection: ensure LINUX_KERNEL_VERSION variable is a btf.Int."
+  },
+  {
+    "id": "ebpf-ecea847134f0",
+    "fix_commit": "ecea847134f059df256155f64ff045b6767e0eb6",
+    "expected_causes": [
+      "af50a38dd5c85581f4082d41d2fd4d418a8c0ba4"
+    ],
+    "category": "fixes_trailer",
+    "description": "ringbuf: avoid leaking epoll FD on invalid map size in NewReader"
+  }
+]

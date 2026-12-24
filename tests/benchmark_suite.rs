@@ -8,7 +8,10 @@ use std::process::Command;
 use git_cause::baseline::baseline_blame;
 use git_cause::candidates::{CandidateConfig, EvidenceKind};
 use git_cause::error::{CauseError, Result};
-use git_cause::eval::{BenchmarkCase, CaseOutcome, evaluate_benchmark, mine_benchmark_cases};
+use git_cause::eval::{
+    BenchmarkCase, CaseOutcome, evaluate_benchmark, mine_benchmark_cases,
+    mine_benchmark_cases_filtered,
+};
 use git_cause::git::{CachingGit, CliGit, GitRepo};
 use git_cause::ranking::analyze_commit;
 use git_cause::types::{AbstainReason, CommitId, Confidence};
@@ -1366,6 +1369,38 @@ fn record_case(
         *blame_rr += 1.0 / (r as f64);
     }
     rows.push((name, case_eval.cause_rank, case_eval.blame_rank));
+    Ok(())
+}
+
+#[test]
+fn mine_fixes_only_skips_issue_number_trailers() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/lib.rs", "pub fn val() -> i32 { 1 }\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/lib.rs", "pub fn val() -> i32 { 2 }\n")?;
+    let bug = repo.commit("introduce bug")?;
+    repo.write_file("src/lib.rs", "pub fn val() -> i32 { 1 }\n")?;
+    let fix_msg = format!("fix val\n\nFixes: {}", bug.short());
+    let fix = repo.commit(&fix_msg)?;
+
+    // More than max_cases * 4 newer commits referencing issue numbers must not starve Fixes: <sha>.
+    for issue in 100..108 {
+        repo.write_file(
+            "src/lib.rs",
+            &format!("pub fn val() -> i32 {{ {issue} }}\n"),
+        )?;
+        let _noise = repo.commit(&format!("tweak {issue}\n\nFixes: #{issue}"))?;
+    }
+
+    let git = repo.client();
+    let mined = mine_benchmark_cases_filtered(&git, 1, true)?;
+    assert_eq!(mined.len(), 1);
+    let case = mined.first().ok_or_else(|| CauseError::ParseError {
+        context: "test",
+        detail: "missing mined case".to_owned(),
+    })?;
+    assert_eq!(case.fix_commit, fix);
+    assert_eq!(case.expected_causes, vec![bug]);
     Ok(())
 }
 

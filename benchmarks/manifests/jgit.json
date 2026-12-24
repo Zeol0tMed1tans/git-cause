@@ -1,0 +1,227 @@
+[
+  {
+    "id": "jgit-433da211857c",
+    "fix_commit": "433da211857c576479ec03b286456ee8243b2b55",
+    "expected_causes": [
+      "c3d43f413ee35882547777c1606159e91f030f33"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix warning \"The value of the lambda parameter dir is not used\""
+  },
+  {
+    "id": "jgit-86d06851da54",
+    "fix_commit": "86d06851da54db5e9c087066cae01c9d2cc462d4",
+    "expected_causes": [
+      "ab51fe2bdb9d7f05287b686e75be7afc46d0c8f5"
+    ],
+    "category": "introduced_by_sha",
+    "description": "[errorprone] Fix UnnecessaryParentheses error caused by ab51fe2bdb"
+  },
+  {
+    "id": "jgit-74471b8d755b",
+    "fix_commit": "74471b8d755bdfe15a0585e49e1449788b4fc843",
+    "expected_causes": [
+      "8116f66b9c8e032ef0a2c14e5b242e710ae0d323"
+    ],
+    "category": "introduced_by_sha",
+    "description": "RawParseUtils: Add missing @since tag for new API method"
+  },
+  {
+    "id": "jgit-c7960910f0ba",
+    "fix_commit": "c7960910f0baa0fe7e5b7e24e8681afeffea22a0",
+    "expected_causes": [
+      "cf70e7cbe4fffabf1caebbf4b8705188957cfa6a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Mark COMMIT_GENERATION_* constants final"
+  },
+  {
+    "id": "jgit-5d5a0d537697",
+    "fix_commit": "5d5a0d537697480ae5a7d530bad283a972aadf52",
+    "expected_causes": [
+      "c9552abaf3286f5b277d64f78c46020fe3978aa3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Externalize strings introduced in c9552aba"
+  },
+  {
+    "id": "jgit-4bec6d98b86e",
+    "fix_commit": "4bec6d98b86ef55e57b5c588e9cabceb40237032",
+    "expected_causes": [
+      "61b4d105e4924bf15c07f5bc6f1ab0d23b50bff1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Add missing @since tag for RevCommit#parents introduced in 61b4d105e4"
+  },
+  {
+    "id": "jgit-2417c9f0e4c8",
+    "fix_commit": "2417c9f0e4c863f5adae41b66744f955175487bc",
+    "expected_causes": [
+      "23a71696cd9785e99dad93e54c3884edfdac1157"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix API errors caused by 23a71696cd"
+  },
+  {
+    "id": "jgit-f698fbf919c6",
+    "fix_commit": "f698fbf919c67edac4b3999cc932c1f22da1dffd",
+    "expected_causes": [
+      "9683bc71b6c05ce1ca2b5d6c6f7d74fff3db8429"
+    ],
+    "category": "introduced_by_sha",
+    "description": "JSch: fix service publication for ServiceLoader"
+  },
+  {
+    "id": "jgit-63fc6970cc51",
+    "fix_commit": "63fc6970cc51b712608d93e7cba0b85bb559ac52",
+    "expected_causes": [
+      "3e9a5f993b808f0027760054fd862d7f149d07d8"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Suppress the API errors introduced by 3e9a5f99"
+  },
+  {
+    "id": "jgit-a7338dd1e517",
+    "fix_commit": "a7338dd1e5173b081d0ec1a7f31f48ed34b07d70",
+    "expected_causes": [
+      "d45219baacab711abf3c4112146ca0522d984be2"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove FileBasedConfig.load(boolean) introduced in d45219ba"
+  },
+  {
+    "id": "jgit-f1577909e7f9",
+    "fix_commit": "f1577909e7f9c5cd886099ff774ffb83723cdbf0",
+    "expected_causes": [
+      "fef782128d35777cc8e57dd13744e54689305089"
+    ],
+    "category": "introduced_by_sha",
+    "description": "ObjectDirectory: fix closing of obsolete packs"
+  },
+  {
+    "id": "jgit-8f2b4c8a6e3d",
+    "fix_commit": "8f2b4c8a6e3d53c62804bc7f874231976618364b",
+    "expected_causes": [
+      "0a15cb3a2bc14feec11baa1977567179ce3094bc"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Use integer depth in PackWriter's DepthAwareVisitationPolicy"
+  },
+  {
+    "id": "jgit-88b56ff1e982",
+    "fix_commit": "88b56ff1e982417ac0bcc784e0100c7d5a5d480f",
+    "expected_causes": [
+      "175e66548b78e6d22ad27d62eeb06a77ee4d139d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Silence API errors and add missing @since tags caused by 175e6654"
+  },
+  {
+    "id": "jgit-82b1af31e295",
+    "fix_commit": "82b1af31e295273eeedd82fc5db3266c909c9e80",
+    "expected_causes": [
+      "fef782128d35777cc8e57dd13744e54689305089"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix pack files scan when filesnapshot isn't modified"
+  },
+  {
+    "id": "jgit-7b989eed722a",
+    "fix_commit": "7b989eed722a23b341c7cf75cd817ce514bce08f",
+    "expected_causes": [
+      "6ea888a036467649fb4d6be9182599bbef879a6d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Suppress API errors and add missing @since tags caused by 6ea888a"
+  },
+  {
+    "id": "jgit-cf6463bddc87",
+    "fix_commit": "cf6463bddc879bdf8ed500d80f826d645fcf9dc2",
+    "expected_causes": [
+      "da254106a737ed719e84b5a5e43d5e53149b8937"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix API breakage introduced by da254106"
+  },
+  {
+    "id": "jgit-7511bc886e80",
+    "fix_commit": "7511bc886e801f5f30d8048117618dd3814cc3e7",
+    "expected_causes": [
+      "88e453995d9bb7a9167b4a0028932550c00b49b9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix unthrown exception errors in CloneCommandTest"
+  },
+  {
+    "id": "jgit-ba85764223a6",
+    "fix_commit": "ba85764223a6efbbca1a81879495b9e5fa803e80",
+    "expected_causes": [
+      "a551b64694c24fff58014ae5ca298b47539cf96d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove unused import introduced in a551b64"
+  },
+  {
+    "id": "jgit-b03be9a3ea82",
+    "fix_commit": "b03be9a3ea82f57a495d39982ac0dc3f8a279369",
+    "expected_causes": [
+      "1beb3ccd1ed3be0dde703a604deeff3a4b9f27eb"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix wrong @since tags introduced by 1beb3ccd"
+  },
+  {
+    "id": "jgit-0d2a7b7737f0",
+    "fix_commit": "0d2a7b7737f0d723866ac1fcf7ac82311a13ae3b",
+    "expected_causes": [
+      "5cf53fdacf28d5cabe7ad1ed154fe7f4971225a9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "BatchRefUpdate: Remove unused namesToCheck variable"
+  },
+  {
+    "id": "jgit-525baa121309",
+    "fix_commit": "525baa1213097aa8635d846ce024635b1f33931a",
+    "expected_causes": [
+      "ddd0fe257bc78dc9646407e7121769d0c03e0d94"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix javadoc errors and unused imports introduced by ddd0fe25"
+  },
+  {
+    "id": "jgit-3b526f863aa1",
+    "fix_commit": "3b526f863aa154e76ac9d93547ac7a90f6e579e0",
+    "expected_causes": [
+      "4812fdab61c1ac61863247574be03425ba3bc674"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix Buck build broken by 4812fda."
+  },
+  {
+    "id": "jgit-4831470581fa",
+    "fix_commit": "4831470581fa770fd27b14761193fc89c685c93d",
+    "expected_causes": [
+      "a85e817dc29a1d6a96beeb92383aa265b0303415"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Silence API warnings introduced by a85e817d"
+  },
+  {
+    "id": "jgit-f80b41fbc183",
+    "fix_commit": "f80b41fbc1830316800d25c8e4c283dd96464956",
+    "expected_causes": [
+      "0b5441a8ce9a13ac255609f0a978ccd81b755b6d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix authentication type names broken by 0b5441a8"
+  },
+  {
+    "id": "jgit-74e3fde959aa",
+    "fix_commit": "74e3fde959aac5989333a589f0d3058bff5825da",
+    "expected_causes": [
+      "2ecc27db9297e0dd9f4113699deeadd575731106"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Remove unused import from ArchiveTest"
+  }
+]

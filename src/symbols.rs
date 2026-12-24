@@ -283,7 +283,7 @@ pub fn is_symbol_cosmetic_equivalent(
     );
     match (node_before, node_after) {
         (Some(nb), Some(na)) => {
-            Ok(canonical_ast_events(nb, before, lang) == canonical_ast_events(na, after, lang))
+            Ok(symbol_ast_events(nb, before, lang) == symbol_ast_events(na, after, lang))
         }
         _ => Ok(false),
     }
@@ -417,16 +417,22 @@ fn collect_symbols(
     }
 }
 
-fn symbol_line_range(node: Node<'_>, lang: Language) -> Option<LineRange> {
-    let base = node_line_range(node)?;
-    if lang == Language::Cpp
-        && let Some(parent) = node.parent()
-        && parent.kind() == "template_declaration"
-        && let Some(tpl_span) = node_line_range(parent)
-    {
-        return LineRange::new(tpl_span.start().min(base.start()), base.end()).ok();
+fn symbol_ast_node(node: Node<'_>, lang: Language) -> Node<'_> {
+    let mut cur = node;
+    if lang == Language::Cpp {
+        while let Some(parent) = cur.parent() {
+            if parent.kind() == "template_declaration" {
+                cur = parent;
+            } else {
+                break;
+            }
+        }
     }
-    Some(base)
+    cur
+}
+
+fn symbol_line_range(node: Node<'_>, lang: Language) -> Option<LineRange> {
+    node_line_range(symbol_ast_node(node, lang))
 }
 
 fn find_symbol_node<'a>(
@@ -1120,6 +1126,28 @@ struct SemanticToken<'a> {
 fn canonical_ast_events<'a>(root: Node<'a>, source: &'a [u8], lang: Language) -> Vec<AstEvent<'a>> {
     let mut events = Vec::new();
     collect_ast_events(root, source, lang, &mut events);
+    finalize_ast_events(&events)
+}
+
+fn symbol_ast_events<'a>(node: Node<'a>, source: &'a [u8], lang: Language) -> Vec<AstEvent<'a>> {
+    if lang == Language::CSharp
+        && node.kind() == "file_scoped_namespace_declaration"
+        && let Some(unit) = node.parent()
+    {
+        let mut events = Vec::new();
+        let start_byte = node.start_byte();
+        let mut cursor = unit.walk();
+        for child in unit.children(&mut cursor) {
+            if child.start_byte() >= start_byte {
+                collect_ast_events(child, source, lang, &mut events);
+            }
+        }
+        return finalize_ast_events(&events);
+    }
+    canonical_ast_events(symbol_ast_node(node, lang), source, lang)
+}
+
+fn finalize_ast_events<'a>(events: &[(AstEvent<'a>, bool)]) -> Vec<AstEvent<'a>> {
     // Drop stylistic trailing commas immediately before closing delimiters.
     let mut out = Vec::with_capacity(events.len());
     for idx in 0..events.len() {
@@ -1502,6 +1530,104 @@ public:
                 detail: "missing net::Cache::put".to_owned(),
             })?;
         assert_eq!(put.kind, SymbolKind::Method);
+        Ok(())
+    }
+
+    #[test]
+    fn csharp_file_scoped_namespace_symbol_equivalence_covers_governed_body() -> Result<()> {
+        let before = b"\
+using System;
+namespace App.Core;
+public class Router { public int Dispatch() { return 1; } }
+";
+        let comment_only = b"\
+using System;
+namespace App.Core;
+// comment inside governed region
+public class Router { public int Dispatch() { return 1; /* ok */ } }
+";
+        let using_changed = b"\
+using System.IO;
+namespace App.Core;
+public class Router { public int Dispatch() { return 1; } }
+";
+        let body_changed = b"\
+using System;
+namespace App.Core;
+public class Router { public int Dispatch() { return 2; } }
+";
+        let added_class = b"\
+using System;
+namespace App.Core;
+public class Router { public int Dispatch() { return 1; } }
+public class Extra {}
+";
+        let ns_sym = find_symbol_by_name(before, Language::CSharp, "App.Core", "App.Core")?
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing App.Core".to_owned(),
+            })?;
+        assert_eq!(ns_sym.kind, SymbolKind::Module);
+        assert!(is_symbol_cosmetic_equivalent(
+            before,
+            comment_only,
+            Language::CSharp,
+            &ns_sym
+        )?);
+        assert!(is_symbol_cosmetic_equivalent(
+            before,
+            using_changed,
+            Language::CSharp,
+            &ns_sym
+        )?);
+        assert!(!is_symbol_cosmetic_equivalent(
+            before,
+            body_changed,
+            Language::CSharp,
+            &ns_sym
+        )?);
+        assert!(!is_symbol_cosmetic_equivalent(
+            before,
+            added_class,
+            Language::CSharp,
+            &ns_sym
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn cpp_template_symbol_equivalence_includes_template_header() -> Result<()> {
+        let before = b"\
+template <typename T = int>
+T clamp(T v) { return v; }
+";
+        let header_comment = b"\
+template <typename T = int> /* default int */
+T clamp(T v) { return v; }
+";
+        let header_changed = b"\
+template <typename T = long>
+T clamp(T v) { return v; }
+";
+        let sym =
+            find_symbol_by_name(before, Language::Cpp, "clamp", "clamp")?.ok_or_else(|| {
+                CauseError::ParseError {
+                    context: "test",
+                    detail: "missing clamp".to_owned(),
+                }
+            })?;
+        assert!(is_symbol_cosmetic_equivalent(
+            before,
+            header_comment,
+            Language::Cpp,
+            &sym
+        )?);
+        assert!(!is_symbol_cosmetic_equivalent(
+            before,
+            header_changed,
+            Language::Cpp,
+            &sym
+        )?);
         Ok(())
     }
 

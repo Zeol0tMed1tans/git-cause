@@ -1,0 +1,11 @@
+[
+  {
+    "id": "eslint-25db3d225d87",
+    "fix_commit": "25db3d225d8799e0549c95aaa46f569e46e1e19c",
+    "expected_causes": [
+      "1e600655b4da7134dbc9d0f909b1f7bc247e6cb0"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Chore: avoid skipping test for env overrides (refs #8291) (#8556)"
+  }
+]

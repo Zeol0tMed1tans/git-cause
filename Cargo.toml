@@ -9,6 +9,7 @@ readme = "README.md"
 repository = "https://github.com/Zeol0tMed1tans/git-cause"
 keywords = ["git", "blame", "bisect", "debugging", "tree-sitter"]
 categories = ["command-line-utilities", "development-tools::debugging"]
+exclude = ["benchmarks/**", ".github/**", "dist-workspace.toml"]
 
 [[bin]]
 name = "git-cause"

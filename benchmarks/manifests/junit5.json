@@ -1,0 +1,11 @@
+[
+  {
+    "id": "junit5-dc5b6d7d7816",
+    "fix_commit": "dc5b6d7d78167f417291c13c141ab2d68cf28e6d",
+    "expected_causes": [
+      "58d455c6da6ce482e079d27892c058dd759cc6a7"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Throw Throwable instead of Exception in Executable"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "fzf-069d71a84015",
+    "fix_commit": "069d71a8401530028e2ea407904462ef8c435d88",
+    "expected_causes": [
+      "cdcab267660473de1621b4a1d8c8f2d4d43f05ae"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix rendering error when hiding a preview window without border"
+  },
+  {
+    "id": "fzf-5ed87ffcb920",
+    "fix_commit": "5ed87ffcb920f8311cfd29dee0575e6c64755314",
+    "expected_causes": [
+      "4811e52af3ed7f89e82baa908f9a8a25fb593361"
+    ],
+    "category": "regression_from_sha",
+    "description": "Fix highlight offsets of multi-line entries"
+  },
+  {
+    "id": "fzf-2a669e9a1754",
+    "fix_commit": "2a669e9a1754c71fb88c6a316378ee708d710efd",
+    "expected_causes": [
+      "fa7c8977a85b08eee660f42f8bf52628166e422f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Clear lines even when background color is not set"
+  }
+]

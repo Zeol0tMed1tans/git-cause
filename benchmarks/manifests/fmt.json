@@ -1,0 +1,29 @@
+[
+  {
+    "id": "fmt-fc723fd6c707",
+    "fix_commit": "fc723fd6c707064cca9ed95cf4526a955e3cd2b7",
+    "expected_causes": [
+      "11f2f30f0b9e07363dd6dfc8d62891c68ec7cc4b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix regression in #3710 (#3968)"
+  },
+  {
+    "id": "fmt-18af1dc460ae",
+    "fix_commit": "18af1dc460ae8cfa437709b3473e9d6666df3702",
+    "expected_causes": [
+      "b268f8815d28659f65f73d0119c4152265266fd4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix binary size regression caused by b268f88"
+  },
+  {
+    "id": "fmt-d1e6f0f8c672",
+    "fix_commit": "d1e6f0f8c672b02fe559e8aa00621551a148052b",
+    "expected_causes": [
+      "b268f8815d28659f65f73d0119c4152265266fd4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix binary size regression caused by b268f88"
+  }
+]
