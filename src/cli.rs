@@ -13,7 +13,9 @@ use crate::adjudicate::{
 use crate::candidates::CandidateConfig;
 use crate::check::{FailThreshold, check_diff_risk};
 use crate::error::{CauseError, Result};
-use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases_filtered};
+use crate::eval::{
+    evaluate_benchmark_with_adjudication, load_manifest, mine_benchmark_cases_filtered,
+};
 use crate::git::{CachingGit, CliGit, GitRepo};
 use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
 use crate::output::{
@@ -227,6 +229,12 @@ enum Commands {
         /// Mine only explicit `Fixes:` trailers (skip `This reverts commit` trailers).
         #[arg(long)]
         fixes_only: bool,
+        /// Per-case LLM request timeout in seconds (used with `--adjudicate`).
+        #[arg(long, default_value_t = 90)]
+        timeout: u64,
+        /// Stage 3 LLM adjudication flags.
+        #[command(flatten)]
+        llm: AdjudicateArgs,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -497,17 +505,12 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             manifest,
             max_cases,
             fixes_only,
+            timeout,
+            llm,
             json,
-        } => {
-            let git = CachingGit::new(CliGit::discover(&repo)?);
-            let cases = match manifest {
-                Some(path) => load_manifest(&path)?,
-                None => mine_benchmark_cases_filtered(&git, max_cases, fixes_only)?,
-            };
-            let report = evaluate_benchmark(&git, &cases, &config)?;
-            write_eval_report(out, &report, json)?;
-            Ok(0)
-        }
+        } => run_bench_cmd(
+            &repo, manifest, max_cases, fixes_only, timeout, llm, &config, json, out,
+        ),
         Commands::Symbols {
             file,
             rev,
@@ -515,6 +518,40 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             json,
         } => run_symbols_cmd(&file, &rev, &repo, json, out),
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_bench_cmd(
+    repo: &Path,
+    manifest: Option<PathBuf>,
+    max_cases: usize,
+    fixes_only: bool,
+    timeout: u64,
+    llm: AdjudicateArgs,
+    config: &CandidateConfig,
+    json: bool,
+    out: &mut impl Write,
+) -> Result<u8> {
+    let cli_git = CliGit::discover(repo)?;
+    let repo_root = cli_git.repo_root().to_path_buf();
+    let git = CachingGit::new(cli_git);
+    let cases = match manifest {
+        Some(path) => load_manifest(&path)?,
+        None => mine_benchmark_cases_filtered(&git, max_cases, fixes_only)?,
+    };
+    let adj_cfg = llm.adjudicate.then(|| AdjudicateConfig {
+        provider: llm.provider,
+        model: llm.model,
+        api_base: llm.api_base,
+        max_candidates: llm.adjudicate_top,
+        timeout: Duration::from_secs(timeout),
+        fetch_pr: llm.fetch_pr,
+        failure_context: llm.failure,
+    });
+    let report =
+        evaluate_benchmark_with_adjudication(&git, &repo_root, &cases, config, adj_cfg.as_ref())?;
+    write_eval_report(out, &report, json)?;
+    Ok(0)
 }
 
 fn run_verify_cmd(

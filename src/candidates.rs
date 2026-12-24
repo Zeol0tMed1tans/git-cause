@@ -10,11 +10,12 @@ use crate::error::Result;
 use crate::git::{GitRepo, LineHistoryEntry};
 use crate::metadata::{CommitClassification, CommitMeta, classify_commit};
 use crate::seed::{Seed, SeedOrigin, SeedSet};
-use crate::symbols::{
-    is_ast_cosmetic_equivalent, is_symbol_cosmetic_equivalent, map_cosmetic_line_range,
-    resolve_language,
-};
+use crate::symbols::ParsedFile;
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
+
+const MAX_PICKAXE_QUERIES_PER_RUN: usize = 24;
+const GIANT_CONTAINER_LINES: u32 = 80;
+const GIANT_CALLABLE_LINES: u32 = 160;
 
 const fn default_max_seeds() -> usize {
     64
@@ -137,6 +138,8 @@ pub struct CandidateRecord {
     pub cosmetic_seed_files: BTreeSet<RepoPath>,
     /// Seed files where this commit made a non-cosmetic change.
     pub substantive_seed_files: BTreeSet<RepoPath>,
+    /// Seed files newly created by this commit (not renamed or modified from parent).
+    pub created_seed_files: BTreeSet<RepoPath>,
     /// `true` if this commit touched at least one production seed or production file.
     pub touches_production: bool,
     /// `true` if this commit touched at least one test seed or test file.
@@ -166,7 +169,15 @@ pub fn generate_candidates(
 ) -> Result<BTreeMap<CommitId, CandidateRecord>> {
     let mut acc = CandidateAccumulator::new();
     let mut cache = CandidateWorkCache::default();
-    let selected = select_seed_indices(seed_set, config.max_seeds);
+    let mut selected = select_seed_indices(seed_set, config.max_seeds);
+    // Process production seeds first so test seeds never exhaust the pickaxe budget.
+    selected.sort_by_key(|&idx| {
+        let is_test = seed_set
+            .seeds
+            .get(idx)
+            .is_some_and(|s| s.origin() == SeedOrigin::Test);
+        (u8::from(is_test), idx)
+    });
 
     for seed_index in selected {
         if let Some(seed) = seed_set.seeds.get(seed_index) {
@@ -238,7 +249,7 @@ const fn seed_selection_priority(seed: &Seed) -> u8 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SymbolCommitOutcome {
-    Introduced,
+    Introduced { file_created: bool },
     Cosmetic,
     Modified { ast_verified: bool },
 }
@@ -247,11 +258,59 @@ enum SymbolCommitOutcome {
 struct CandidateWorkCache {
     line_history: BTreeMap<(RepoPath, LineRange, usize), Vec<LineHistoryEntry>>,
     pickaxe: BTreeMap<(RepoPath, String, usize), Vec<CommitId>>,
+    pickaxe_queries_run: usize,
+    parsed_blobs: BTreeMap<(CommitId, RepoPath), Option<Rc<ParsedFile>>>,
+    path_lang_hints: BTreeMap<RepoPath, Language>,
     file_assessments: BTreeMap<(CommitId, RepoPath), Rc<FileChangeAssessmentInfo>>,
     symbol_assessments: BTreeMap<(CommitId, RepoPath, String), SymbolCommitOutcome>,
 }
 
 impl CandidateWorkCache {
+    fn parse_and_cache(
+        &mut self,
+        commit: &CommitId,
+        path: &RepoPath,
+        bytes: Vec<u8>,
+    ) -> Result<Option<Rc<ParsedFile>>> {
+        let key = (commit.clone(), path.clone());
+        if let Some(cached) = self.parsed_blobs.get(&key) {
+            return Ok(cached.clone());
+        }
+        let hint = self.path_lang_hints.get(path).copied();
+        let parsed = ParsedFile::parse(path, bytes, hint)?.map(|pf| {
+            let is_dot_h = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("h"));
+            if !pf.has_error() || (is_dot_h && pf.language() == Language::Cpp) {
+                self.path_lang_hints.insert(path.clone(), pf.language());
+            }
+            Rc::new(pf)
+        });
+        self.parsed_blobs.insert(key, parsed.clone());
+        Ok(parsed)
+    }
+
+    fn parsed_blob_cached(
+        &mut self,
+        repo: &impl GitRepo,
+        commit: &CommitId,
+        path: &RepoPath,
+    ) -> Result<Option<Rc<ParsedFile>>> {
+        let key = (commit.clone(), path.clone());
+        if let Some(cached) = self.parsed_blobs.get(&key) {
+            return Ok(cached.clone());
+        }
+        if Language::from_path(path).is_none() {
+            self.parsed_blobs.insert(key, None);
+            return Ok(None);
+        }
+        let Some(bytes) = repo.read_blob(commit, path)? else {
+            self.parsed_blobs.insert(key, None);
+            return Ok(None);
+        };
+        self.parse_and_cache(commit, path, bytes)
+    }
+
     fn log_line_range_cached(
         &mut self,
         repo: &impl GitRepo,
@@ -276,14 +335,18 @@ impl CandidateWorkCache {
         path: &RepoPath,
         token: &str,
         limit: usize,
-    ) -> Result<Vec<CommitId>> {
+    ) -> Result<Option<Vec<CommitId>>> {
         let key = (path.clone(), token.to_owned(), limit);
         if let Some(cached) = self.pickaxe.get(&key) {
-            return Ok(cached.clone());
+            return Ok(Some(cached.clone()));
         }
+        if self.pickaxe_queries_run >= MAX_PICKAXE_QUERIES_PER_RUN {
+            return Ok(None);
+        }
+        self.pickaxe_queries_run += 1;
         let commits = repo.log_pickaxe(target, path, token, limit)?;
         self.pickaxe.insert(key, commits.clone());
-        Ok(commits)
+        Ok(Some(commits))
     }
 
     fn assess_file_cached(
@@ -296,7 +359,7 @@ impl CandidateWorkCache {
         if let Some(cached) = self.file_assessments.get(&key) {
             return Ok(Rc::clone(cached));
         }
-        let info = Rc::new(assess_file_change_in_commit(repo, commit, path)?);
+        let info = Rc::new(assess_file_change_in_commit(repo, self, commit, path)?);
         self.file_assessments.insert(key, Rc::clone(&info));
         Ok(info)
     }
@@ -317,41 +380,7 @@ fn process_seed(
     let path = seed.path();
     let tokens = seed.tokens();
     let is_pure = seed.is_pure_addition();
-    let run_blame = |range,
-                     is_context_anchor,
-                     cache: &mut CandidateWorkCache,
-                     acc: &mut CandidateAccumulator| {
-        collect_peeled_blame(
-            repo,
-            parent,
-            path,
-            range,
-            seed_index,
-            origin,
-            is_pure,
-            is_context_anchor,
-            config.max_cosmetic_peel_depth,
-            cache,
-            acc,
-        )
-    };
-    let run_sym =
-        |symbol, range, cache: &mut CandidateWorkCache, acc: &mut CandidateAccumulator| {
-            collect_symbol_history(
-                repo,
-                parent,
-                path,
-                symbol,
-                range,
-                seed_index,
-                origin,
-                is_pure,
-                config.max_line_history,
-                cache,
-                acc,
-            )
-        };
-
+    let is_test_with_prod = origin == SeedOrigin::Test && seed_set.has_production_seeds;
     match seed {
         Seed::DeletedLines {
             range,
@@ -359,12 +388,22 @@ fn process_seed(
             substantive,
             ..
         } => {
-            if !*substantive && seed_set.has_production_seeds {
+            if !process_deleted_seed(
+                repo,
+                parent,
+                path,
+                *range,
+                enclosing_symbol.as_ref(),
+                *substantive,
+                seed_index,
+                origin,
+                is_pure,
+                seed_set,
+                config,
+                cache,
+                acc,
+            )? {
                 return Ok(());
-            }
-            run_blame(*range, false, cache, acc)?;
-            if let Some(symbol) = enclosing_symbol {
-                run_sym(symbol, *range, cache, acc)?;
             }
         }
         Seed::PureAdditionSymbol {
@@ -372,28 +411,192 @@ fn process_seed(
             anchor_range,
             ..
         } => {
-            run_sym(symbol, *anchor_range, cache, acc)?;
-            run_blame(*anchor_range, true, cache, acc)?;
-        }
-        Seed::PureAdditionAnchor { anchor_range, .. } => {
-            run_blame(*anchor_range, true, cache, acc)?;
-            collect_anchor_history(
+            if is_test_with_prod {
+                return Ok(());
+            }
+            process_pure_addition_seed(
                 repo,
                 parent,
                 path,
+                Some(symbol),
                 *anchor_range,
                 seed_index,
                 origin,
-                config.max_line_history,
+                config,
+                cache,
+                acc,
+            )?;
+        }
+        Seed::PureAdditionAnchor { anchor_range, .. } => {
+            if is_test_with_prod {
+                return Ok(());
+            }
+            process_pure_addition_seed(
+                repo,
+                parent,
+                path,
+                None,
+                *anchor_range,
+                seed_index,
+                origin,
+                config,
                 cache,
                 acc,
             )?;
         }
     }
 
+    let pickaxe_limit = if seed_set.seeds.len() > 6 {
+        config.max_pickaxe_commits.min(8)
+    } else {
+        config.max_pickaxe_commits
+    };
     collect_pickaxe(
-        repo, parent, path, tokens, seed_index, origin, is_pure, config, cache, acc,
+        repo,
+        parent,
+        path,
+        tokens,
+        seed_index,
+        origin,
+        is_pure,
+        config.max_tokens_per_seed,
+        pickaxe_limit,
+        cache,
+        acc,
     )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn process_pure_addition_seed(
+    repo: &impl GitRepo,
+    parent: &CommitId,
+    path: &RepoPath,
+    symbol: Option<&SymbolInfo>,
+    anchor_range: LineRange,
+    seed_index: usize,
+    origin: SeedOrigin,
+    config: &CandidateConfig,
+    cache: &mut CandidateWorkCache,
+    acc: &mut CandidateAccumulator,
+) -> Result<()> {
+    if let Some(sym) = symbol {
+        collect_symbol_history(
+            repo,
+            parent,
+            path,
+            sym,
+            anchor_range,
+            seed_index,
+            origin,
+            true,
+            config.max_line_history,
+            cache,
+            acc,
+        )?;
+        collect_peeled_blame(
+            repo,
+            parent,
+            path,
+            anchor_range,
+            seed_index,
+            origin,
+            true,
+            true,
+            config.max_cosmetic_peel_depth,
+            false,
+            cache,
+            acc,
+        )
+    } else {
+        collect_peeled_blame(
+            repo,
+            parent,
+            path,
+            anchor_range,
+            seed_index,
+            origin,
+            true,
+            true,
+            config.max_cosmetic_peel_depth,
+            false,
+            cache,
+            acc,
+        )?;
+        collect_anchor_history(
+            repo,
+            parent,
+            path,
+            anchor_range,
+            seed_index,
+            origin,
+            config.max_line_history,
+            cache,
+            acc,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn process_deleted_seed(
+    repo: &impl GitRepo,
+    parent: &CommitId,
+    path: &RepoPath,
+    range: LineRange,
+    enclosing_symbol: Option<&SymbolInfo>,
+    substantive: bool,
+    seed_index: usize,
+    origin: SeedOrigin,
+    is_pure: bool,
+    seed_set: &SeedSet,
+    config: &CandidateConfig,
+    cache: &mut CandidateWorkCache,
+    acc: &mut CandidateAccumulator,
+) -> Result<bool> {
+    if !substantive {
+        let skip = match origin {
+            SeedOrigin::Production => seed_set.has_substantive_production_seeds,
+            SeedOrigin::Test => seed_set.has_substantive_seeds,
+        };
+        if !skip {
+            collect_peeled_blame(
+                repo, parent, path, range, seed_index, origin, is_pure, false, 0, true, cache, acc,
+            )?;
+        }
+        return Ok(false);
+    }
+    collect_peeled_blame(
+        repo,
+        parent,
+        path,
+        range,
+        seed_index,
+        origin,
+        is_pure,
+        false,
+        config.max_cosmetic_peel_depth,
+        false,
+        cache,
+        acc,
+    )?;
+    if origin == SeedOrigin::Test && seed_set.has_production_seeds {
+        return Ok(false);
+    }
+    if let Some(symbol) = enclosing_symbol {
+        collect_symbol_history(
+            repo,
+            parent,
+            path,
+            symbol,
+            range,
+            seed_index,
+            origin,
+            is_pure,
+            config.max_line_history,
+            cache,
+            acc,
+        )?;
+    }
+    Ok(true)
 }
 
 struct CandidateAccumulator {
@@ -426,6 +629,7 @@ impl CandidateAccumulator {
                 evidence: Vec::new(),
                 cosmetic_seed_files: BTreeSet::new(),
                 substantive_seed_files: BTreeSet::new(),
+                created_seed_files: BTreeSet::new(),
                 touches_production: false,
                 touches_test: false,
                 ast_verified_any: false,
@@ -448,6 +652,7 @@ impl CandidateAccumulator {
         item: EvidenceItem,
         seed_path: &RepoPath,
         ast_verified: bool,
+        file_created: bool,
     ) -> Result<()> {
         let origin = item.origin;
         let rec = self.ensure_record(repo, commit)?;
@@ -456,6 +661,9 @@ impl CandidateAccumulator {
             SeedOrigin::Test => rec.touches_test = true,
         }
         rec.substantive_seed_files.insert(seed_path.clone());
+        if file_created {
+            rec.created_seed_files.insert(seed_path.clone());
+        }
         if ast_verified {
             rec.ast_verified_any = true;
         }
@@ -500,14 +708,16 @@ enum FileChangeAssessment {
 struct FileChangeAssessmentInfo {
     assessment: FileChangeAssessment,
     prev_path: RepoPath,
-    before_blob: Option<Vec<u8>>,
-    after_blob: Option<Vec<u8>>,
+    before_parsed: Option<Rc<ParsedFile>>,
+    after_parsed: Option<Rc<ParsedFile>>,
+    newly_created: bool,
 }
 
 /// Resolves whether commit `commit` changed `path_in_commit` purely cosmetically
 /// (whitespace, comments, or pure rename with identical AST).
 fn assess_file_change_in_commit(
     repo: &impl GitRepo,
+    cache: &mut CandidateWorkCache,
     commit: &CommitId,
     path_in_commit: &RepoPath,
 ) -> Result<FileChangeAssessmentInfo> {
@@ -516,69 +726,77 @@ fn assess_file_change_in_commit(
         return Ok(FileChangeAssessmentInfo {
             assessment: FileChangeAssessment::Unverified,
             prev_path: path_in_commit.clone(),
-            before_blob: None,
-            after_blob: None,
+            before_parsed: None,
+            after_parsed: None,
+            newly_created: true,
         });
     };
 
     let after_blob = repo.read_blob(commit, path_in_commit)?;
-    let Some(after) = after_blob.as_ref() else {
+    let Some(after) = after_blob else {
         return Ok(FileChangeAssessmentInfo {
             assessment: FileChangeAssessment::Unverified,
             prev_path: path_in_commit.clone(),
-            before_blob: None,
-            after_blob: None,
+            before_parsed: None,
+            after_parsed: None,
+            newly_created: false,
         });
     };
 
     let (old_path, before_blob) = if let Some(b) = repo.read_blob(first_parent, path_in_commit)? {
         (path_in_commit.clone(), Some(b))
+    } else if let Some(prev_path) = repo.renamed_from(first_parent, commit, path_in_commit)? {
+        let prev_blob = repo.read_blob(first_parent, &prev_path)?;
+        (prev_path, prev_blob)
     } else {
-        // Check whether the commit renamed the file into `path_in_commit`.
-        let diff_text = repo.diff_unified_zero(first_parent, commit)?;
-        let parsed = parse_unified_diff(&diff_text)?;
-        let renamed_from = parsed.iter().find_map(|f| {
-            if f.new_path.as_ref() == Some(path_in_commit) {
-                f.old_path.clone()
-            } else {
-                None
-            }
-        });
-        if let Some(prev_path) = renamed_from {
-            let prev_blob = repo.read_blob(first_parent, &prev_path)?;
-            (prev_path, prev_blob)
-        } else {
-            (path_in_commit.clone(), None)
-        }
+        (path_in_commit.clone(), None)
     };
 
-    let Some(before) = before_blob.as_ref() else {
+    let Some(before) = before_blob else {
         // Newly introduced file in `commit`.
         return Ok(FileChangeAssessmentInfo {
             assessment: FileChangeAssessment::SubstantiveVerified,
             prev_path: old_path,
-            before_blob,
-            after_blob,
+            before_parsed: None,
+            after_parsed: None,
+            newly_created: true,
         });
     };
 
-    let assessment = if before == after {
-        FileChangeAssessment::CosmeticVerified
-    } else if let Some(lang) = resolve_language(path_in_commit, after) {
-        if is_ast_cosmetic_equivalent(before, after, lang)? {
-            FileChangeAssessment::CosmeticVerified
-        } else {
-            FileChangeAssessment::SubstantiveVerified
-        }
+    if before == after {
+        return Ok(FileChangeAssessmentInfo {
+            assessment: FileChangeAssessment::CosmeticVerified,
+            prev_path: old_path,
+            before_parsed: None,
+            after_parsed: None,
+            newly_created: false,
+        });
+    }
+
+    let after_parsed = cache.parse_and_cache(commit, path_in_commit, after)?;
+    let before_parsed = if after_parsed.is_some() {
+        cache.parse_and_cache(first_parent, &old_path, before)?
     } else {
-        FileChangeAssessment::Unverified
+        None
+    };
+
+    let assessment = match (before_parsed.as_ref(), after_parsed.as_ref()) {
+        (Some(bp), Some(ap)) => {
+            if bp.is_ast_cosmetic_equivalent(ap)? {
+                FileChangeAssessment::CosmeticVerified
+            } else {
+                FileChangeAssessment::SubstantiveVerified
+            }
+        }
+        _ => FileChangeAssessment::Unverified,
     };
 
     Ok(FileChangeAssessmentInfo {
         assessment,
         prev_path: old_path,
-        before_blob,
-        after_blob,
+        before_parsed,
+        after_parsed,
+        newly_created: false,
     })
 }
 
@@ -593,6 +811,7 @@ fn collect_peeled_blame(
     from_pure_addition: bool,
     is_context_anchor: bool,
     max_depth: usize,
+    allow_cosmetic_target: bool,
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
@@ -620,6 +839,7 @@ fn collect_peeled_blame(
             from_pure_addition,
             is_context_anchor,
             max_depth,
+            allow_cosmetic_target,
             cache,
             acc,
         )?;
@@ -639,6 +859,7 @@ fn peel_blame_group(
     from_pure_addition: bool,
     is_context_anchor: bool,
     max_depth: usize,
+    allow_cosmetic_target: bool,
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
@@ -655,12 +876,12 @@ fn peel_blame_group(
             continue;
         }
         let info = cache.assess_file_cached(repo, &commit, &path)?;
-        if info.assessment == FileChangeAssessment::CosmeticVerified {
+        if info.assessment == FileChangeAssessment::CosmeticVerified && !allow_cosmetic_target {
             acc.record_cosmetic(repo, &commit, seed_path, origin, true)?;
             let meta = repo.commit_meta(&commit)?;
             if skipped.len() < max_depth
                 && let Some(parent) = meta.parents.first()
-                && let Some(parent_range) = map_range_for_peel(&info, &path, range)?
+                && let Some(parent_range) = map_range_for_peel(&info, range)?
             {
                 let next_blamed =
                     repo.blame_range(parent, &info.prev_path, parent_range, true, true)?;
@@ -708,6 +929,7 @@ fn peel_blame_group(
             },
             seed_path,
             ast_verified,
+            info.newly_created,
         )?;
     }
     Ok(())
@@ -727,16 +949,29 @@ fn collect_symbol_history(
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
+    let (query_range, query_limit) =
+        if !symbol.kind.is_callable() && symbol.span.len() > GIANT_CONTAINER_LINES {
+            if !from_pure_addition {
+                return Ok(());
+            }
+            (
+                expand_range_within(seed_range, 25, symbol.span),
+                limit.min(12),
+            )
+        } else if symbol.kind.is_callable() && symbol.span.len() > GIANT_CALLABLE_LINES {
+            (expand_range_within(seed_range, 60, symbol.span), limit)
+        } else {
+            (symbol.span, limit)
+        };
+
     let entries =
-        cache.log_line_range_cached(repo, target_commit, seed_path, symbol.span, limit)?;
-    let lang = Language::from_path(seed_path);
+        cache.log_line_range_cached(repo, target_commit, seed_path, query_range, query_limit)?;
 
     for entry in entries {
         classify_symbol_entry(
             repo,
             &entry,
             seed_path,
-            lang,
             symbol,
             seed_range,
             seed_index,
@@ -755,7 +990,6 @@ fn classify_symbol_entry(
     repo: &impl GitRepo,
     entry: &LineHistoryEntry,
     seed_path: &RepoPath,
-    lang: Option<Language>,
     symbol: &SymbolInfo,
     seed_range: LineRange,
     seed_index: usize,
@@ -784,11 +1018,11 @@ fn classify_symbol_entry(
     } else {
         let computed = evaluate_symbol_commit(
             repo,
+            cache,
             entry,
             &file_path,
             &old_file_path,
             matched_file,
-            lang,
             symbol,
         )?;
         cache.symbol_assessments.insert(sym_key, computed);
@@ -796,7 +1030,7 @@ fn classify_symbol_entry(
     };
 
     match outcome {
-        SymbolCommitOutcome::Introduced => acc.record_evidence(
+        SymbolCommitOutcome::Introduced { file_created } => acc.record_evidence(
             repo,
             &entry.commit,
             EvidenceItem {
@@ -810,6 +1044,7 @@ fn classify_symbol_entry(
             },
             seed_path,
             true,
+            file_created,
         ),
         SymbolCommitOutcome::Cosmetic => {
             acc.record_cosmetic(repo, &entry.commit, seed_path, origin, true)
@@ -831,6 +1066,7 @@ fn classify_symbol_entry(
                 },
                 seed_path,
                 ast_verified,
+                false,
             )
         }
     }
@@ -838,48 +1074,42 @@ fn classify_symbol_entry(
 
 fn evaluate_symbol_commit(
     repo: &impl GitRepo,
+    cache: &mut CandidateWorkCache,
     entry: &LineHistoryEntry,
     file_path: &RepoPath,
     old_file_path: &RepoPath,
     matched_file: Option<&FileDiff>,
-    lang: Option<Language>,
     symbol: &SymbolInfo,
 ) -> Result<SymbolCommitOutcome> {
     let is_new_file = matched_file.is_some_and(|f| matches!(f.status, FileStatus::Added));
     let Some(first_parent) = entry.parents.first() else {
-        return Ok(SymbolCommitOutcome::Introduced);
+        return Ok(SymbolCommitOutcome::Introduced { file_created: true });
     };
     if is_new_file {
-        return Ok(SymbolCommitOutcome::Introduced);
+        return Ok(SymbolCommitOutcome::Introduced { file_created: true });
     }
 
-    let after_blob = repo.read_blob(&entry.commit, file_path)?;
-    let before_blob = repo.read_blob(first_parent, old_file_path)?;
-    let effective_lang = match (lang, after_blob.as_ref()) {
-        (Some(Language::C), Some(after)) => resolve_language(file_path, after).or(lang),
-        _ => lang,
-    };
+    let after_parsed = cache.parsed_blob_cached(repo, &entry.commit, file_path)?;
+    let before_parsed = cache.parsed_blob_cached(repo, first_parent, old_file_path)?;
 
-    if let (Some(before), Some(after), Some(l)) =
-        (before_blob.as_ref(), after_blob.as_ref(), effective_lang)
-    {
-        if is_ast_cosmetic_equivalent(before, after, l)?
-            || is_symbol_cosmetic_equivalent(before, after, l, symbol)?
+    if let (Some(before), Some(after)) = (before_parsed.as_ref(), after_parsed.as_ref()) {
+        if before.is_ast_cosmetic_equivalent(after)?
+            || before.is_symbol_cosmetic_equivalent(after, symbol)?
         {
             return Ok(SymbolCommitOutcome::Cosmetic);
         }
-        let sym_before =
-            crate::symbols::find_symbol_by_name(before, l, &symbol.qualified_name, &symbol.name)?;
-        let sym_after =
-            crate::symbols::find_symbol_by_name(after, l, &symbol.qualified_name, &symbol.name)?;
+        let sym_before = before.find_symbol(&symbol.qualified_name, &symbol.name);
+        let sym_after = after.find_symbol(&symbol.qualified_name, &symbol.name);
         if sym_before.is_none() && sym_after.is_some() {
-            return Ok(SymbolCommitOutcome::Introduced);
+            return Ok(SymbolCommitOutcome::Introduced {
+                file_created: false,
+            });
         }
-    } else if before_blob.is_none() && after_blob.is_some() {
-        return Ok(SymbolCommitOutcome::Introduced);
+    } else if before_parsed.is_none() && after_parsed.is_some() {
+        return Ok(SymbolCommitOutcome::Introduced { file_created: true });
     }
 
-    let ast_verified = effective_lang.is_some() && before_blob.is_some() && after_blob.is_some();
+    let ast_verified = before_parsed.is_some() && after_parsed.is_some();
     Ok(SymbolCommitOutcome::Modified { ast_verified })
 }
 
@@ -917,6 +1147,7 @@ fn collect_anchor_history(
             },
             seed_path,
             info.assessment == FileChangeAssessment::SubstantiveVerified,
+            info.newly_created,
         )?;
     }
     Ok(())
@@ -931,18 +1162,17 @@ fn collect_pickaxe(
     seed_index: usize,
     origin: SeedOrigin,
     from_pure_addition: bool,
-    config: &CandidateConfig,
+    max_tokens_per_seed: usize,
+    pickaxe_limit: usize,
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
-    for token in tokens.iter().take(config.max_tokens_per_seed) {
-        let commits = cache.log_pickaxe_cached(
-            repo,
-            target_commit,
-            seed_path,
-            token,
-            config.max_pickaxe_commits,
-        )?;
+    for token in tokens.iter().take(max_tokens_per_seed) {
+        let Some(commits) =
+            cache.log_pickaxe_cached(repo, target_commit, seed_path, token, pickaxe_limit)?
+        else {
+            break;
+        };
         for commit in commits {
             let info = cache.assess_file_cached(repo, &commit, seed_path)?;
             if info.assessment == FileChangeAssessment::CosmeticVerified {
@@ -963,24 +1193,41 @@ fn collect_pickaxe(
                 },
                 seed_path,
                 info.assessment == FileChangeAssessment::SubstantiveVerified,
+                info.newly_created,
             )?;
         }
     }
     Ok(())
 }
 
+fn expand_range_within(range: LineRange, padding: u32, bounds: LineRange) -> LineRange {
+    let start_num = range
+        .start()
+        .get()
+        .saturating_sub(padding)
+        .max(bounds.start().get());
+    let end_num = range
+        .end()
+        .get()
+        .saturating_add(padding)
+        .min(bounds.end().get());
+    let clamped_start = start_num.min(end_num);
+    let clamped_end = end_num.max(start_num);
+    match (LineNumber::new(clamped_start), LineNumber::new(clamped_end)) {
+        (Ok(s), Ok(e)) => LineRange::new(s, e).unwrap_or(bounds),
+        _ => bounds,
+    }
+}
+
 fn map_range_for_peel(
     info: &FileChangeAssessmentInfo,
-    path: &RepoPath,
     after_range: LineRange,
 ) -> Result<Option<LineRange>> {
-    if let (Some(before), Some(after)) = (info.before_blob.as_deref(), info.after_blob.as_deref())
-        && let Some(lang) = resolve_language(path, after)
-    {
-        if before == after {
+    if let (Some(before), Some(after)) = (info.before_parsed.as_ref(), info.after_parsed.as_ref()) {
+        if before.source() == after.source() {
             return Ok(Some(after_range));
         }
-        return map_cosmetic_line_range(before, after, lang, after_range);
+        return before.map_cosmetic_line_range(after, after_range);
     }
     Ok(Some(after_range))
 }

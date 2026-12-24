@@ -231,6 +231,48 @@ pub trait GitRepo {
     ///
     /// Returns an error if either git process fails or emits malformed output.
     fn reachable_patch_ids(&self, rev: &str, limit: usize) -> Result<BTreeMap<CommitId, String>>;
+
+    /// Returns the prior path when `new_path` was renamed between `base` and `head`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git diff fails or emits malformed output.
+    fn renamed_from(
+        &self,
+        base: &CommitId,
+        head: &CommitId,
+        new_path: &RepoPath,
+    ) -> Result<Option<RepoPath>> {
+        Ok(self
+            .list_renames(base, head)?
+            .into_iter()
+            .find_map(|(old_p, new_p)| {
+                if &new_p == new_path {
+                    Some(old_p)
+                } else {
+                    None
+                }
+            }))
+    }
+
+    /// Lists `(old_path, new_path)` rename pairs between `base` and `head`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git diff fails or emits malformed output.
+    fn list_renames(&self, base: &CommitId, head: &CommitId) -> Result<Vec<(RepoPath, RepoPath)>> {
+        let diff_text = self.diff_unified_zero(base, head)?;
+        let parsed = crate::diff::parse_unified_diff(&diff_text)?;
+        Ok(parsed
+            .into_iter()
+            .filter_map(|f| match (f.status, f.old_path, f.new_path) {
+                (crate::diff::FileStatus::Renamed { .. }, Some(old_p), Some(new_p)) => {
+                    Some((old_p, new_p))
+                }
+                _ => None,
+            })
+            .collect())
+    }
 }
 
 /// Hardened `git` CLI wrapper overriding user config for deterministic parsing.
@@ -318,6 +360,8 @@ impl CliGit {
             "diff.noprefix=false",
             "-c",
             "diff.mnemonicPrefix=false",
+            "-c",
+            "diff.renameLimit=64",
             "--no-pager",
         ]);
         cmd.env("LC_ALL", "C");
@@ -475,16 +519,22 @@ impl GitRepo for CliGit {
 
     fn read_blob(&self, commit: &CommitId, path: &RepoPath) -> Result<Option<Vec<u8>>> {
         let spec = format!("{}:{}", commit.as_str(), path.as_str());
-        let exists = self
+        let output = self
             .base_command()
-            .args(["cat-file", "-e", &spec])
+            .args(["cat-file", "blob", &spec])
             .output()
             .map_err(map_spawn_error)?;
-        if !exists.status.success() {
+        if output.status.success() {
+            return Ok(Some(output.stdout));
+        }
+        if output.status.code() == Some(128) {
             return Ok(None);
         }
-        let bytes = self.run_bytes(&["cat-file".to_owned(), "blob".to_owned(), spec])?;
-        Ok(Some(bytes))
+        Err(CauseError::GitCommandFailed {
+            args: vec!["cat-file".to_owned(), "blob".to_owned(), spec],
+            status: output.status.code(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        })
     }
 
     fn blame_range(
@@ -546,6 +596,7 @@ impl GitRepo for CliGit {
     ) -> Result<Vec<CommitId>> {
         let out = self.run_utf8(&[
             "log".to_owned(),
+            "--no-merges".to_owned(),
             "--follow".to_owned(),
             "-S".to_owned(),
             token.to_owned(),
@@ -901,9 +952,24 @@ impl GitRepo for CliGit {
         }
         parse_patch_id_map(&String::from_utf8_lossy(&patch_out.stdout))
     }
+
+    fn list_renames(&self, base: &CommitId, head: &CommitId) -> Result<Vec<(RepoPath, RepoPath)>> {
+        let out = self.run_utf8(&[
+            "diff".to_owned(),
+            "--no-ext-diff".to_owned(),
+            "--no-textconv".to_owned(),
+            "-M".to_owned(),
+            "--name-status".to_owned(),
+            "--diff-filter=R".to_owned(),
+            base.as_str().to_owned(),
+            head.as_str().to_owned(),
+        ])?;
+        parse_rename_status(&out)
+    }
 }
 
 type BlobCache = RefCell<BTreeMap<(CommitId, RepoPath), Option<Vec<u8>>>>;
+type RenameCache = RefCell<BTreeMap<(CommitId, CommitId), Vec<(RepoPath, RepoPath)>>>;
 
 /// Single-threaded deterministic memoizing wrapper around any [`GitRepo`].
 pub struct CachingGit<G> {
@@ -913,6 +979,7 @@ pub struct CachingGit<G> {
     numstat_cache: RefCell<BTreeMap<(CommitId, CommitId), DiffBreadth>>,
     commit_numstat_cache: RefCell<BTreeMap<CommitId, DiffBreadth>>,
     patch_id_cache: RefCell<BTreeMap<CommitId, Option<String>>>,
+    renames_cache: RenameCache,
 }
 
 impl<G> CachingGit<G> {
@@ -926,6 +993,7 @@ impl<G> CachingGit<G> {
             numstat_cache: RefCell::new(BTreeMap::new()),
             commit_numstat_cache: RefCell::new(BTreeMap::new()),
             patch_id_cache: RefCell::new(BTreeMap::new()),
+            renames_cache: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -1085,6 +1153,48 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
     fn reachable_patch_ids(&self, rev: &str, limit: usize) -> Result<BTreeMap<CommitId, String>> {
         self.inner.reachable_patch_ids(rev, limit)
     }
+
+    fn list_renames(&self, base: &CommitId, head: &CommitId) -> Result<Vec<(RepoPath, RepoPath)>> {
+        let key = (base.clone(), head.clone());
+        if let Some(cached) = self.renames_cache.borrow().get(&key) {
+            return Ok(cached.clone());
+        }
+        let renames = self.inner.list_renames(base, head)?;
+        self.renames_cache.borrow_mut().insert(key, renames.clone());
+        Ok(renames)
+    }
+}
+
+/// Parses `git diff --name-status --diff-filter=R` lines into `(old_path, new_path)` pairs.
+///
+/// # Errors
+///
+/// Returns [`CauseError::ParseError`] or [`CauseError::InvalidRepoPath`] on malformed lines.
+pub fn parse_rename_status(input: &str) -> Result<Vec<(RepoPath, RepoPath)>> {
+    let mut renames = Vec::new();
+    for line in input.lines() {
+        let trimmed = line.strip_suffix('\r').unwrap_or(line);
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut cols = trimmed.splitn(3, '\t');
+        let Some(status) = cols.next() else {
+            continue;
+        };
+        if !status.starts_with('R') {
+            continue;
+        }
+        let old_raw = cols.next().ok_or_else(|| CauseError::ParseError {
+            context: "rename status",
+            detail: format!("missing old path in line: {trimmed}"),
+        })?;
+        let new_raw = cols.next().ok_or_else(|| CauseError::ParseError {
+            context: "rename status",
+            detail: format!("missing new path in line: {trimmed}"),
+        })?;
+        renames.push((RepoPath::parse(old_raw)?, RepoPath::parse(new_raw)?));
+    }
+    Ok(renames)
 }
 
 /// Parses `git notes list` lines into `(note_blob_id, target_commit_id)` pairs.
@@ -1605,6 +1715,25 @@ filename src/new.rs
         let git = CliGit::discover(&bare_path)?;
         let head = git.resolve_commit("HEAD")?;
         assert_eq!(git.commit_meta(&head)?.subject, "init");
+        assert_eq!(git.read_blob(&head, &RepoPath::parse("missing.c")?)?, None);
+        assert!(git.read_blob(&head, &RepoPath::parse("f.c")?)?.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn parses_rename_status_lines() -> Result<()> {
+        let parsed = parse_rename_status("R100\tsrc/old.rs\tsrc/new.rs\nR087\ta b.c\tc d.c\n\n")?;
+        assert_eq!(
+            parsed,
+            vec![
+                (
+                    RepoPath::parse("src/old.rs")?,
+                    RepoPath::parse("src/new.rs")?
+                ),
+                (RepoPath::parse("a b.c")?, RepoPath::parse("c d.c")?),
+            ]
+        );
+        assert!(parse_rename_status("R100\tsrc/only_one.rs\n").is_err());
         Ok(())
     }
 }

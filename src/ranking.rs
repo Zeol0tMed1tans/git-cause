@@ -13,8 +13,8 @@ use crate::diff::parse_unified_diff;
 use crate::error::Result;
 use crate::git::GitRepo;
 use crate::metadata::classify_commit;
-use crate::seed::{Seed, SeedOrigin, SeedSet, extract_seeds};
-use crate::types::{AbstainReason, CommitId, Confidence, Score};
+use crate::seed::{SeedOrigin, SeedSet, extract_seeds};
+use crate::types::{AbstainReason, CommitId, Confidence, RepoPath, Score};
 use crate::verify::{RevertVerdict, VerificationReport, VerificationStatus};
 
 /// High-level summary of the target fix commit's diff shape (no commit message used).
@@ -635,13 +635,16 @@ fn find_seeds_with_body_modification(
 type SeedTermMap = BTreeMap<usize, (f64, String)>;
 type NamedBlameMap = BTreeMap<usize, (f64, &'static str, String)>;
 
+const TEST_SEED_RAW_CAP: f64 = 0.15;
+
 struct EvidenceScores {
     blame: NamedBlameMap,
     sym_mod: SeedTermMap,
     sym_intro: SeedTermMap,
     anchor: SeedTermMap,
     pickaxe: SeedTermMap,
-    explained_seeds: BTreeSet<usize>,
+    corroborated_seeds: BTreeSet<usize>,
+    seen_intro_symbols: BTreeSet<(RepoPath, String)>,
     primary_symbol: Option<String>,
     primary_symbol_is_production: bool,
 }
@@ -654,7 +657,8 @@ impl EvidenceScores {
             sym_intro: BTreeMap::new(),
             anchor: BTreeMap::new(),
             pickaxe: BTreeMap::new(),
-            explained_seeds: BTreeSet::new(),
+            corroborated_seeds: BTreeSet::new(),
+            seen_intro_symbols: BTreeSet::new(),
             primary_symbol: None,
             primary_symbol_is_production: false,
         }
@@ -675,17 +679,19 @@ impl EvidenceScores {
     fn ingest(
         &mut self,
         evidence: &[EvidenceItem],
+        created_seed_files: &BTreeSet<RepoPath>,
         seed_set: &SeedSet,
         seeds_with_body_mod: &BTreeSet<usize>,
     ) {
         for item in evidence {
-            self.ingest_item(item, seed_set, seeds_with_body_mod);
+            self.ingest_item(item, created_seed_files, seed_set, seeds_with_body_mod);
         }
     }
 
     fn ingest_item(
         &mut self,
         item: &EvidenceItem,
+        created_seed_files: &BTreeSet<RepoPath>,
         seed_set: &SeedSet,
         seeds_with_body_mod: &BTreeSet<usize>,
     ) {
@@ -694,14 +700,16 @@ impl EvidenceScores {
         } else {
             1.0
         };
-        self.explained_seeds.insert(item.seed_index);
+        let counts_for_corroboration =
+            !seed_set.has_production_seeds || item.origin == SeedOrigin::Production;
         match &item.kind {
             EvidenceKind::DirectLineBlame { path, lines } => {
+                self.mark_corroborated(counts_for_corroboration, item.seed_index);
                 insert_best(
                     &mut self.blame,
                     item.seed_index,
                     (
-                        0.45 * origin_weight,
+                        0.52 * origin_weight,
                         "direct_line_blame",
                         format!("blame on {path}:{lines}"),
                     ),
@@ -712,11 +720,12 @@ impl EvidenceScores {
                 lines,
                 skipped_cosmetic,
             } => {
+                self.mark_corroborated(counts_for_corroboration, item.seed_index);
                 insert_best(
                     &mut self.blame,
                     item.seed_index,
                     (
-                        0.50 * origin_weight,
+                        0.56 * origin_weight,
                         "blame_peeled_cosmetic",
                         format!(
                             "peeled through {} cosmetic commit(s) to {path}:{lines}",
@@ -730,6 +739,7 @@ impl EvidenceScores {
                 symbol,
                 hunk_distance,
             } => {
+                self.mark_corroborated(counts_for_corroboration, item.seed_index);
                 self.consider_primary_symbol(symbol, item.origin);
                 let score = symbol_body_mod_score(item.from_pure_addition, *hunk_distance);
                 insert_best_pair(
@@ -742,21 +752,17 @@ impl EvidenceScores {
                 );
             }
             EvidenceKind::SymbolIntroduced { path, symbol } => {
-                self.consider_primary_symbol(symbol, item.origin);
-                let base = symbol_intro_score(
-                    item.from_pure_addition,
-                    seeds_with_body_mod.contains(&item.seed_index),
-                );
-                insert_best_pair(
-                    &mut self.sym_intro,
-                    item.seed_index,
-                    (
-                        base * origin_weight,
-                        format!("introduced {symbol} in {path}"),
-                    ),
+                self.ingest_symbol_intro(
+                    item,
+                    path,
+                    symbol,
+                    origin_weight,
+                    counts_for_corroboration,
+                    seeds_with_body_mod,
                 );
             }
             EvidenceKind::ContextAnchorBlame { path, lines } => {
+                self.mark_corroborated(counts_for_corroboration, item.seed_index);
                 let base = anchor_base_weight(seed_set, item.seed_index);
                 insert_best_pair(
                     &mut self.anchor,
@@ -768,13 +774,14 @@ impl EvidenceScores {
                 );
             }
             EvidenceKind::PickaxeTokenMatch { path, token } => {
-                insert_best_pair(
-                    &mut self.pickaxe,
-                    item.seed_index,
-                    (
-                        0.18 * origin_weight,
-                        format!("pickaxe match '{token}' in {path}"),
-                    ),
+                self.ingest_pickaxe(
+                    item,
+                    path,
+                    token,
+                    created_seed_files,
+                    seed_set,
+                    origin_weight,
+                    counts_for_corroboration,
                 );
             }
             EvidenceKind::BisectFirstBad
@@ -783,16 +790,100 @@ impl EvidenceScores {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn ingest_pickaxe(
+        &mut self,
+        item: &EvidenceItem,
+        path: &RepoPath,
+        token: &str,
+        created_seed_files: &BTreeSet<RepoPath>,
+        seed_set: &SeedSet,
+        origin_weight: f64,
+        counts_for_corroboration: bool,
+    ) {
+        self.mark_corroborated(counts_for_corroboration, item.seed_index);
+        let is_new_file = created_seed_files.contains(path)
+            || seed_set
+                .seeds
+                .get(item.seed_index)
+                .is_some_and(|s| created_seed_files.contains(s.path()));
+        let (base, detail) = if is_new_file {
+            (
+                0.05,
+                format!("pickaxe match '{token}' in newly created {path}"),
+            )
+        } else {
+            (0.18, format!("pickaxe match '{token}' in {path}"))
+        };
+        insert_best_pair(
+            &mut self.pickaxe,
+            item.seed_index,
+            (base * origin_weight, detail),
+        );
+    }
+
+    fn mark_corroborated(&mut self, counts: bool, seed_index: usize) {
+        if counts {
+            self.corroborated_seeds.insert(seed_index);
+        }
+    }
+
+    fn ingest_symbol_intro(
+        &mut self,
+        item: &EvidenceItem,
+        path: &RepoPath,
+        symbol: &str,
+        origin_weight: f64,
+        counts_for_corroboration: bool,
+        seeds_with_body_mod: &BTreeSet<usize>,
+    ) {
+        self.consider_primary_symbol(symbol, item.origin);
+        let base = symbol_intro_score(
+            item.from_pure_addition,
+            seeds_with_body_mod.contains(&item.seed_index),
+        );
+        let is_first = self
+            .seen_intro_symbols
+            .insert((path.clone(), symbol.to_owned()));
+        let (scaled, detail) = if is_first {
+            self.mark_corroborated(counts_for_corroboration, item.seed_index);
+            (
+                base * origin_weight,
+                format!("introduced {symbol} in {path}"),
+            )
+        } else {
+            (
+                0.25 * base * origin_weight,
+                format!("introduced {symbol} in {path} (shared symbol)"),
+            )
+        };
+        insert_best_pair(&mut self.sym_intro, item.seed_index, (scaled, detail));
+    }
+
     fn flush(
         self,
+        seed_set: &SeedSet,
         effective_seed_count: usize,
         breakdown: &mut Vec<ScoreComponent>,
     ) -> (f64, Option<String>) {
-        let mut raw_sum = 0.0_f64;
-        let mut per_seed_totals: BTreeMap<usize, f64> = BTreeMap::new();
+        let split_test = seed_set.has_production_seeds;
+        let is_test_seed = |seed_index: usize| -> bool {
+            split_test
+                && seed_set
+                    .seeds
+                    .get(seed_index)
+                    .is_some_and(|s| s.origin() == SeedOrigin::Test)
+        };
+        let mut prod_raw_sum = 0.0_f64;
+        let mut test_raw_sum = 0.0_f64;
+        let mut prod_per_seed_totals: BTreeMap<usize, f64> = BTreeMap::new();
         for (seed_index, (delta, name, detail)) in self.blame {
-            raw_sum += delta;
-            *per_seed_totals.entry(seed_index).or_insert(0.0) += delta;
+            if is_test_seed(seed_index) {
+                test_raw_sum += delta;
+            } else {
+                prod_raw_sum += delta;
+                *prod_per_seed_totals.entry(seed_index).or_insert(0.0) += delta;
+            }
             breakdown.push(ScoreComponent {
                 name: name.to_owned(),
                 delta,
@@ -807,8 +898,12 @@ impl EvidenceScores {
         ];
         for (name, map) in groups {
             for (seed_index, (delta, detail)) in map {
-                raw_sum += delta;
-                *per_seed_totals.entry(seed_index).or_insert(0.0) += delta;
+                if is_test_seed(seed_index) {
+                    test_raw_sum += delta;
+                } else {
+                    prod_raw_sum += delta;
+                    *prod_per_seed_totals.entry(seed_index).or_insert(0.0) += delta;
+                }
                 breakdown.push(ScoreComponent {
                     name: name.to_owned(),
                     delta,
@@ -816,12 +911,15 @@ impl EvidenceScores {
                 });
             }
         }
-        let mut total = raw_sum;
-        if effective_seed_count > 1 && raw_sum > 0.0 {
-            let peak = per_seed_totals.values().copied().fold(0.0_f64, f64::max);
-            let mean = raw_sum / usize_to_f64(effective_seed_count);
+        let mut total = prod_raw_sum;
+        if effective_seed_count > 1 && prod_raw_sum > 0.0 {
+            let peak = prod_per_seed_totals
+                .values()
+                .copied()
+                .fold(0.0_f64, f64::max);
+            let mean = prod_raw_sum / usize_to_f64(effective_seed_count);
             let normalized = 0.55_f64.mul_add(mean, 0.45 * peak);
-            let norm_delta = normalized - raw_sum;
+            let norm_delta = normalized - prod_raw_sum;
             if norm_delta.abs() > 1e-9 {
                 total += norm_delta;
                 breakdown.push(ScoreComponent {
@@ -833,14 +931,27 @@ impl EvidenceScores {
                 });
             }
         }
-        if self.explained_seeds.len() > 1 {
-            let extra = usize_to_f64(self.explained_seeds.len() - 1);
+        if split_test && test_raw_sum > TEST_SEED_RAW_CAP {
+            let cap_delta = TEST_SEED_RAW_CAP - test_raw_sum;
+            total += TEST_SEED_RAW_CAP;
+            breakdown.push(ScoreComponent {
+                name: "test_seed_cap".to_owned(),
+                delta: cap_delta,
+                detail: format!(
+                    "capped combined test-seed contribution from {test_raw_sum:.3} to {TEST_SEED_RAW_CAP:.3}"
+                ),
+            });
+        } else {
+            total += test_raw_sum;
+        }
+        if self.corroborated_seeds.len() > 1 {
+            let extra = usize_to_f64(self.corroborated_seeds.len() - 1);
             let bonus = (extra * 0.08).min(0.20);
             total += bonus;
             breakdown.push(ScoreComponent {
                 name: "multi_seed_corroboration".to_owned(),
                 delta: bonus,
-                detail: format!("explains {} distinct seeds", self.explained_seeds.len()),
+                detail: format!("explains {} distinct seeds", self.corroborated_seeds.len()),
             });
         }
         (total, self.primary_symbol)
@@ -899,13 +1010,17 @@ fn apply_penalties(
 }
 
 fn symbol_body_mod_score(from_pure_addition: bool, hunk_distance: u32) -> f64 {
-    let base = if from_pure_addition { 0.45 } else { 0.35 };
-    if hunk_distance <= 30 {
-        let clamped_dist = f64::from(hunk_distance);
-        0.15_f64.mul_add(1.0 - clamped_dist / 30.0, base)
+    let (near, mid, far): (f64, f64, f64) = if from_pure_addition {
+        (0.45, 0.30, 0.18)
     } else {
-        let far_decay = f64::from((hunk_distance - 30).min(70)) / 70.0;
-        (-0.15_f64).mul_add(far_decay, base)
+        (0.32, 0.20, 0.12)
+    };
+    if hunk_distance <= 30 {
+        let t = f64::from(hunk_distance) / 30.0;
+        (mid - near).mul_add(t, near)
+    } else {
+        let t = f64::from((hunk_distance - 30).min(70)) / 70.0;
+        (far - mid).mul_add(t, mid)
     }
 }
 
@@ -933,13 +1048,7 @@ fn effective_seed_count(seed_set: &SeedSet) -> usize {
             .iter()
             .filter(|s| {
                 s.origin() == SeedOrigin::Production
-                    && !matches!(
-                        s,
-                        Seed::DeletedLines {
-                            substantive: false,
-                            ..
-                        }
-                    )
+                    && (!seed_set.has_substantive_production_seeds || s.is_substantive())
             })
             .count()
     } else {
@@ -956,8 +1065,13 @@ fn score_candidate(
 ) -> (RankedCandidate, f64, usize) {
     let mut breakdown = Vec::new();
     let mut ev_scores = EvidenceScores::new();
-    ev_scores.ingest(&rec.evidence, seed_set, seeds_with_body_mod);
-    let (mut total, primary_symbol) = ev_scores.flush(active_seed_count, &mut breakdown);
+    ev_scores.ingest(
+        &rec.evidence,
+        &rec.created_seed_files,
+        seed_set,
+        seeds_with_body_mod,
+    );
+    let (mut total, primary_symbol) = ev_scores.flush(seed_set, active_seed_count, &mut breakdown);
     total += apply_penalties(&rec, seed_set.has_production_seeds, &mut breakdown);
 
     let cosmetic_only = rec.is_cosmetic_only();

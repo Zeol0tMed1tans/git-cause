@@ -1407,3 +1407,142 @@ fn mine_fixes_only_skips_issue_number_trailers() -> Result<()> {
 // Keep unused imports avoided when test helpers evolve.
 #[allow(dead_code)]
 fn _assert_git_repo_trait<G: GitRepo>(_: &G) {}
+
+#[test]
+fn scenario_20_direct_blame_beats_neighbor_edit_in_large_function() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_fn = |line2: &str, line8: &str| -> String {
+        format!(
+            "pub fn process(x: i32) -> i32 {{\n\
+             {line2}\n\
+                 let s1 = x + 1;\n\
+                 let s2 = s1 + 2;\n\
+                 let s3 = s2 + 3;\n\
+                 let s4 = s3 + 4;\n\
+                 let s5 = s4 + 5;\n\
+             {line8}\n\
+                 s5 + target + neighbor\n\
+             }}\n"
+        )
+    };
+    repo.write_file(
+        "src/proc.rs",
+        &make_fn("    let target = 10;", "    let neighbor = 1;"),
+    )?;
+    let _init = repo.commit("init process")?;
+
+    // Actual bug commit modifies line 2 (`target`).
+    repo.write_file(
+        "src/proc.rs",
+        &make_fn("    let target = 99;", "    let neighbor = 1;"),
+    )?;
+    let bug = repo.commit("set target to 99")?;
+
+    // Later unrelated commit modifies a nearby line inside the same function.
+    repo.write_file(
+        "src/proc.rs",
+        &make_fn("    let target = 99;", "    let neighbor = 2;"),
+    )?;
+    let neighbor_edit = repo.commit("tweak neighbor constant")?;
+
+    // Fix restores line 2 (`target`).
+    repo.write_file(
+        "src/proc.rs",
+        &make_fn("    let target = 10;", "    let neighbor = 2;"),
+    )?;
+    let fix = repo.commit("restore target to 10")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert_ne!(top1_id(&report), Some(&neighbor_edit));
+    Ok(())
+}
+
+#[test]
+fn scenario_21_comment_only_fix_attributes_comment_author() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/doc.rs",
+        "/// Returns the default retry limit.\npub fn retries() -> usize {\n    3\n}\n",
+    )?;
+    let _init = repo.commit("init doc")?;
+
+    repo.write_file(
+        "src/doc.rs",
+        "/// Returns the timeout in milliseconds.\npub fn retries() -> usize {\n    3\n}\n",
+    )?;
+    let wrong_comment = repo.commit("rewrite comment inaccurately")?;
+
+    repo.write_file(
+        "src/doc.rs",
+        "/// Returns the default retry count.\npub fn retries() -> usize {\n    3\n}\n",
+    )?;
+    let fix = repo.commit("fix inaccurate doc comment")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert_ne!(report.confidence, Confidence::Abstain);
+    assert_eq!(top1_id(&report), Some(&wrong_comment));
+    Ok(())
+}
+
+#[test]
+fn scenario_22_production_hunk_beats_many_test_hunks() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_tests = |v: &str| -> String {
+        use std::fmt::Write as _;
+        let mut s = String::new();
+        for i in 0..7 {
+            let _ = writeln!(
+                s,
+                "#[test]\nfn case_{i}() {{\n    assert_eq!({i} + {v}, {i} + {v});\n}}\n"
+            );
+        }
+        s
+    };
+    repo.write_file("src/calc.rs", "pub fn factor() -> i32 {\n    2\n}\n")?;
+    repo.write_file("tests/calc_test.rs", &make_tests("1"))?;
+    let _init = repo.commit("init calc and tests")?;
+
+    // True production bug touches only src/calc.rs.
+    repo.write_file("src/calc.rs", "pub fn factor() -> i32 {\n    9\n}\n")?;
+    let prod_bug = repo.commit("change factor to 9")?;
+
+    // Test-churn commit touches all 7 test functions (never touches src/calc.rs).
+    repo.write_file("tests/calc_test.rs", &make_tests("2"))?;
+    let test_churn = repo.commit("update all 7 test cases")?;
+
+    // Fix restores 1 production line AND adjusts all 7 test functions.
+    repo.write_file("src/calc.rs", "pub fn factor() -> i32 {\n    2\n}\n")?;
+    repo.write_file("tests/calc_test.rs", &make_tests("3"))?;
+    let fix = repo.commit("fix factor and refresh tests")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert_eq!(top1_id(&report), Some(&prod_bug));
+    assert_ne!(top1_id(&report), Some(&test_churn));
+    Ok(())
+}
+
+#[test]
+fn scenario_23_python_black_quote_sweep_peels_through() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("app/cfg.py", "def mode():\n    return 'fast'\n")?;
+    let _init = repo.commit("init cfg")?;
+    repo.write_file("app/cfg.py", "def mode():\n    return 'broken'\n")?;
+    let bug = repo.commit("switch mode to broken")?;
+    repo.write_file("app/cfg.py", "def mode():\n    return \"broken\"\n")?;
+    let black = repo.commit("style: run black")?;
+    repo.write_file("app/cfg.py", "def mode():\n    return \"fast\"\n")?;
+    let fix = repo.commit("restore fast mode")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+    assert_eq!(blame.candidates.first(), Some(&black));
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert!(report.candidates.first().is_some_and(|c| {
+        c.evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::BlamePeeledThroughCosmetic { .. }))
+    }));
+    Ok(())
+}

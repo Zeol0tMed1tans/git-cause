@@ -753,3 +753,109 @@ fn scenario_s13_top_level_citations_and_rationale_back_note() -> Result<()> {
     assert_eq!(saved.rationale.as_deref(), Some("top-level rationale only"));
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn scenario_s14_claude_cli_provider_analyze_and_bench_zero_leakage() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init p")?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    77\n}\n")?;
+    let bug = repo.commit("set p to 77")?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    1\n}\n")?;
+    let secret = "CLAUDE_CLI_SECRET_FIX_SENTINEL";
+    let fix = repo.commit(&format!(
+        "fix: restore p {secret}\n\nFixes: {}",
+        bug.short()
+    ))?;
+
+    let mock_dir = TempDir::new()?;
+    let mock_bin = mock_dir.path().join("mock-claude");
+    let script = format!(
+        "#!/bin/sh\n\
+         saw_safe=0\n\
+         saw_nopersist=0\n\
+         saw_tools_empty=0\n\
+         prev=\"\"\n\
+         for arg in \"$@\"; do\n\
+           if [ \"$arg\" = \"--safe-mode\" ]; then saw_safe=1; fi\n\
+           if [ \"$arg\" = \"--no-session-persistence\" ]; then saw_nopersist=1; fi\n\
+           if [ \"$prev\" = \"--tools\" ] && [ -z \"$arg\" ]; then saw_tools_empty=1; fi\n\
+           prev=\"$arg\"\n\
+         done\n\
+         if [ \"$saw_safe\" != \"1\" ] || [ \"$saw_nopersist\" != \"1\" ] || [ \"$saw_tools_empty\" != \"1\" ]; then\n\
+           echo \"missing isolation flags: safe=$saw_safe nopersist=$saw_nopersist tools=$saw_tools_empty\" >&2\n\
+           exit 42\n\
+         fi\n\
+         payload=\"$(cat)\"\n\
+         case \"$payload\" in\n\
+           *{secret}*) echo \"leaked fix message\" >&2; exit 43 ;;\n\
+         esac\n\
+         case \"$payload\" in\n\
+           *{bug}*) ;;\n\
+           *) echo \"missing candidate sha\" >&2; exit 44 ;;\n\
+         esac\n\
+         printf '{{\"verdict\":\"introduced\",\"cause_commit\":\"{bug}\",\"rationale\":\"mock cli rationale\",\"cited_evidence\":[\"-1 +77\"],\"candidates\":[{{\"commit\":\"{bug}\",\"verdict\":\"introduced\",\"cited_evidence\":[\"-1 +77\"],\"why_written\":\"mock cli rationale\"}}]}}\\n'\n",
+        secret = secret,
+        bug = bug.as_str()
+    );
+    fs::write(&mock_bin, script)?;
+    fs::set_permissions(&mock_bin, fs::Permissions::from_mode(0o755))?;
+
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let analyze_out = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .args(["--adjudicate", "--provider", "claude-cli", "--json"])
+        .env("GIT_CAUSE_CLAUDE_BIN", &mock_bin)
+        .output()?;
+    assert!(
+        analyze_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&analyze_out.stderr)
+    );
+    let report: CauseReport = serde_json::from_slice(&analyze_out.stdout)?;
+    assert_eq!(
+        report.adjudication.as_ref().map(|a| a.provider),
+        Some(ResolvedProvider::ClaudeCli)
+    );
+    assert_eq!(
+        report
+            .adjudication
+            .as_ref()
+            .and_then(|a| a.cause_commit.clone()),
+        Some(bug.clone())
+    );
+    assert!(
+        report.warnings.is_empty(),
+        "warnings: {:?}",
+        report.warnings
+    );
+
+    // Also test `bench --adjudicate --provider claude-cli`.
+    let manifest_path = mock_dir.path().join("manifest.json");
+    let manifest_json = serde_json::json!([{
+        "id": "mock-case-1",
+        "fix_commit": fix.as_str(),
+        "expected_causes": [bug.as_str()]
+    }]);
+    fs::write(&manifest_path, serde_json::to_string(&manifest_json)?)?;
+    let bench_out = Command::new(bin)
+        .args(["bench", "--repo"])
+        .arg(repo.path())
+        .arg("--manifest")
+        .arg(&manifest_path)
+        .args(["--adjudicate", "--provider", "claude-cli", "--json"])
+        .env("GIT_CAUSE_CLAUDE_BIN", &mock_bin)
+        .output()?;
+    assert!(
+        bench_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&bench_out.stderr)
+    );
+    let eval_report: git_cause::eval::EvalReport = serde_json::from_slice(&bench_out.stdout)?;
+    assert_eq!(eval_report.git_cause.top1_hits, 1);
+    Ok(())
+}

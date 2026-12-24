@@ -112,12 +112,13 @@ pub fn capabilities_document() -> Value {
         "git_version": tool_version("git"),
         "curl_available": tool_available("curl"),
         "gh_available": tool_available("gh"),
+        "claude_cli_available": crate::adjudicate::find_claude_binary().is_some(),
         "llm_keys_set": {
             "ANTHROPIC_API_KEY": key_set("ANTHROPIC_API_KEY"),
             "OPENAI_API_KEY": key_set("OPENAI_API_KEY"),
             "GEMINI_API_KEY": key_set("GEMINI_API_KEY")
         },
-        "adjudication_providers": ["anthropic", "openai", "gemini"],
+        "adjudication_providers": ["anthropic", "openai", "gemini", "claude_cli"],
         "repro_verification": true,
         "notes_ref": "refs/notes/cause",
         "languages": LANGUAGES.iter().map(|l| l.as_str()).collect::<Vec<_>>()

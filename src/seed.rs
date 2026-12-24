@@ -134,10 +134,20 @@ impl Seed {
             Self::PureAdditionSymbol { .. } | Self::PureAdditionAnchor { .. }
         )
     }
+
+    /// Returns `true` for non-comment/non-blank deleted-line seeds and all pure-addition seeds.
+    #[must_use]
+    pub const fn is_substantive(&self) -> bool {
+        match self {
+            Self::DeletedLines { substantive, .. } => *substantive,
+            Self::PureAdditionSymbol { .. } | Self::PureAdditionAnchor { .. } => true,
+        }
+    }
 }
 
 /// Complete seed collection extracted from a fix commit diff.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct SeedSet {
     /// Extracted seeds in deterministic diff order.
     pub seeds: Vec<Seed>,
@@ -145,6 +155,12 @@ pub struct SeedSet {
     pub has_production_seeds: bool,
     /// `true` if all relevant (production if any, else all) seeds are pure additions.
     pub has_pure_addition_only: bool,
+    /// `true` if at least one seed is substantive (code change rather than comment-only).
+    #[serde(default)]
+    pub has_substantive_seeds: bool,
+    /// `true` if at least one production seed is substantive.
+    #[serde(default)]
+    pub has_substantive_production_seeds: bool,
 }
 
 /// Extracts causal seeds from `diffs` by inspecting pre-fix blobs at `parent`.
@@ -200,6 +216,10 @@ pub fn extract_seeds(
     }
 
     let has_production_seeds = seeds.iter().any(|s| s.origin() == SeedOrigin::Production);
+    let has_substantive_seeds = seeds.iter().any(Seed::is_substantive);
+    let has_substantive_production_seeds = seeds
+        .iter()
+        .any(|s| s.origin() == SeedOrigin::Production && s.is_substantive());
     let relevant: Vec<&Seed> = if has_production_seeds {
         seeds
             .iter()
@@ -215,6 +235,8 @@ pub fn extract_seeds(
         seeds,
         has_production_seeds,
         has_pure_addition_only,
+        has_substantive_seeds,
+        has_substantive_production_seeds,
     })
 }
 
@@ -431,101 +453,133 @@ fn ascii_identifiers(line: &str) -> Vec<String> {
     out
 }
 
+const NOISE_TOKENS: &[&str] = &[
+    "self",
+    "this",
+    "super",
+    "true",
+    "false",
+    "none",
+    "null",
+    "return",
+    "const",
+    "static",
+    "final",
+    "async",
+    "await",
+    "string",
+    "usize",
+    "isize",
+    "bool",
+    "boolean",
+    "void",
+    "char",
+    "long",
+    "short",
+    "float",
+    "double",
+    "auto",
+    "extern",
+    "inline",
+    "typedef",
+    "sizeof",
+    "error",
+    "result",
+    "option",
+    "some",
+    "value",
+    "data",
+    "name",
+    "item",
+    "list",
+    "dict",
+    "func",
+    "function",
+    "class",
+    "struct",
+    "enum",
+    "impl",
+    "trait",
+    "interface",
+    "package",
+    "import",
+    "from",
+    "export",
+    "default",
+    "else",
+    "elif",
+    "match",
+    "switch",
+    "case",
+    "break",
+    "continue",
+    "while",
+    "try",
+    "catch",
+    "finally",
+    "throw",
+    "raise",
+    "pass",
+    "with",
+    "defer",
+    "type",
+    "test",
+    "assert",
+    "assert_eq",
+    "println",
+    "print",
+    "number",
+    "undefined",
+    "readonly",
+    "public",
+    "private",
+    "protected",
+    "override",
+    "range",
+    "typeof",
+    "instanceof",
+    "delete",
+    "yield",
+    "where",
+    "loop",
+    "crate",
+    "globalthis",
+    "include",
+    "define",
+    "ifdef",
+    "ifndef",
+    "endif",
+    "undef",
+    "pragma",
+    "defined",
+    "unsigned",
+    "signed",
+    "size_t",
+    "ssize_t",
+    "uint8_t",
+    "uint16_t",
+    "uint32_t",
+    "uint64_t",
+    "int8_t",
+    "int16_t",
+    "int32_t",
+    "int64_t",
+    "uintptr_t",
+    "intptr_t",
+    "printf",
+    "fprintf",
+    "sprintf",
+    "snprintf",
+    "stderr",
+    "stdout",
+    "stdin",
+    "null_ptr",
+    "nullptr",
+];
+
 fn is_noise_token(token: &str) -> bool {
     let lower = token.to_ascii_lowercase();
-    matches!(
-        lower.as_str(),
-        "self"
-            | "this"
-            | "super"
-            | "true"
-            | "false"
-            | "none"
-            | "null"
-            | "return"
-            | "const"
-            | "static"
-            | "final"
-            | "async"
-            | "await"
-            | "string"
-            | "usize"
-            | "isize"
-            | "bool"
-            | "boolean"
-            | "void"
-            | "char"
-            | "long"
-            | "short"
-            | "float"
-            | "double"
-            | "auto"
-            | "extern"
-            | "inline"
-            | "typedef"
-            | "sizeof"
-            | "error"
-            | "result"
-            | "option"
-            | "some"
-            | "value"
-            | "data"
-            | "name"
-            | "item"
-            | "list"
-            | "dict"
-            | "func"
-            | "function"
-            | "class"
-            | "struct"
-            | "enum"
-            | "impl"
-            | "trait"
-            | "interface"
-            | "package"
-            | "import"
-            | "from"
-            | "export"
-            | "default"
-            | "else"
-            | "elif"
-            | "match"
-            | "switch"
-            | "case"
-            | "break"
-            | "continue"
-            | "while"
-            | "try"
-            | "catch"
-            | "finally"
-            | "throw"
-            | "raise"
-            | "pass"
-            | "with"
-            | "defer"
-            | "type"
-            | "test"
-            | "assert"
-            | "assert_eq"
-            | "println"
-            | "print"
-            | "number"
-            | "undefined"
-            | "readonly"
-            | "public"
-            | "private"
-            | "protected"
-            | "override"
-            | "range"
-            | "typeof"
-            | "instanceof"
-            | "delete"
-            | "yield"
-            | "where"
-            | "loop"
-            | "crate"
-            | "globalthis"
-    )
+    NOISE_TOKENS.contains(&lower.as_str())
 }
 
 #[cfg(test)]

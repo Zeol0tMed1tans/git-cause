@@ -5,6 +5,214 @@ use tree_sitter::{Node, Parser, Tree};
 use crate::error::{CauseError, Result};
 use crate::types::{Language, LineNumber, LineRange, RepoPath, SymbolInfo, SymbolKind};
 
+/// Cached tree-sitter parse result for one `(commit, path)` blob so AST queries
+/// and symbol lookups never re-parse the same source file.
+pub struct ParsedFile {
+    source: Vec<u8>,
+    lang: Language,
+    tree: Tree,
+    symbols: Vec<SymbolInfo>,
+}
+
+impl ParsedFile {
+    /// Parses `source` for `path`, disambiguating `.h` headers with an optional
+    /// cached language hint so each grammar parses at most once.
+    ///
+    /// Returns `Ok(None)` when the file extension is unsupported.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CauseError::TreeSitterLanguageError`] if parser initialization or
+    /// parsing fails.
+    pub fn parse(
+        path: &RepoPath,
+        source: Vec<u8>,
+        lang_hint: Option<Language>,
+    ) -> Result<Option<Self>> {
+        let Some(base) = Language::from_path(path) else {
+            return Ok(None);
+        };
+        let is_dot_h = base == Language::C
+            && path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("h"));
+        let (lang, tree) = if is_dot_h {
+            let initial = match lang_hint {
+                Some(Language::Cpp) => Language::Cpp,
+                _ => Language::C,
+            };
+            let first_tree = parse_source(&source, initial)?;
+            if first_tree.root_node().has_error() {
+                let alt = if initial == Language::C {
+                    Language::Cpp
+                } else {
+                    Language::C
+                };
+                match parse_source(&source, alt) {
+                    Ok(alt_tree) if !alt_tree.root_node().has_error() => (alt, alt_tree),
+                    _ => (initial, first_tree),
+                }
+            } else {
+                (initial, first_tree)
+            }
+        } else {
+            (base, parse_source(&source, base)?)
+        };
+
+        let mut symbols = Vec::new();
+        let mut scope: Vec<String> = Vec::new();
+        collect_symbols(tree.root_node(), &source, lang, &mut scope, &mut symbols);
+        symbols.sort_by(|a, b| {
+            a.span
+                .start()
+                .cmp(&b.span.start())
+                .then_with(|| b.span.end().cmp(&a.span.end()))
+                .then_with(|| a.qualified_name.cmp(&b.qualified_name))
+        });
+
+        Ok(Some(Self {
+            source,
+            lang,
+            tree,
+            symbols,
+        }))
+    }
+
+    /// Returns the resolved tree-sitter [`Language`].
+    #[must_use]
+    pub const fn language(&self) -> Language {
+        self.lang
+    }
+
+    /// Returns the raw source bytes.
+    #[must_use]
+    pub fn source(&self) -> &[u8] {
+        &self.source
+    }
+
+    /// Returns pre-extracted symbols sorted by `(span.start asc, span.end desc)`.
+    #[must_use]
+    pub fn symbols(&self) -> &[SymbolInfo] {
+        &self.symbols
+    }
+
+    /// Returns `true` when the syntax tree contains parse errors.
+    #[must_use]
+    pub fn has_error(&self) -> bool {
+        self.tree.root_node().has_error()
+    }
+
+    /// Finds a symbol by exact `qualified_name`, falling back to a unique `name` match.
+    #[must_use]
+    pub fn find_symbol(&self, qualified_name: &str, name: &str) -> Option<&SymbolInfo> {
+        if let Some(exact) = self
+            .symbols
+            .iter()
+            .find(|sym| sym.qualified_name == qualified_name)
+        {
+            return Some(exact);
+        }
+        let mut name_matches = self.symbols.iter().filter(|sym| sym.name == name);
+        let first = name_matches.next()?;
+        if name_matches.next().is_some() {
+            return None;
+        }
+        Some(first)
+    }
+
+    /// Returns `true` when `self` and `other` differ only in formatting or comments.
+    ///
+    /// # Errors
+    ///
+    /// Propagates tree-sitter errors if a `.h` language mismatch requires reparsing.
+    pub fn is_ast_cosmetic_equivalent(&self, other: &Self) -> Result<bool> {
+        if self.source == other.source {
+            return Ok(true);
+        }
+        if self.lang != other.lang {
+            return is_ast_cosmetic_equivalent(&self.source, &other.source, other.lang);
+        }
+        if self.tree.root_node().has_error() || other.tree.root_node().has_error() {
+            return Ok(whitespace_only_equivalent(&self.source, &other.source));
+        }
+        let events_before = canonical_ast_events(self.tree.root_node(), &self.source, self.lang);
+        let events_after = canonical_ast_events(other.tree.root_node(), &other.source, other.lang);
+        Ok(events_before == events_after)
+    }
+
+    /// Returns `true` when `symbol` exists in both parsed files with identical semantic AST events.
+    ///
+    /// # Errors
+    ///
+    /// Propagates tree-sitter errors if a `.h` language mismatch requires reparsing.
+    pub fn is_symbol_cosmetic_equivalent(&self, other: &Self, symbol: &SymbolInfo) -> Result<bool> {
+        if self.lang != other.lang {
+            return is_symbol_cosmetic_equivalent(&self.source, &other.source, other.lang, symbol);
+        }
+        if self.tree.root_node().has_error() || other.tree.root_node().has_error() {
+            let sym_before = self.find_symbol(&symbol.qualified_name, &symbol.name);
+            let sym_after = other.find_symbol(&symbol.qualified_name, &symbol.name);
+            return match (sym_before, sym_after) {
+                (Some(sb), Some(sa)) => Ok(whitespace_only_equivalent(
+                    slice_lines(&self.source, sb.span),
+                    slice_lines(&other.source, sa.span),
+                )),
+                _ => Ok(false),
+            };
+        }
+        let node_before = find_symbol_node(
+            self.tree.root_node(),
+            &self.source,
+            self.lang,
+            &symbol.qualified_name,
+            &symbol.name,
+        );
+        let node_after = find_symbol_node(
+            other.tree.root_node(),
+            &other.source,
+            other.lang,
+            &symbol.qualified_name,
+            &symbol.name,
+        );
+        match (node_before, node_after) {
+            (Some(nb), Some(na)) => Ok(symbol_ast_events(nb, &self.source, self.lang)
+                == symbol_ast_events(na, &other.source, other.lang)),
+            _ => Ok(false),
+        }
+    }
+
+    /// Maps `after_range` in `after` back to its corresponding line range in `self`
+    /// across cosmetic formatting sweeps without reparsing either file.
+    ///
+    /// # Errors
+    ///
+    /// Propagates tree-sitter errors if a `.h` language mismatch requires reparsing.
+    pub fn map_cosmetic_line_range(
+        &self,
+        after: &Self,
+        after_range: LineRange,
+    ) -> Result<Option<LineRange>> {
+        if self.lang != after.lang {
+            return map_cosmetic_line_range(&self.source, &after.source, after.lang, after_range);
+        }
+        let Some(before_lines) = count_source_lines(&self.source) else {
+            return Ok(None);
+        };
+        if self.tree.root_node().has_error() || after.tree.root_node().has_error() {
+            return Ok(Some(clamp_range_to_file(after_range, before_lines)));
+        }
+        map_range_from_trees(
+            self.tree.root_node(),
+            &self.source,
+            after.tree.root_node(),
+            &after.source,
+            self.lang,
+            after_range,
+            before_lines,
+        )
+    }
+}
+
 /// Resolves the tree-sitter [`Language`] for `path`, disambiguating `.h` headers
 /// by trying C first and switching to C++ only when C has syntax errors and C++ parses cleanly.
 #[must_use]
@@ -198,9 +406,28 @@ pub fn map_cosmetic_line_range(
     if tree_before.root_node().has_error() || tree_after.root_node().has_error() {
         return Ok(Some(clamp_range_to_file(after_range, before_lines)));
     }
+    map_range_from_trees(
+        tree_before.root_node(),
+        before,
+        tree_after.root_node(),
+        after,
+        lang,
+        after_range,
+        before_lines,
+    )
+}
 
-    let before_tokens = semantic_tokens_with_lines(tree_before.root_node(), before, lang);
-    let after_tokens = semantic_tokens_with_lines(tree_after.root_node(), after, lang);
+fn map_range_from_trees(
+    before_root: Node<'_>,
+    before: &[u8],
+    after_root: Node<'_>,
+    after: &[u8],
+    lang: Language,
+    after_range: LineRange,
+    before_lines: std::num::NonZeroU32,
+) -> Result<Option<LineRange>> {
+    let before_tokens = semantic_tokens_with_lines(before_root, before, lang);
+    let after_tokens = semantic_tokens_with_lines(after_root, after, lang);
     if before_tokens.len() != after_tokens.len() || before_tokens.is_empty() {
         return Ok(Some(clamp_range_to_file(after_range, before_lines)));
     }
@@ -311,10 +538,29 @@ pub fn is_line_cosmetic_only(line: &str, lang: Option<Language>) -> bool {
         ) => is_c_style_comment_line(trimmed),
         None => {
             trimmed.starts_with("//")
-                || trimmed.starts_with('#')
+                || (trimmed.starts_with('#') && !is_preprocessor_or_shebang(trimmed))
                 || is_c_style_comment_line(trimmed)
         }
     }
+}
+
+/// Identifies C/autoconf preprocessor directives and shebang lines so they are
+/// never misclassified as `#` comments when language is unknown (e.g. `configure`).
+fn is_preprocessor_or_shebang(trimmed: &str) -> bool {
+    trimmed.starts_with("#!")
+        || trimmed.starts_with("#define ")
+        || trimmed.starts_with("#define\t")
+        || trimmed.starts_with("#undef ")
+        || trimmed.starts_with("#undef\t")
+        || trimmed.starts_with("#include")
+        || trimmed.starts_with("#ifdef ")
+        || trimmed.starts_with("#ifdef\t")
+        || trimmed.starts_with("#ifndef ")
+        || trimmed.starts_with("#ifndef\t")
+        || trimmed.starts_with("#endif")
+        || trimmed.starts_with("#elif ")
+        || trimmed.starts_with("#elif\t")
+        || trimmed.starts_with("#pragma ")
 }
 
 /// Detects comment-only lines for C-style block/line comments without misclassifying
@@ -1172,6 +1418,44 @@ fn finalize_ast_events<'a>(events: &[(AstEvent<'a>, bool)]) -> Vec<AstEvent<'a>>
     out
 }
 
+fn normalize_leaf_token<'a>(
+    node: Node<'_>,
+    kind: &'static str,
+    bytes: &'a [u8],
+    lang: Language,
+) -> (&'static str, &'a [u8]) {
+    match lang {
+        Language::Python => {
+            if kind == "string_start" {
+                let norm: &'static [u8] = match bytes {
+                    b"'" | b"\"" | b"'''" | b"\"\"\"" => b"\"",
+                    b"f'" | b"f\"" | b"f'''" | b"f\"\"\"" => b"f\"",
+                    b"F'" | b"F\"" => b"F\"",
+                    b"b'" | b"b\"" | b"b'''" | b"b\"\"\"" => b"b\"",
+                    b"r'" | b"r\"" => b"r\"",
+                    _ => return (kind, bytes),
+                };
+                return ("string_start", norm);
+            }
+            if kind == "string_end" && matches!(bytes, b"'" | b"\"" | b"'''" | b"\"\"\"") {
+                return ("string_end", b"\"");
+            }
+        }
+        Language::JavaScript | Language::TypeScript | Language::Tsx => {
+            if matches!(kind, "'" | "\"") && node.parent().is_some_and(|p| p.kind() == "string") {
+                return ("\"", b"\"");
+            }
+        }
+        Language::Rust
+        | Language::Go
+        | Language::C
+        | Language::Cpp
+        | Language::Java
+        | Language::CSharp => {}
+    }
+    (kind, bytes)
+}
+
 fn collect_ast_events<'a>(
     node: Node<'a>,
     source: &'a [u8],
@@ -1189,9 +1473,10 @@ fn collect_ast_events<'a>(
         if bytes.iter().all(u8::is_ascii_whitespace) {
             return;
         }
+        let (norm_kind, norm_bytes) = normalize_leaf_token(node, kind, bytes, lang);
         let in_py_tuple =
             lang == Language::Python && node.parent().is_some_and(|p| p.kind() == "tuple");
-        out.push((AstEvent::Leaf(kind, bytes), in_py_tuple));
+        out.push((AstEvent::Leaf(norm_kind, norm_bytes), in_py_tuple));
         return;
     }
     if is_transparent_parens(kind) {
@@ -1265,11 +1550,12 @@ fn collect_semantic_tokens_with_lines<'a>(
         let Ok(line) = LineNumber::new(row.saturating_add(1)) else {
             return;
         };
+        let (norm_kind, norm_bytes) = normalize_leaf_token(node, kind, bytes, lang);
         let in_py_tuple =
             lang == Language::Python && node.parent().is_some_and(|p| p.kind() == "tuple");
         out.push(SemanticToken {
-            kind,
-            bytes,
+            kind: norm_kind,
+            bytes: norm_bytes,
             line,
             in_py_tuple,
         });
@@ -1800,6 +2086,123 @@ describe('timer   lifecycle', () => {
         assert_eq!(
             enc.as_ref().map(|s| s.qualified_name.as_str()),
             Some("describe:timer lifecycle.asyncTest:Gate Q: timer cleanup")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn quote_normalization_peels_black_and_prettier_only() -> Result<()> {
+        // Python black: single <-> double and triple quotes are cosmetic.
+        assert!(is_ast_cosmetic_equivalent(
+            b"def f():\n    return 'hello'\n",
+            b"def f():\n    return \"hello\"\n",
+            Language::Python
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            b"msg = '''multi'''\n",
+            b"msg = \"\"\"multi\"\"\"\n",
+            Language::Python
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            b"s = f'val={x}'\n",
+            b"s = f\"val={x}\"\n",
+            Language::Python
+        )?);
+        // Real string content change stays non-cosmetic.
+        assert!(!is_ast_cosmetic_equivalent(
+            b"s = 'hello'\n",
+            b"s = \"world\"\n",
+            Language::Python
+        )?);
+
+        // JS/TS prettier: single <-> double quotes are cosmetic, template literals are not.
+        assert!(is_ast_cosmetic_equivalent(
+            b"const s = 'hello';\n",
+            b"const s = \"hello\";\n",
+            Language::JavaScript
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            b"const s: string = 'hello';\n",
+            b"const s: string = \"hello\";\n",
+            Language::TypeScript
+        )?);
+        assert!(!is_ast_cosmetic_equivalent(
+            b"const s = 'hello';\n",
+            b"const s = `hello`;\n",
+            Language::JavaScript
+        )?);
+
+        // Rust and C keep char vs string quotes semantic.
+        assert!(!is_ast_cosmetic_equivalent(
+            b"fn f() { let x = 'a'; }\n",
+            b"fn f() { let x = \"a\"; }\n",
+            Language::Rust
+        )?);
+        assert!(!is_ast_cosmetic_equivalent(
+            b"int f() { return 'a'; }\n",
+            b"int f() { return \"a\"; }\n",
+            Language::C
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn preprocessor_and_shebang_are_not_cosmetic_when_lang_unknown() {
+        assert!(!is_line_cosmetic_only("#define _GNU_SOURCE", None));
+        assert!(!is_line_cosmetic_only("#include <stdio.h>", None));
+        assert!(!is_line_cosmetic_only("#ifdef HAVE_FOO", None));
+        assert!(!is_line_cosmetic_only("#ifndef BAR", None));
+        assert!(!is_line_cosmetic_only("#endif", None));
+        assert!(!is_line_cosmetic_only("#!/bin/sh", None));
+        assert!(is_line_cosmetic_only("# regular shell comment", None));
+        assert!(is_line_cosmetic_only("   # indented comment", None));
+    }
+
+    #[test]
+    fn parsed_file_matches_standalone_ast_and_range_mapping() -> Result<()> {
+        let path = RepoPath::parse("src/sample.py")?;
+        let before = b"def calc(x):\n    msg = 'ok'\n    return x + 1\n".to_vec();
+        let after =
+            b"def calc(\n    x,\n):\n    msg = \"ok\"  # black\n    return x + 1\n".to_vec();
+        let logic = b"def calc(x):\n    msg = 'ok'\n    return x + 2\n".to_vec();
+
+        let pb = ParsedFile::parse(&path, before.clone(), None)?.ok_or_else(|| {
+            CauseError::ParseError {
+                context: "test",
+                detail: "missing parsed before".to_owned(),
+            }
+        })?;
+        let pa =
+            ParsedFile::parse(&path, after.clone(), Some(pb.language()))?.ok_or_else(|| {
+                CauseError::ParseError {
+                    context: "test",
+                    detail: "missing parsed after".to_owned(),
+                }
+            })?;
+        let pl = ParsedFile::parse(&path, logic, Some(pb.language()))?.ok_or_else(|| {
+            CauseError::ParseError {
+                context: "test",
+                detail: "missing parsed logic".to_owned(),
+            }
+        })?;
+
+        assert!(pb.is_ast_cosmetic_equivalent(&pa)?);
+        assert!(!pb.is_ast_cosmetic_equivalent(&pl)?);
+
+        let sym = pb
+            .find_symbol("calc", "calc")
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing calc".to_owned(),
+            })?
+            .clone();
+        assert!(pb.is_symbol_cosmetic_equivalent(&pa, &sym)?);
+        assert!(!pb.is_symbol_cosmetic_equivalent(&pl, &sym)?);
+
+        let line5 = LineRange::single(LineNumber::new(5)?);
+        assert_eq!(
+            pb.map_cosmetic_line_range(&pa, line5)?,
+            map_cosmetic_line_range(&before, &after, Language::Python, line5)?
         );
         Ok(())
     }

@@ -7,12 +7,16 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::adjudicate::{
+    AdjudicateConfig, CurlHttpTransport, GhPrContext, adjudicate_with_transport,
+    resolve_provider_and_key,
+};
 use crate::baseline::baseline_blame;
 use crate::candidates::CandidateConfig;
 use crate::error::Result;
 use crate::git::GitRepo;
 use crate::metadata::{MinedTrailerKind, extract_fixes_targets_classified};
-use crate::ranking::analyze_commit;
+use crate::ranking::{analyze_commit, apply_adjudication};
 use crate::types::{AbstainReason, CommitId, Confidence};
 
 /// A single labeled benchmark case pairing a fix commit with its known causal commit(s).
@@ -247,6 +251,27 @@ pub fn evaluate_benchmark(
     cases: &[BenchmarkCase],
     config: &CandidateConfig,
 ) -> Result<EvalReport> {
+    evaluate_benchmark_with_adjudication(repo, Path::new("."), cases, config, None)
+}
+
+/// Evaluates `git-cause` (optionally fused with Stage 3 LLM adjudication) and plain
+/// `git blame` across all supplied `cases`.
+///
+/// # Errors
+///
+/// Propagates provider configuration errors (checked once up front), analysis errors,
+/// and git subprocess errors. Per-case LLM transport failures degrade to warnings so
+/// long benchmark runs continue cleanly.
+pub fn evaluate_benchmark_with_adjudication(
+    repo: &impl GitRepo,
+    repo_root: &Path,
+    cases: &[BenchmarkCase],
+    config: &CandidateConfig,
+    adjudicate: Option<&AdjudicateConfig>,
+) -> Result<EvalReport> {
+    let resolved_llm = adjudicate.map(resolve_provider_and_key).transpose()?;
+    let transport = CurlHttpTransport;
+    let pr_ctx = GhPrContext::new(repo_root);
     let mut cause_acc = MetricsAccumulator::default();
     let mut blame_acc = MetricsAccumulator::default();
     let mut evals = Vec::with_capacity(cases.len());
@@ -259,7 +284,15 @@ pub fn evaluate_benchmark(
 
     for case in cases {
         let case_start = Instant::now();
-        let cause_report = analyze_commit(repo, case.fix_commit.as_str(), config)?;
+        let cause_report = run_case_analysis(
+            repo,
+            &case.fix_commit,
+            config,
+            adjudicate,
+            resolved_llm.as_ref(),
+            transport,
+            &pr_ctx,
+        )?;
         let blame_report = baseline_blame(repo, case.fix_commit.as_str())?;
         let elapsed_ms = duration_to_ms(case_start.elapsed());
         let is_pure_add = cause_report.fix_profile.pure_addition_only;
@@ -337,6 +370,42 @@ pub fn evaluate_benchmark(
         total_elapsed_ms: duration_to_ms(started.elapsed()),
         cases: evals,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_case_analysis(
+    repo: &impl GitRepo,
+    fix_commit: &CommitId,
+    config: &CandidateConfig,
+    adjudicate: Option<&AdjudicateConfig>,
+    resolved_llm: Option<&(crate::adjudicate::ResolvedProvider, Option<String>)>,
+    transport: CurlHttpTransport,
+    pr_ctx: &GhPrContext,
+) -> Result<crate::ranking::CauseReport> {
+    let mut cause_report = analyze_commit(repo, fix_commit.as_str(), config)?;
+    if let (Some(adj_cfg), Some((provider, api_key))) = (adjudicate, resolved_llm)
+        && cause_report.confidence != Confidence::Abstain
+    {
+        let pr_opt = if adj_cfg.fetch_pr { Some(pr_ctx) } else { None };
+        match adjudicate_with_transport(
+            repo,
+            &cause_report,
+            adj_cfg,
+            *provider,
+            api_key.as_deref(),
+            &transport,
+            pr_opt,
+        ) {
+            Ok(adj) => cause_report = apply_adjudication(cause_report, adj),
+            Err(err) => {
+                let warn = format!("LLM adjudication failed: {err}");
+                if !cause_report.warnings.contains(&warn) {
+                    cause_report.warnings.push(warn);
+                }
+            }
+        }
+    }
+    Ok(cause_report)
 }
 
 const fn abstain_reason_key(reason: Option<AbstainReason>) -> &'static str {

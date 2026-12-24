@@ -3,9 +3,10 @@
 //! Strictly obeys the zero-leakage invariant: `build_adjudication_packet` never reads
 //! or transmits the target fix commit's message or trailers.
 
-use std::io::Write;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,8 @@ pub enum LlmProvider {
     OpenAi,
     /// Google Gemini `generateContent` API (`GEMINI_API_KEY`).
     Gemini,
+    /// Local Claude Code CLI subprocess (`claude -p --safe-mode --tools ""`).
+    ClaudeCli,
 }
 
 /// Concrete provider resolved for a single adjudication call.
@@ -44,6 +47,8 @@ pub enum ResolvedProvider {
     OpenAi,
     /// Google Gemini API.
     Gemini,
+    /// Local Claude Code CLI subprocess.
+    ClaudeCli,
 }
 
 impl ResolvedProvider {
@@ -54,16 +59,18 @@ impl ResolvedProvider {
             Self::Anthropic => "claude-sonnet-4-6",
             Self::OpenAi => "gpt-4o-mini",
             Self::Gemini => "gemini-2.5-flash",
+            Self::ClaudeCli => "sonnet",
         }
     }
 
-    /// Environment variable holding this provider's API key.
+    /// Environment variable holding this provider's API key (empty for `ClaudeCli`).
     #[must_use]
     pub const fn env_var(self) -> &'static str {
         match self {
             Self::Anthropic => "ANTHROPIC_API_KEY",
             Self::OpenAi => "OPENAI_API_KEY",
             Self::Gemini => "GEMINI_API_KEY",
+            Self::ClaudeCli => "",
         }
     }
 }
@@ -442,27 +449,68 @@ pub fn build_adjudication_packet(
     })
 }
 
+/// Locates the local `claude` CLI binary.
+///
+/// Honors `GIT_CAUSE_CLAUDE_BIN` first (`""` or `"none"` disables detection), then probes
+/// `claude` on `PATH` and `$HOME/.local/bin/claude`.
+#[must_use]
+pub fn find_claude_binary() -> Option<PathBuf> {
+    if let Ok(raw) = std::env::var("GIT_CAUSE_CLAUDE_BIN") {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") {
+            return None;
+        }
+        let path = PathBuf::from(trimmed);
+        return path.is_file().then_some(path);
+    }
+    if Command::new("claude")
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        return Some(PathBuf::from("claude"));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let candidate = PathBuf::from(home)
+            .join(".local")
+            .join("bin")
+            .join("claude");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 /// Resolves the LLM provider and optional API key from config and environment variables.
 ///
 /// # Errors
 ///
-/// Returns [`CauseError::LlmConfigError`] when no provider credentials are available
+/// Returns [`CauseError::LlmConfigError`] when no provider credentials or local CLI are available
 /// (unless `api_base` is supplied for a local OpenAI-compatible server).
 pub fn resolve_provider_and_key(
     config: &AdjudicateConfig,
 ) -> Result<(ResolvedProvider, Option<String>)> {
     let get_key = |provider: ResolvedProvider| -> Option<String> {
-        std::env::var(provider.env_var())
+        let var = provider.env_var();
+        if var.is_empty() {
+            return None;
+        }
+        std::env::var(var)
             .ok()
             .map(|v| v.trim().to_owned())
             .filter(|v| !v.is_empty())
     };
-    resolve_provider_with_lookup(config, get_key)
+    let claude_available = find_claude_binary().is_some();
+    resolve_provider_with_lookup(config, get_key, claude_available)
 }
 
 fn resolve_provider_with_lookup<F>(
     config: &AdjudicateConfig,
     lookup: F,
+    claude_available: bool,
 ) -> Result<(ResolvedProvider, Option<String>)>
 where
     F: Fn(ResolvedProvider) -> Option<String>,
@@ -481,8 +529,11 @@ where
             if config.api_base.is_some() {
                 return Ok((ResolvedProvider::OpenAi, None));
             }
+            if claude_available {
+                return Ok((ResolvedProvider::ClaudeCli, None));
+            }
             Err(CauseError::LlmConfigError {
-                detail: "no API key found; set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, or pass --api-base for a local server".to_owned(),
+                detail: "no API key found and claude CLI unavailable; set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, install claude, or pass --api-base for a local server".to_owned(),
             })
         }
         LlmProvider::Anthropic => {
@@ -508,7 +559,122 @@ where
                 })?;
             Ok((ResolvedProvider::Gemini, Some(key)))
         }
+        LlmProvider::ClaudeCli => {
+            if !claude_available {
+                return Err(CauseError::LlmConfigError {
+                    detail: "claude CLI not found on PATH or ~/.local/bin/claude".to_owned(),
+                });
+            }
+            Ok((ResolvedProvider::ClaudeCli, None))
+        }
     }
+}
+
+fn run_claude_cli(
+    claude_bin: &Path,
+    model: &str,
+    system_prompt: &str,
+    user_prompt: &str,
+    timeout: Duration,
+) -> Result<String> {
+    let mut child = Command::new(claude_bin)
+        .current_dir(std::env::temp_dir())
+        .args([
+            "-p",
+            "--safe-mode",
+            "--no-session-persistence",
+            "--tools",
+            "",
+            "--output-format",
+            "text",
+            "--model",
+            model,
+            "--system-prompt",
+            system_prompt,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|err| CauseError::LlmTransportError {
+            status: None,
+            detail: format!("failed to spawn claude CLI: {err}"),
+        })?;
+
+    let stdin_opt = child.stdin.take();
+    let stdout_opt = child.stdout.take();
+    let stderr_opt = child.stderr.take();
+    let deadline = Instant::now() + timeout;
+
+    let (status, stdout_buf, stderr_buf, timed_out) = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || {
+            if let Some(mut stdin) = stdin_opt {
+                let _ = stdin.write_all(user_prompt.as_bytes());
+            }
+        });
+        let out_reader = scope.spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut stdout) = stdout_opt {
+                let _ = stdout.read_to_end(&mut buf);
+            }
+            buf
+        });
+        let err_reader = scope.spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut stderr) = stderr_opt {
+                let _ = stderr.read_to_end(&mut buf);
+            }
+            buf
+        });
+
+        let mut timed_out = false;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(st)) => break Ok(st),
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        timed_out = true;
+                        let _ = child.kill();
+                        break child.wait();
+                    }
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+                Err(err) => break Err(err),
+            }
+        };
+        let _ = writer.join();
+        let stdout_buf = out_reader.join().unwrap_or_default();
+        let stderr_buf = err_reader.join().unwrap_or_default();
+        (status, stdout_buf, stderr_buf, timed_out)
+    });
+
+    if timed_out {
+        return Err(CauseError::LlmTransportError {
+            status: None,
+            detail: format!("claude CLI timed out after {}s", timeout.as_secs()),
+        });
+    }
+    let exit_status = status.map_err(|err| CauseError::LlmTransportError {
+        status: None,
+        detail: format!("failed waiting for claude CLI: {err}"),
+    })?;
+    if !exit_status.success() {
+        let stderr_text = String::from_utf8_lossy(&stderr_buf);
+        let detail_src = if stderr_text.trim().is_empty() {
+            String::from_utf8_lossy(&stdout_buf).into_owned()
+        } else {
+            stderr_text.into_owned()
+        };
+        return Err(CauseError::LlmTransportError {
+            status: exit_status.code().and_then(|c| u16::try_from(c).ok()),
+            detail: format!(
+                "claude CLI exited with status {:?}: {}",
+                exit_status.code(),
+                truncate_utf8(detail_src.trim(), 512)
+            ),
+        });
+    }
+    Ok(String::from_utf8_lossy(&stdout_buf).into_owned())
 }
 
 /// Builds a provider-specific JSON HTTP request.
@@ -606,6 +772,9 @@ pub fn build_provider_request(
                 timeout,
             })
         }
+        ResolvedProvider::ClaudeCli => Err(CauseError::LlmConfigError {
+            detail: "claude_cli provider uses subprocess transport, not HTTP".to_owned(),
+        }),
     }
 }
 
@@ -615,6 +784,9 @@ pub fn build_provider_request(
 ///
 /// Returns [`CauseError::LlmResponseError`] if the envelope lacks text content.
 pub fn extract_provider_text(provider: ResolvedProvider, response_body: &str) -> Result<String> {
+    if provider == ResolvedProvider::ClaudeCli {
+        return Ok(response_body.to_owned());
+    }
     let val: serde_json::Value = serde_json::from_str(response_body)?;
     let extracted = match provider {
         ResolvedProvider::Anthropic => val
@@ -639,6 +811,7 @@ pub fn extract_provider_text(provider: ResolvedProvider, response_body: &str) ->
             .and_then(|arr| arr.first())
             .and_then(|p| p.get("text"))
             .and_then(serde_json::Value::as_str),
+        ResolvedProvider::ClaudeCli => Some(response_body),
     };
     extracted
         .map(str::to_owned)
@@ -935,23 +1108,36 @@ pub fn adjudicate_with_transport(
     let system_prompt = system_prompt_text();
     let user_prompt = serde_json::to_string_pretty(&packet)?;
 
-    let request = build_provider_request(
-        provider,
-        model,
-        config.api_base.as_deref(),
-        api_key,
-        system_prompt,
-        &user_prompt,
-        config.timeout,
-    )?;
-    let response = transport.post_json(&request)?;
-    if !(200..300).contains(&response.status) {
-        return Err(CauseError::LlmTransportError {
-            status: Some(response.status),
-            detail: truncate_utf8(&response.body, 512).to_owned(),
-        });
-    }
-    let assistant_text = extract_provider_text(provider, &response.body)?;
+    let assistant_text = if provider == ResolvedProvider::ClaudeCli {
+        let claude_bin = find_claude_binary().ok_or_else(|| CauseError::LlmConfigError {
+            detail: "claude CLI not found on PATH or ~/.local/bin/claude".to_owned(),
+        })?;
+        run_claude_cli(
+            &claude_bin,
+            model,
+            system_prompt,
+            &user_prompt,
+            config.timeout,
+        )?
+    } else {
+        let request = build_provider_request(
+            provider,
+            model,
+            config.api_base.as_deref(),
+            api_key,
+            system_prompt,
+            &user_prompt,
+            config.timeout,
+        )?;
+        let response = transport.post_json(&request)?;
+        if !(200..300).contains(&response.status) {
+            return Err(CauseError::LlmTransportError {
+                status: Some(response.status),
+                detail: truncate_utf8(&response.body, 512).to_owned(),
+            });
+        }
+        extract_provider_text(provider, &response.body)?
+    };
     parse_and_validate_adjudication(&assistant_text, &allowed, provider, model)
 }
 
@@ -1225,9 +1411,18 @@ mod tests {
             api_base: Some("http://localhost:11434".to_owned()),
             ..AdjudicateConfig::default()
         };
-        let (provider, key) = resolve_provider_with_lookup(&cfg, |_| None)?;
+        let (provider, key) = resolve_provider_with_lookup(&cfg, |_| None, true)?;
         assert_eq!(provider, ResolvedProvider::OpenAi);
         assert_eq!(key, None);
+
+        let cli_cfg = AdjudicateConfig {
+            provider: LlmProvider::Auto,
+            ..AdjudicateConfig::default()
+        };
+        let (cli_provider, cli_key) = resolve_provider_with_lookup(&cli_cfg, |_| None, true)?;
+        assert_eq!(cli_provider, ResolvedProvider::ClaudeCli);
+        assert_eq!(cli_key, None);
+        assert!(resolve_provider_with_lookup(&cli_cfg, |_| None, false).is_err());
         Ok(())
     }
 }

@@ -1,0 +1,526 @@
+{
+  "schema_version": 1,
+  "subset": "contested",
+  "model": "gemini-flash (blind_adjudicator via GIT_CAUSE_CLAUDE_BIN replay, redacted fix_commit)",
+  "adjudicate_top": 5,
+  "adjudicated_ok": 25,
+  "adjudication_errors": 0,
+  "stage3_flipped_to_top1": 7,
+  "stage3_regressed_from_top1": 0,
+  "plain_blame": {
+    "total": 25,
+    "top1_hits": 7,
+    "top3_hits": 10,
+    "top5_hits": 11,
+    "mrr": 0.343333,
+    "abstentions": 3,
+    "pure_addition_total": 4,
+    "pure_addition_top1_hits": 0
+  },
+  "stage1": {
+    "total": 25,
+    "top1_hits": 7,
+    "top3_hits": 14,
+    "top5_hits": 15,
+    "mrr": 0.416905,
+    "abstentions": 0,
+    "pure_addition_total": 4,
+    "pure_addition_top1_hits": 2,
+    "cause_wins": 5,
+    "blame_wins": 5,
+    "ties_hit": 2,
+    "ties_miss": 13
+  },
+  "stage1_plus_stage3": {
+    "total": 25,
+    "top1_hits": 14,
+    "top3_hits": 16,
+    "top5_hits": 16,
+    "mrr": 0.601048,
+    "abstentions": 0,
+    "pure_addition_total": 4,
+    "pure_addition_top1_hits": 3,
+    "cause_wins": 9,
+    "blame_wins": 2,
+    "ties_hit": 5,
+    "ties_miss": 9
+  },
+  "cases": [
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-1f18b9715f86",
+      "fix_commit": "1f18b9715f86440a194aed76c470e3f42e32be42",
+      "expected_causes": [
+        "2f6b1eaaf9ca609a3425000b6c35ce282a26b4a1"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": 3,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "2f6b1eaaf9ca609a3425000b6c35ce282a26b4a1",
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-a7f0138fc750",
+      "fix_commit": "a7f0138fc7504dc52fca1d6924c31facc4747ae2",
+      "expected_causes": [
+        "7914c92824dfbb07466a37f12c7a06c7dd5f4de4"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "did_not_introduce",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-d4b4d44f14be",
+      "fix_commit": "d4b4d44f14bee888dedf4cfd2855a129018fdbef",
+      "expected_causes": [
+        "d51f669647f1cb7ea1cbd88876040f5c076e928c"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": 6,
+      "stage3_rank": 3,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "c3cd68dda5231a2260322cecf7d0aba6578a6fc5",
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-044afefc5c78",
+      "fix_commit": "044afefc5c78998458b55f9264f5a63ffce1cc4f",
+      "expected_causes": [
+        "a5dfa84f73cc4f23e549e3c9bcb35e2612b4fe31"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 2,
+      "stage1_rank": 8,
+      "stage3_rank": 7,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "low",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-3948354070b9",
+      "fix_commit": "3948354070b92c73e8e2c50447ef00e6ef2e52eb",
+      "expected_causes": [
+        "1bb9dad31922f7557acddabaed5de1faac24d7df"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 3,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "blame_win",
+      "stage3_outcome": "tie_hit",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "1bb9dad31922f7557acddabaed5de1faac24d7df",
+      "llm_warnings": []
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-fce1fd0e50d8",
+      "fix_commit": "fce1fd0e50d87de0ebaabb3ce0c419e5247994bb",
+      "expected_causes": [
+        "f8c035302bba1351d88b5159e5ec93bfbbc5933d"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_hit",
+      "stage3_outcome": "tie_hit",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "f8c035302bba1351d88b5159e5ec93bfbbc5933d",
+      "llm_warnings": []
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-fcc417f531c4",
+      "fix_commit": "fcc417f531c40b1eca5f4bbc22e3a8d9163863d6",
+      "expected_causes": [
+        "52476f30670ba5338756b606841fb0a346fd6460",
+        "e889d7513e9bf8eb98c3d6a9b62c29c3dd8ccbc2"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-6a4f9858bfa5",
+      "fix_commit": "6a4f9858bfa5d85227f18e0a848dc4259bea8f38",
+      "expected_causes": [
+        "3cf9009f8279452f7e6d7f0694e8dabf0c3c108f"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "high",
+      "stage1_outcome": "tie_hit",
+      "stage3_outcome": "tie_hit",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "3cf9009f8279452f7e6d7f0694e8dabf0c3c108f",
+      "llm_warnings": []
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-60173b59fd26",
+      "fix_commit": "60173b59fd269bdcaa660b7a5ed813f380b721bc",
+      "expected_causes": [
+        "19e99ab4131fbd709ce0e5a17694e1be3b22f355"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 3,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "blame_win",
+      "stage3_outcome": "tie_hit",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "19e99ab4131fbd709ce0e5a17694e1be3b22f355",
+      "llm_warnings": []
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-23ca9798f7a1",
+      "fix_commit": "23ca9798f7a119615017c177fc884e2f77c23abc",
+      "expected_causes": [
+        "4588653b2497ed25976b7aaff225b889fb476756"
+      ],
+      "is_pure_addition": true,
+      "blame_rank": null,
+      "stage1_rank": 3,
+      "stage3_rank": 1,
+      "stage1_confidence": "low",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "4588653b2497ed25976b7aaff225b889fb476756",
+      "llm_warnings": []
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-112204cf8d29",
+      "fix_commit": "112204cf8d292ee3221d46fa16d4f22334682e6d",
+      "expected_causes": [
+        "12de92cd2b818906d342dbdfaf96999887bc9658"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": 2,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "12de92cd2b818906d342dbdfaf96999887bc9658",
+      "llm_warnings": []
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-0e0275d8d999",
+      "fix_commit": "0e0275d8d999863921121d08baab8231f8fa27d8",
+      "expected_causes": [
+        "fcbaab8b0b89abc622dbfb7982cf9bd8c91ef301"
+      ],
+      "is_pure_addition": true,
+      "blame_rank": null,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "low",
+      "stage3_confidence": "high",
+      "stage1_outcome": "cause_win",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "fcbaab8b0b89abc622dbfb7982cf9bd8c91ef301",
+      "llm_warnings": []
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-28fe151c63cf",
+      "fix_commit": "28fe151c63cf18d4be6a44add3685b7f72714bb0",
+      "expected_causes": [
+        "6ac8c130e589952e74c72a1840abc6e2358550b3"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-38932586b06d",
+      "fix_commit": "38932586b06d3997064a566e20cf9be6ef4cac9a",
+      "expected_causes": [
+        "74fca7c1d97fef3cc90a5bff2a2819603c7c0c26"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 2,
+      "stage3_rank": 2,
+      "stage1_confidence": "low",
+      "stage3_confidence": "low",
+      "stage1_outcome": "blame_win",
+      "stage3_outcome": "blame_win",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-b4ec855fe599",
+      "fix_commit": "b4ec855fe599b9ac9048957a5bb2e8cd88a75b7d",
+      "expected_causes": [
+        "329b9e6ec334f92cf615644d0602090cb3f79d38"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 3,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "cause_win",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-cdece7bfb412",
+      "fix_commit": "cdece7bfb4121a54c80ebd44b1a29a35a5fe9c4f",
+      "expected_causes": [
+        "32c263022042726d2df60f31541a3ea3ce4df2aa"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "did_not_introduce",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-63fc6970cc51",
+      "fix_commit": "63fc6970cc51b712608d93e7cba0b85bb559ac52",
+      "expected_causes": [
+        "3e9a5f993b808f0027760054fd862d7f149d07d8"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "high",
+      "stage1_outcome": "cause_win",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "3e9a5f993b808f0027760054fd862d7f149d07d8",
+      "llm_warnings": []
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-a7338dd1e517",
+      "fix_commit": "a7338dd1e5173b081d0ec1a7f31f48ed34b07d70",
+      "expected_causes": [
+        "d45219baacab711abf3c4112146ca0522d984be2"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": 2,
+      "stage3_rank": 1,
+      "stage1_confidence": "low",
+      "stage3_confidence": "high",
+      "stage1_outcome": "blame_win",
+      "stage3_outcome": "tie_hit",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "d45219baacab711abf3c4112146ca0522d984be2",
+      "llm_warnings": []
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-f1577909e7f9",
+      "fix_commit": "f1577909e7f9c5cd886099ff774ffb83723cdbf0",
+      "expected_causes": [
+        "fef782128d35777cc8e57dd13744e54689305089"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": 4,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "fef782128d35777cc8e57dd13744e54689305089",
+      "llm_warnings": []
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-88b56ff1e982",
+      "fix_commit": "88b56ff1e982417ac0bcc784e0100c7d5a5d480f",
+      "expected_causes": [
+        "175e66548b78e6d22ad27d62eeb06a77ee4d139d"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "low",
+      "stage3_confidence": "low",
+      "stage1_outcome": "blame_win",
+      "stage3_outcome": "blame_win",
+      "llm_verdict": "did_not_introduce",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-6df09b375321",
+      "fix_commit": "6df09b37532192d0f55473204ef9fd7ea820b4e9",
+      "expected_causes": [
+        "a2d816710fc336e0a964e11b798cd5fb19043760"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 2,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "high",
+      "stage1_outcome": "cause_win",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "a2d816710fc336e0a964e11b798cd5fb19043760",
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-1215717d20c9",
+      "fix_commit": "1215717d20c9ef5654a0953a9ebe67a6e5f5459f",
+      "expected_causes": [
+        "d415350aaf050104d1a8c1d4f4b1179f202aa105"
+      ],
+      "is_pure_addition": true,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "low",
+      "stage3_confidence": "low",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-f67673de7133",
+      "fix_commit": "f67673de71337fe5e513e7ebffc1584e3a8562a3",
+      "expected_causes": [
+        "6d339df612a62992979f203235407cf283f576be"
+      ],
+      "is_pure_addition": true,
+      "blame_rank": null,
+      "stage1_rank": 1,
+      "stage3_rank": 1,
+      "stage1_confidence": "low",
+      "stage3_confidence": "low",
+      "stage1_outcome": "cause_win",
+      "stage3_outcome": "cause_win",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-bc756a981ec3",
+      "fix_commit": "bc756a981ec3ae2a9a14083349008f3ca347f024",
+      "expected_causes": [
+        "d62576ce22b6ba53d9632011325cdd605933bc9d"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "stage1_rank": null,
+      "stage3_rank": null,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "high",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "introduced",
+      "llm_cause_commit": "33aff87c10d1f24cf87a4ffbae11f7317a426153",
+      "llm_warnings": []
+    },
+    {
+      "repo": "fmt",
+      "id": "fmt-18af1dc460ae",
+      "fix_commit": "18af1dc460ae8cfa437709b3473e9d6666df3702",
+      "expected_causes": [
+        "b268f8815d28659f65f73d0119c4152265266fd4"
+      ],
+      "is_pure_addition": false,
+      "blame_rank": 4,
+      "stage1_rank": 21,
+      "stage3_rank": 20,
+      "stage1_confidence": "medium",
+      "stage3_confidence": "medium",
+      "stage1_outcome": "tie_miss",
+      "stage3_outcome": "tie_miss",
+      "llm_verdict": "cannot_tell",
+      "llm_cause_commit": null,
+      "llm_warnings": []
+    }
+  ]
+}
