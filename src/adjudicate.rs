@@ -143,7 +143,15 @@ impl HttpTransport for CurlHttpTransport {
         let mut header_file = NamedTempFile::new()?;
         set_private_permissions(header_file.path())?;
         for (name, value) in &req.headers {
-            writeln!(header_file, "{name}: {value}")?;
+            let clean_name: String = name
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect();
+            let clean_value: String = value
+                .chars()
+                .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
+                .collect();
+            writeln!(header_file, "{clean_name}: {clean_value}")?;
         }
         header_file.flush()?;
 
@@ -169,6 +177,7 @@ impl HttpTransport for CurlHttpTransport {
             .arg(format!("@{}", header_file.path().display()))
             .arg("--data-binary")
             .arg(format!("@{}", body_file.path().display()))
+            .arg("--url")
             .arg(&req.url)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -663,9 +672,12 @@ struct RawCandidateVerdict {
 
 /// Parses and validates raw assistant JSON against `allowed_candidates` and citation rules.
 ///
-/// Enforces two hard anti-hallucination guardrails:
+/// Enforces anti-hallucination guardrails:
 /// 1. Any returned commit SHA not present in `allowed_candidates` is rejected (`CannotTell`).
 /// 2. Any `Introduced` verdict with zero non-empty citations is downgraded to `CannotTell`.
+/// 3. A top-level `Introduced` verdict naming a commit that its own per-candidate entry marks
+///    `did_not_introduce` is treated as contradictory and downgraded to `CannotTell`.
+/// 4. The top-level choice is always backed by a per-candidate `Introduced` entry with citations.
 ///
 /// # Errors
 ///
@@ -676,12 +688,48 @@ pub fn parse_and_validate_adjudication(
     provider: ResolvedProvider,
     model: &str,
 ) -> Result<AdjudicationReport> {
-    let cleaned = strip_json_fence(raw_text);
-    let parsed: RawAdjudication = serde_json::from_str(cleaned)?;
+    let parsed: RawAdjudication = parse_raw_adjudication(raw_text)?;
     let mut warnings = Vec::new();
-    let mut candidates = Vec::new();
+    let mut candidates = collect_candidates(parsed.candidates, allowed_candidates, &mut warnings);
+    let top_citations = clean_citations(parsed.cited_evidence);
+    let rationale = parsed
+        .rationale
+        .map(|r| r.trim().to_owned())
+        .filter(|r| !r.is_empty());
 
-    for raw_cand in parsed.candidates {
+    let (verdict, cause_commit) = resolve_top_verdict(
+        parsed.verdict,
+        parsed.cause_commit.as_deref(),
+        allowed_candidates,
+        &mut warnings,
+    );
+    let (verdict, cause_commit) = reconcile_top_choice(
+        verdict,
+        cause_commit,
+        &mut candidates,
+        &top_citations,
+        rationale.as_deref(),
+        &mut warnings,
+    );
+
+    Ok(AdjudicationReport {
+        provider,
+        model: model.to_owned(),
+        verdict,
+        cause_commit,
+        rationale,
+        candidates,
+        warnings,
+    })
+}
+
+fn collect_candidates(
+    raw_candidates: Vec<RawCandidateVerdict>,
+    allowed_candidates: &[CommitId],
+    warnings: &mut Vec<String>,
+) -> Vec<CandidateAdjudication> {
+    let mut candidates: Vec<CandidateAdjudication> = Vec::new();
+    for raw_cand in raw_candidates {
         let Some(commit) = match_allowed_commit(&raw_cand.commit, allowed_candidates) else {
             warnings.push(format!(
                 "LLM returned unrecognized candidate commit '{}'; ignored",
@@ -689,91 +737,164 @@ pub fn parse_and_validate_adjudication(
             ));
             continue;
         };
-        let citations: Vec<String> = raw_cand
-            .cited_evidence
-            .into_iter()
-            .map(|s| s.trim().to_owned())
-            .filter(|s| !s.is_empty())
-            .collect();
-        let verdict = if raw_cand.verdict == LlmVerdict::Introduced && citations.is_empty() {
+        if candidates.iter().any(|c| c.commit == commit) {
             warnings.push(format!(
-                "LLM marked {} as 'introduced' without cited evidence; downgraded to cannot_tell",
+                "LLM returned duplicate verdicts for candidate {}; kept the first",
                 commit.short()
             ));
-            LlmVerdict::CannotTell
-        } else {
-            raw_cand.verdict
-        };
+            continue;
+        }
         candidates.push(CandidateAdjudication {
             commit,
-            verdict,
-            cited_evidence: citations,
+            verdict: raw_cand.verdict,
+            cited_evidence: clean_citations(raw_cand.cited_evidence),
             why_written: raw_cand.why_written.trim().to_owned(),
         });
     }
+    candidates
+}
 
-    let top_citations: Vec<String> = parsed
-        .cited_evidence
-        .into_iter()
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .collect();
-
-    let (mut verdict, mut cause_commit) = match parsed.verdict {
-        LlmVerdict::Introduced => {
-            if let Some(ref raw_id) = parsed.cause_commit {
-                match_allowed_commit(raw_id, allowed_candidates).map_or_else(
-                    || {
-                        warnings.push(format!(
-                            "LLM returned hallucinated cause commit '{raw_id}'; abstained"
-                        ));
-                        (LlmVerdict::CannotTell, None)
-                    },
-                    |matched| (LlmVerdict::Introduced, Some(matched)),
-                )
-            } else {
-                warnings.push(
-                    "LLM returned 'introduced' without a cause_commit SHA; abstained".to_owned(),
-                );
-                (LlmVerdict::CannotTell, None)
-            }
-        }
-        other => (other, None),
+fn resolve_top_verdict(
+    raw_verdict: LlmVerdict,
+    raw_cause: Option<&str>,
+    allowed_candidates: &[CommitId],
+    warnings: &mut Vec<String>,
+) -> (LlmVerdict, Option<CommitId>) {
+    if raw_verdict != LlmVerdict::Introduced {
+        return (raw_verdict, None);
+    }
+    let Some(raw_id) = raw_cause else {
+        warnings.push("LLM returned 'introduced' without a cause_commit SHA; abstained".to_owned());
+        return (LlmVerdict::CannotTell, None);
     };
+    match_allowed_commit(raw_id, allowed_candidates).map_or_else(
+        || {
+            warnings.push(format!(
+                "LLM returned hallucinated cause commit '{raw_id}'; abstained"
+            ));
+            (LlmVerdict::CannotTell, None)
+        },
+        |matched| (LlmVerdict::Introduced, Some(matched)),
+    )
+}
 
+fn reconcile_top_choice(
+    mut verdict: LlmVerdict,
+    mut cause_commit: Option<CommitId>,
+    candidates: &mut Vec<CandidateAdjudication>,
+    top_citations: &[String],
+    rationale: Option<&str>,
+    warnings: &mut Vec<String>,
+) -> (LlmVerdict, Option<CommitId>) {
     if verdict == LlmVerdict::Introduced
-        && let Some(ref cid) = cause_commit
+        && let Some(cid) = cause_commit.clone()
     {
-        let cand_has_citations = candidates
-            .iter()
-            .find(|c| &c.commit == cid)
-            .is_some_and(|c| !c.cited_evidence.is_empty());
-        if !cand_has_citations && top_citations.is_empty() {
-            warnings.push("LLM returned 'introduced' without cited evidence; abstained".to_owned());
-            verdict = LlmVerdict::CannotTell;
-            cause_commit = None;
-        } else if !candidates.iter().any(|c| &c.commit == cid) {
-            candidates.push(CandidateAdjudication {
-                commit: cid.clone(),
-                verdict: LlmVerdict::Introduced,
-                cited_evidence: top_citations,
-                why_written: parsed.rationale.clone().unwrap_or_default(),
-            });
+        match candidates.iter_mut().find(|c| c.commit == cid) {
+            Some(entry) => match entry.verdict {
+                LlmVerdict::Introduced => {
+                    if entry.cited_evidence.is_empty() {
+                        entry.cited_evidence = top_citations.to_vec();
+                    }
+                }
+                LlmVerdict::DidNotIntroduce => {
+                    warnings.push(format!(
+                        "LLM returned contradictory verdicts for {}; abstained",
+                        cid.short()
+                    ));
+                    verdict = LlmVerdict::CannotTell;
+                    cause_commit = None;
+                }
+                LlmVerdict::CannotTell => {
+                    if entry.cited_evidence.is_empty() {
+                        entry.cited_evidence = top_citations.to_vec();
+                    }
+                    if entry.cited_evidence.is_empty() {
+                        warnings.push(
+                            "LLM returned 'introduced' without cited evidence; abstained"
+                                .to_owned(),
+                        );
+                        verdict = LlmVerdict::CannotTell;
+                        cause_commit = None;
+                    } else {
+                        entry.verdict = LlmVerdict::Introduced;
+                    }
+                }
+            },
+            None => {
+                if top_citations.is_empty() {
+                    warnings.push(
+                        "LLM returned 'introduced' without cited evidence; abstained".to_owned(),
+                    );
+                    verdict = LlmVerdict::CannotTell;
+                    cause_commit = None;
+                } else {
+                    candidates.push(CandidateAdjudication {
+                        commit: cid,
+                        verdict: LlmVerdict::Introduced,
+                        cited_evidence: top_citations.to_vec(),
+                        why_written: rationale.unwrap_or_default().to_owned(),
+                    });
+                }
+            }
         }
     }
 
-    Ok(AdjudicationReport {
-        provider,
-        model: model.to_owned(),
-        verdict,
-        cause_commit,
-        rationale: parsed
-            .rationale
-            .map(|r| r.trim().to_owned())
-            .filter(|r| !r.is_empty()),
-        candidates,
-        warnings,
-    })
+    // Downgrade any remaining per-candidate 'introduced' verdicts lacking citations.
+    for entry in candidates.iter_mut() {
+        if entry.verdict == LlmVerdict::Introduced && entry.cited_evidence.is_empty() {
+            warnings.push(format!(
+                "LLM marked {} as 'introduced' without cited evidence; downgraded to cannot_tell",
+                entry.commit.short()
+            ));
+            entry.verdict = LlmVerdict::CannotTell;
+        }
+    }
+    if verdict == LlmVerdict::Introduced {
+        let supported = cause_commit.as_ref().is_some_and(|cid| {
+            candidates
+                .iter()
+                .any(|c| &c.commit == cid && c.verdict == LlmVerdict::Introduced)
+        });
+        if !supported {
+            warnings.push(
+                "LLM returned 'introduced' without a cited supporting candidate; abstained"
+                    .to_owned(),
+            );
+            verdict = LlmVerdict::CannotTell;
+            cause_commit = None;
+        }
+    }
+    (verdict, cause_commit)
+}
+
+fn clean_citations(raw: Vec<String>) -> Vec<String> {
+    raw.into_iter()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn parse_raw_adjudication(raw_text: &str) -> Result<RawAdjudication> {
+    let payloads: [Option<&str>; 3] = [
+        Some(strip_json_fence(raw_text)),
+        fenced_block(raw_text),
+        braced_object(raw_text),
+    ];
+    let mut last_err = None;
+    for payload in payloads.into_iter().flatten() {
+        match serde_json::from_str::<RawAdjudication>(payload) {
+            Ok(parsed) => return Ok(parsed),
+            Err(err) => last_err = Some(err),
+        }
+    }
+    last_err.map_or_else(
+        || {
+            Err(CauseError::LlmResponseError {
+                detail: "empty adjudication response".to_owned(),
+            })
+        },
+        |err| Err(err.into()),
+    )
 }
 
 /// Runs end-to-end Stage 3 LLM adjudication using caller-supplied transport and PR fetcher.
@@ -872,6 +993,26 @@ fn strip_json_fence(raw: &str) -> &str {
         return inner.trim();
     }
     trimmed
+}
+
+/// Extracts the first fenced code block anywhere in `raw` (models often add prose preamble).
+fn fenced_block(raw: &str) -> Option<&str> {
+    let start = raw.find("```")?;
+    let after = raw.get(start + 3..)?;
+    let body_start = after.find('\n')? + 1;
+    let rest = after.get(body_start..)?;
+    let end = rest.find("```")?;
+    rest.get(..end).map(str::trim)
+}
+
+/// Extracts the widest `{ ... }` substring from `raw`.
+fn braced_object(raw: &str) -> Option<&str> {
+    let start = raw.find('{')?;
+    let end = raw.rfind('}')?;
+    if end <= start {
+        return None;
+    }
+    raw.get(start..=end)
 }
 
 /// Truncates `text` to at most `max_bytes` without splitting a UTF-8 codepoint.
@@ -999,6 +1140,68 @@ mod tests {
         assert_eq!(parsed_nc.verdict, LlmVerdict::CannotTell);
         assert_eq!(parsed_nc.cause_commit, None);
         assert_ne!(parsed_nc.warnings, Vec::<String>::new());
+
+        // Prose preamble before a fenced block is tolerated.
+        let preambled = format!(
+            "Here is my verdict:\n```json\n{{\"verdict\":\"introduced\",\"cause_commit\":\"{}\",\"cited_evidence\":[\"hunk\"],\"candidates\":[{{\"commit\":\"{}\",\"verdict\":\"introduced\",\"cited_evidence\":[\"hunk\"]}}]}}\n```\nThanks!",
+            c1.as_str(),
+            c1.as_str()
+        );
+        let parsed_pre =
+            parse_and_validate_adjudication(&preambled, &allowed, ResolvedProvider::OpenAi, "m")?;
+        assert_eq!(parsed_pre.verdict, LlmVerdict::Introduced);
+        assert_eq!(parsed_pre.cause_commit, Some(c1.clone()));
+
+        // Top-level introduced naming a candidate whose own entry says did_not_introduce
+        // is contradictory and must abstain.
+        let contradictory = format!(
+            "{{\"verdict\":\"introduced\",\"cause_commit\":\"{}\",\"cited_evidence\":[\"hunk\"],\"candidates\":[{{\"commit\":\"{}\",\"verdict\":\"did_not_introduce\"}}]}}",
+            c1.as_str(),
+            c1.as_str()
+        );
+        let parsed_con = parse_and_validate_adjudication(
+            &contradictory,
+            &allowed,
+            ResolvedProvider::OpenAi,
+            "m",
+        )?;
+        assert_eq!(parsed_con.verdict, LlmVerdict::CannotTell);
+        assert_eq!(parsed_con.cause_commit, None);
+        assert!(
+            parsed_con
+                .warnings
+                .iter()
+                .any(|w| w.contains("contradictory"))
+        );
+
+        // Top-level citations repair a per-candidate 'cannot_tell' entry for the chosen commit.
+        let repaired = format!(
+            "{{\"verdict\":\"introduced\",\"cause_commit\":\"{}\",\"cited_evidence\":[\"hunk A\"],\"candidates\":[{{\"commit\":\"{}\",\"verdict\":\"cannot_tell\"}}]}}",
+            c1.as_str(),
+            c1.as_str()
+        );
+        let parsed_rep =
+            parse_and_validate_adjudication(&repaired, &allowed, ResolvedProvider::OpenAi, "m")?;
+        assert_eq!(parsed_rep.verdict, LlmVerdict::Introduced);
+        assert_eq!(parsed_rep.cause_commit, Some(c1.clone()));
+        assert!(parsed_rep.candidates.iter().any(|c| {
+            c.commit == c1 && c.verdict == LlmVerdict::Introduced && !c.cited_evidence.is_empty()
+        }));
+
+        // Duplicate per-candidate entries keep the first and warn.
+        let dup = format!(
+            "{{\"verdict\":\"cannot_tell\",\"candidates\":[{{\"commit\":\"{}\",\"verdict\":\"did_not_introduce\"}},{{\"commit\":\"{}\",\"verdict\":\"introduced\",\"cited_evidence\":[\"x\"]}}]}}",
+            c1.as_str(),
+            c1.as_str()
+        );
+        let parsed_dup =
+            parse_and_validate_adjudication(&dup, &allowed, ResolvedProvider::OpenAi, "m")?;
+        assert_eq!(parsed_dup.candidates.len(), 1);
+        assert_eq!(
+            parsed_dup.candidates.first().map(|c| c.verdict),
+            Some(LlmVerdict::DidNotIntroduce)
+        );
+        assert!(parsed_dup.warnings.iter().any(|w| w.contains("duplicate")));
         Ok(())
     }
 

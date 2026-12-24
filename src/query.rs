@@ -349,7 +349,11 @@ pub fn file_causal_history(
                 .or_else(|| rec.note.cause_subject.clone())
         });
 
-        if let Some(ref cause) = rec.effective_cause {
+        // Hotspots rank causes that still exist in current history; stale notes stay listed
+        // as entries but do not contribute unreachable SHAs to the hotspot table.
+        if !matches!(rec.resolution, NoteResolution::Stale { .. })
+            && let Some(ref cause) = rec.effective_cause
+        {
             let entry = hotspots_map.entry(cause.clone()).or_insert_with(|| {
                 (
                     cause_subject.clone().unwrap_or_default(),

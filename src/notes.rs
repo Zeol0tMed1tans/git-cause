@@ -285,12 +285,23 @@ pub fn note_from_report(repo: &impl GitRepo, report: &CauseReport) -> Result<Cau
     });
 
     let rationale = top.and_then(|cand| {
-        cand.evidence.iter().find_map(|e| match &e.kind {
-            EvidenceKind::LlmAdjudicated { rationale, .. } if !rationale.trim().is_empty() => {
-                Some(rationale.clone())
-            }
-            _ => None,
-        })
+        cand.evidence
+            .iter()
+            .find_map(|e| match &e.kind {
+                EvidenceKind::LlmAdjudicated { rationale, .. } if !rationale.trim().is_empty() => {
+                    Some(rationale.clone())
+                }
+                _ => None,
+            })
+            .or_else(|| {
+                report.adjudication.as_ref().and_then(|adj| {
+                    if adj.cause_commit.as_ref() == Some(&cand.commit) {
+                        adj.rationale.clone()
+                    } else {
+                        None
+                    }
+                })
+            })
     });
 
     let evidence_summary = top
@@ -362,38 +373,99 @@ pub fn load_reconciled_graph(
         return Ok(CausalGraph::default());
     }
 
+    let head_commit = repo.resolve_commit(head_rev)?;
     let reachable_metas = repo.list_reachable_commits(head_rev, scan_limit)?;
-    let reachable_set: BTreeSet<CommitId> = reachable_metas.iter().map(|m| m.id.clone()).collect();
+    let scanned_set: BTreeSet<CommitId> = reachable_metas.iter().map(|m| m.id.clone()).collect();
+    let mut reachability = Reachability {
+        repo,
+        head: &head_commit,
+        scanned: &scanned_set,
+        cache: BTreeMap::new(),
+    };
 
     let mut parsed_notes = Vec::with_capacity(entries.len());
     let mut needs_reconcile = false;
     for (_, target_commit) in entries {
         if let Some(raw) = repo.read_note(CAUSE_NOTES_REF, &target_commit)? {
             let note = parse_causal_note(&raw)?;
-            let fix_ok = reachable_set.contains(&note.fix_commit);
-            let cause_ok = note
-                .cause_commit
-                .as_ref()
-                .is_none_or(|c| reachable_set.contains(c));
+            let fix_ok = reachability.is_reachable(&note.fix_commit)?;
+            let cause_ok = match &note.cause_commit {
+                None => true,
+                Some(cause) => reachability.is_reachable(cause)?,
+            };
             if !fix_ok || !cause_ok {
                 needs_reconcile = true;
             }
-            parsed_notes.push(note);
+            parsed_notes.push((note, fix_ok, cause_ok));
         }
     }
 
     let index = if needs_reconcile {
-        Some(ReachableIndex::build(repo, &reachable_metas)?)
+        Some(ReachableIndex::build(
+            repo,
+            head_rev,
+            scan_limit,
+            &reachable_metas,
+        )?)
     } else {
         None
     };
 
     let mut reconciled = Vec::with_capacity(parsed_notes.len());
-    for note in parsed_notes {
-        reconciled.push(reconcile_note(note, &reachable_set, index.as_ref()));
+    for (note, fix_ok, cause_ok) in parsed_notes {
+        reconciled.push(reconcile_note(note, fix_ok, cause_ok, index.as_ref()));
     }
-    reconciled.sort_by(|a, b| a.effective_fix.cmp(&b.effective_fix));
-    Ok(CausalGraph::from_notes(reconciled))
+    reconciled.sort_by(|a, b| {
+        a.effective_fix
+            .cmp(&b.effective_fix)
+            .then_with(|| resolution_rank(&a.resolution).cmp(&resolution_rank(&b.resolution)))
+    });
+    // If two stored notes reconcile onto the same effective fix commit, keep the
+    // strongest resolution (Exact > patch-id > metadata > stale) deterministically.
+    let mut deduped: Vec<ReconciledNote> = Vec::with_capacity(reconciled.len());
+    for item in reconciled {
+        if deduped
+            .last()
+            .is_some_and(|prev| prev.effective_fix == item.effective_fix)
+        {
+            continue;
+        }
+        deduped.push(item);
+    }
+    Ok(CausalGraph::from_notes(deduped))
+}
+
+const fn resolution_rank(resolution: &NoteResolution) -> u8 {
+    match resolution {
+        NoteResolution::Exact => 0,
+        NoteResolution::ReconciledByPatchId { .. } => 1,
+        NoteResolution::ReconciledByMetadata { .. } => 2,
+        NoteResolution::Stale { .. } => 3,
+    }
+}
+
+/// Exact reachability check against `head`; only commits outside the scanned window
+/// pay for extra `rev-parse` + `merge-base` subprocesses (memoized per commit).
+struct Reachability<'a, G: GitRepo> {
+    repo: &'a G,
+    head: &'a CommitId,
+    scanned: &'a BTreeSet<CommitId>,
+    cache: BTreeMap<CommitId, bool>,
+}
+
+impl<G: GitRepo> Reachability<'_, G> {
+    fn is_reachable(&mut self, commit: &CommitId) -> Result<bool> {
+        if self.scanned.contains(commit) {
+            return Ok(true);
+        }
+        if let Some(&cached) = self.cache.get(commit) {
+            return Ok(cached);
+        }
+        let present = self.repo.resolve_optional(commit.as_str())?.as_ref() == Some(commit);
+        let reachable = present && self.repo.is_ancestor(commit, self.head)?;
+        self.cache.insert(commit.clone(), reachable);
+        Ok(reachable)
+    }
 }
 
 struct ReachableIndex {
@@ -402,13 +474,13 @@ struct ReachableIndex {
 }
 
 impl ReachableIndex {
-    fn build(repo: &impl GitRepo, metas: &[CommitMeta]) -> Result<Self> {
+    fn build(repo: &impl GitRepo, rev: &str, limit: usize, metas: &[CommitMeta]) -> Result<Self> {
         let mut by_patch_id: BTreeMap<String, Vec<CommitId>> = BTreeMap::new();
+        for (commit, pid) in repo.reachable_patch_ids(rev, limit)? {
+            by_patch_id.entry(pid).or_default().push(commit);
+        }
         let mut by_metadata: BTreeMap<(String, String, i64), Vec<CommitId>> = BTreeMap::new();
         for meta in metas {
-            if let Some(pid) = repo.commit_patch_id(&meta.id)? {
-                by_patch_id.entry(pid).or_default().push(meta.id.clone());
-            }
             by_metadata
                 .entry((
                     meta.subject.clone(),
@@ -469,14 +541,15 @@ impl ReachableIndex {
 
 fn reconcile_note(
     note: CausalNote,
-    reachable: &BTreeSet<CommitId>,
+    fix_reachable: bool,
+    cause_reachable: bool,
     index: Option<&ReachableIndex>,
 ) -> ReconciledNote {
     let mut missing = Vec::new();
     let mut used_patch_id = false;
     let mut used_metadata = false;
 
-    let effective_fix = if reachable.contains(&note.fix_commit) {
+    let effective_fix = if fix_reachable {
         note.fix_commit.clone()
     } else if let Some((resolved, via_pid)) = index.and_then(|idx| {
         idx.resolve(
@@ -497,7 +570,7 @@ fn reconcile_note(
 
     let effective_cause = match &note.cause_commit {
         None => None,
-        Some(orig_cause) if reachable.contains(orig_cause) => Some(orig_cause.clone()),
+        Some(orig_cause) if cause_reachable => Some(orig_cause.clone()),
         Some(orig_cause) => {
             let meta_key = match (
                 note.cause_subject.as_deref(),

@@ -14,7 +14,7 @@ use git_cause::adjudicate::{
 };
 use git_cause::candidates::CandidateConfig;
 use git_cause::error::{CauseError, Result};
-use git_cause::git::{CachingGit, CliGit};
+use git_cause::git::{CachingGit, CliGit, GitRepo};
 use git_cause::notes::{
     CAUSE_NOTES_REF, CausalNote, NoteResolution, ReconciledNote, load_causal_note,
     load_reconciled_graph, save_causal_note,
@@ -557,5 +557,194 @@ fn scenario_s7_and_s8_file_history_hotspots_and_cli_smoke() -> Result<()> {
     let lib_hist =
         file_causal_history(&repo.client(), "HEAD", &RepoPath::parse("src/math.rs")?, 20)?;
     assert_eq!(lib_hist.entries.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn scenario_s9_notes_outside_scan_window_stay_exact_not_stale() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/m.rs", "pub fn m() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/m.rs", "pub fn m() -> i32 {\n    2\n}\n")?;
+    let bug = repo.commit("introduce bug")?;
+    repo.write_file("src/m.rs", "pub fn m() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit("fix bug")?;
+    for i in 0..5 {
+        repo.write_file("notes.txt", &format!("line {i}\n"))?;
+        let _ = repo.commit(&format!("chore {i}"))?;
+    }
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    save_causal_note(&git, &report)?;
+
+    // Scan window of 2 commits does not include `fix`, yet it is still reachable from HEAD.
+    let graph = load_reconciled_graph(&repo.client(), "HEAD", 2)?;
+    let rec = graph
+        .find_by_fix(&fix)
+        .ok_or_else(|| CauseError::NoteError {
+            detail: "note lost outside scan window".to_owned(),
+        })?;
+    assert_eq!(rec.resolution, NoteResolution::Exact);
+    assert_eq!(rec.effective_cause, Some(bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_s10_batched_patch_ids_match_per_commit_ids() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("a.txt", "one\ntwo\nthree\nfour\n")?;
+    let _root = repo.commit("root")?;
+    repo.write_file("a.txt", "one\nTWO\nthree\nfour\n")?;
+    let _c1 = repo.commit("edit one")?;
+    repo.git(&["checkout", "-q", "-b", "side"])?;
+    repo.write_file("side.txt", "side\n")?;
+    let _side = repo.commit("add side file")?;
+    repo.git(&["checkout", "-q", "main"])?;
+    repo.write_file("a.txt", "one\nTWO\nthree\nFOUR\n")?;
+    let _c2 = repo.commit("edit two")?;
+    repo.git(&["merge", "-q", "--no-ff", "side", "-m", "merge side"])?;
+    repo.write_file("a.txt", "one\nTWO\nthree\nfour\n")?;
+    let c3 = repo.commit("edit back")?;
+
+    let git = repo.client();
+    let batch = git.reachable_patch_ids("HEAD", 50)?;
+    let mut count = 0usize;
+    for (commit, pid) in &batch {
+        assert_eq!(
+            git.commit_patch_id(commit)?.as_deref(),
+            Some(pid.as_str()),
+            "batch/per-commit patch id mismatch for {commit}"
+        );
+        count += 1;
+    }
+    assert_eq!(count, 6, "root + 4 edits + merge commit");
+    assert_eq!(
+        git.resolve_optional("deadbeefdeadbeefdeadbeefdeadbeefdeadbeef")?,
+        None
+    );
+    assert_eq!(git.resolve_optional(c3.as_str())?, Some(c3));
+    Ok(())
+}
+
+#[test]
+fn scenario_s11_duplicate_notes_for_same_rewritten_fix_keep_exact() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/d.rs", "pub fn d() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/d.rs", "pub fn d() -> i32 {\n    7\n}\n")?;
+    let bug = repo.commit("introduce 7")?;
+    repo.write_file("src/d.rs", "pub fn d() -> i32 {\n    1\n}\n")?;
+    let old_fix = repo.commit("restore 1")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let old_report = analyze_commit(&git, old_fix.as_str(), &cfg)?;
+    save_causal_note(&git, &old_report)?;
+
+    // Reword the fix commit (same patch, new SHA), then analyze and note the new SHA.
+    repo.git(&["commit", "--amend", "-q", "-m", "restore 1 (reworded)"])?;
+    let new_fix = CommitId::parse(&repo.git(&["rev-parse", "HEAD"])?)?;
+    assert_ne!(new_fix, old_fix);
+
+    let fresh_git = repo.client();
+    let new_report = analyze_commit(&fresh_git, new_fix.as_str(), &cfg)?;
+    save_causal_note(&fresh_git, &new_report)?;
+
+    let graph = load_reconciled_graph(&repo.client(), "HEAD", 50)?;
+    assert_eq!(
+        graph.notes().len(),
+        1,
+        "duplicate notes reconciled onto one fix should collapse deterministically"
+    );
+    let rec = graph.notes().first().ok_or_else(|| CauseError::NoteError {
+        detail: "expected one reconciled note".to_owned(),
+    })?;
+    assert_eq!(rec.effective_fix, new_fix);
+    assert_eq!(rec.resolution, NoteResolution::Exact);
+    assert_eq!(rec.effective_cause, Some(bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_s12_cli_adjudicate_degrades_to_warning_on_missing_key() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/g.rs", "pub fn g() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/g.rs", "pub fn g() -> i32 {\n    2\n}\n")?;
+    let bug = repo.commit("change to 2")?;
+    repo.write_file("src/g.rs", "pub fn g() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit("restore 1")?;
+
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let out = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .args(["--adjudicate", "--provider", "gemini", "--json"])
+        .env_remove("GEMINI_API_KEY")
+        .output()?;
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: CauseReport = serde_json::from_slice(&out.stdout)?;
+    assert_eq!(report.candidates.first().map(|c| &c.commit), Some(&bug));
+    assert!(report.adjudication.is_none());
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("LLM adjudication failed") && w.contains("GEMINI_API_KEY")),
+        "warnings: {:?}",
+        report.warnings
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_s13_top_level_citations_and_rationale_back_note() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/t.rs", "pub fn t() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/t.rs", "pub fn t() -> i32 {\n    5\n}\n")?;
+    let bug = repo.commit("change to 5")?;
+    repo.write_file("src/t.rs", "pub fn t() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit("restore 1")?;
+
+    let git = repo.client();
+    let stage1 = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let inner = serde_json::json!({
+        "verdict": "introduced",
+        "cause_commit": bug.as_str(),
+        "rationale": "top-level rationale only",
+        "cited_evidence": ["diff hunk: -1 +5"]
+    })
+    .to_string();
+    let transport = MockTransport::new(
+        serde_json::json!({ "choices": [{ "message": { "content": inner } }] }).to_string(),
+    );
+    let adj = adjudicate_with_transport(
+        &git,
+        &stage1,
+        &AdjudicateConfig::default(),
+        ResolvedProvider::OpenAi,
+        Some("k"),
+        &transport,
+        Option::<&NoPr>::None,
+    )?;
+    assert_eq!(adj.verdict, LlmVerdict::Introduced);
+    assert_eq!(adj.cause_commit, Some(bug.clone()));
+    assert!(adj.candidates.iter().any(|c| {
+        c.commit == bug && c.verdict == LlmVerdict::Introduced && !c.cited_evidence.is_empty()
+    }));
+
+    let fused = apply_adjudication(stage1, adj);
+    assert_eq!(fused.candidates.first().map(|c| &c.commit), Some(&bug));
+    save_causal_note(&git, &fused)?;
+    let saved = load_causal_note(&git, &fix)?.ok_or_else(|| CauseError::NoteError {
+        detail: "note missing".to_owned(),
+    })?;
+    assert_eq!(saved.rationale.as_deref(), Some("top-level rationale only"));
     Ok(())
 }

@@ -365,18 +365,7 @@ pub fn apply_adjudication(
             None
         }
     });
-
-    if let (Some(verified), LlmVerdict::Introduced, Some(llm_pick)) = (
-        &verified_top,
-        adjudication.verdict,
-        &adjudication.cause_commit,
-    ) && verified != llm_pick
-    {
-        let warn = format!(
-            "LLM adjudication disagreed with verified ground truth ({} vs {})",
-            llm_pick.short(),
-            verified.short()
-        );
+    for warn in adjudication_consistency_warnings(&adjudication, verified_top.as_ref()) {
         if !report.warnings.contains(&warn) {
             report.warnings.push(warn);
         }
@@ -440,13 +429,55 @@ pub fn apply_adjudication(
     report
 }
 
+fn adjudication_consistency_warnings(
+    adjudication: &AdjudicationReport,
+    verified_top: Option<&CommitId>,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if let (Some(verified), LlmVerdict::Introduced, Some(llm_pick)) = (
+        verified_top,
+        adjudication.verdict,
+        &adjudication.cause_commit,
+    ) && verified != llm_pick
+    {
+        warnings.push(format!(
+            "LLM adjudication disagreed with verified ground truth ({} vs {})",
+            llm_pick.short(),
+            verified.short()
+        ));
+    }
+    // Defensive guard for callers constructing `AdjudicationReport` directly: an
+    // `Introduced` verdict is only actionable when the named commit has a cited
+    // per-candidate `Introduced` annotation.
+    if adjudication.verdict == LlmVerdict::Introduced {
+        let backed = adjudication.cause_commit.as_ref().is_some_and(|cid| {
+            adjudication.candidates.iter().any(|c| {
+                &c.commit == cid
+                    && c.verdict == LlmVerdict::Introduced
+                    && !c.cited_evidence.is_empty()
+            })
+        });
+        if !backed {
+            warnings.push(
+                "LLM adjudication claimed 'introduced' without a cited matching candidate; ignored"
+                    .to_owned(),
+            );
+        }
+    }
+    warnings
+}
+
 fn annotate_candidate_adjudication(
     cand: &mut RankedCandidate,
     ca: &CandidateAdjudication,
     pure_add: bool,
 ) {
     let mut delta = 0.0_f64;
-    match ca.verdict {
+    let effective_verdict = match ca.verdict {
+        LlmVerdict::Introduced if ca.cited_evidence.is_empty() => LlmVerdict::CannotTell,
+        other => other,
+    };
+    match effective_verdict {
         LlmVerdict::Introduced => {
             delta += 0.25;
             cand.breakdown.push(ScoreComponent {

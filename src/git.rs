@@ -201,6 +201,21 @@ pub trait GitRepo {
     ///
     /// Returns an error if git fails or emits malformed metadata.
     fn list_reachable_commits(&self, rev: &str, limit: usize) -> Result<Vec<CommitMeta>>;
+
+    /// Resolves `rev` to a commit ID, returning `Ok(None)` when `rev` does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git exits with an unexpected status or emits a malformed SHA.
+    fn resolve_optional(&self, rev: &str) -> Result<Option<CommitId>>;
+
+    /// Computes `git patch-id --stable` for up to `limit` commits reachable from `rev`
+    /// in a single batched `git log -p | git patch-id` pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either git process fails or emits malformed output.
+    fn reachable_patch_ids(&self, rev: &str, limit: usize) -> Result<BTreeMap<CommitId, String>>;
 }
 
 /// Hardened `git` CLI wrapper overriding user config for deterministic parsing.
@@ -260,6 +275,7 @@ impl CliGit {
             "diff.mnemonicPrefix=false",
             "--no-pager",
         ]);
+        cmd.env("LC_ALL", "C");
         cmd
     }
 
@@ -572,7 +588,8 @@ impl GitRepo for CliGit {
             .spawn()
             .map_err(map_spawn_error)?;
         if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(content.as_bytes())?;
+            // Ignore broken-pipe errors here; the exit status below reports the real failure.
+            let _ = stdin.write_all(content.as_bytes());
         }
         let output = child.wait_with_output()?;
         if !output.status.success() {
@@ -658,7 +675,8 @@ impl GitRepo for CliGit {
             .spawn()
             .map_err(map_spawn_error)?;
         if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(&patch_bytes)?;
+            // Ignore broken-pipe errors here; the exit status below reports the real failure.
+            let _ = stdin.write_all(&patch_bytes);
         }
         let output = child.wait_with_output()?;
         if !output.status.success() {
@@ -709,6 +727,101 @@ impl GitRepo for CliGit {
             metas.push(parse_commit_record(cleaned)?);
         }
         Ok(metas)
+    }
+
+    fn resolve_optional(&self, rev: &str) -> Result<Option<CommitId>> {
+        let target = format!("{rev}^{{commit}}");
+        let args = [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &target,
+        ];
+        let output = self
+            .base_command()
+            .args(args)
+            .output()
+            .map_err(map_spawn_error)?;
+        match output.status.code() {
+            Some(0) => Ok(Some(CommitId::parse(&String::from_utf8_lossy(
+                &output.stdout,
+            ))?)),
+            Some(1) => Ok(None),
+            code => Err(CauseError::GitCommandFailed {
+                args: args.iter().map(|s| (*s).to_owned()).collect(),
+                status: code,
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            }),
+        }
+    }
+
+    fn reachable_patch_ids(&self, rev: &str, limit: usize) -> Result<BTreeMap<CommitId, String>> {
+        let limit_str = limit.to_string();
+        let log_args = [
+            "log",
+            "-n",
+            &limit_str,
+            "--format=tformat:commit %H",
+            "-p",
+            "--root",
+            "--diff-merges=first-parent",
+            "-M",
+            "-C",
+            "--no-ext-diff",
+            "--no-textconv",
+            rev,
+        ];
+        let log_failed = |status: Option<i32>, stderr: &str| CauseError::GitCommandFailed {
+            args: log_args.iter().map(|s| (*s).to_owned()).collect(),
+            status,
+            stderr: stderr.trim().to_owned(),
+        };
+        let mut log = self
+            .base_command()
+            .args(log_args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(map_spawn_error)?;
+        let Some(log_stdout) = log.stdout.take() else {
+            let _ = log.kill();
+            let _ = log.wait();
+            return Err(CauseError::Io(std::io::Error::other(
+                "git log stdout pipe was unavailable",
+            )));
+        };
+        let patch = self
+            .base_command()
+            .args(["patch-id", "--stable"])
+            .stdin(Stdio::from(log_stdout))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        let patch = match patch {
+            Ok(child) => child,
+            Err(err) => {
+                let _ = log.kill();
+                let _ = log.wait();
+                return Err(map_spawn_error(err));
+            }
+        };
+        let patch_out = patch.wait_with_output()?;
+        let log_out = log.wait_with_output()?;
+        if !log_out.status.success() {
+            return Err(log_failed(
+                log_out.status.code(),
+                &String::from_utf8_lossy(&log_out.stderr),
+            ));
+        }
+        if !patch_out.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec!["patch-id".to_owned(), "--stable".to_owned()],
+                status: patch_out.status.code(),
+                stderr: String::from_utf8_lossy(&patch_out.stderr).trim().to_owned(),
+            });
+        }
+        parse_patch_id_map(&String::from_utf8_lossy(&patch_out.stdout))
     }
 }
 
@@ -869,6 +982,14 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
     fn list_reachable_commits(&self, rev: &str, limit: usize) -> Result<Vec<CommitMeta>> {
         self.inner.list_reachable_commits(rev, limit)
     }
+
+    fn resolve_optional(&self, rev: &str) -> Result<Option<CommitId>> {
+        self.inner.resolve_optional(rev)
+    }
+
+    fn reachable_patch_ids(&self, rev: &str, limit: usize) -> Result<BTreeMap<CommitId, String>> {
+        self.inner.reachable_patch_ids(rev, limit)
+    }
 }
 
 /// Parses `git notes list` lines into `(note_blob_id, target_commit_id)` pairs.
@@ -904,6 +1025,33 @@ pub fn parse_patch_id(input: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Parses multi-commit `git patch-id --stable` output into `commit -> patch id`.
+///
+/// # Errors
+///
+/// Returns [`CauseError::ParseError`] or [`CauseError::InvalidCommitId`] on malformed lines.
+pub fn parse_patch_id_map(input: &str) -> Result<BTreeMap<CommitId, String>> {
+    let mut map = BTreeMap::new();
+    for line in input.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let (Some(pid_raw), Some(commit_raw)) = (parts.next(), parts.next()) else {
+            return Err(CauseError::ParseError {
+                context: "patch-id",
+                detail: format!("expected '<patch-id> <commit>' line, got '{line}'"),
+            });
+        };
+        let patch_id = parse_patch_id(pid_raw).ok_or_else(|| CauseError::ParseError {
+            context: "patch-id",
+            detail: format!("invalid patch id '{pid_raw}'"),
+        })?;
+        map.insert(CommitId::parse(commit_raw)?, patch_id);
+    }
+    Ok(map)
 }
 
 /// Parses `git rev-list --parents <good>..<bad>` output into `(commit, parents)` pairs.
@@ -1258,6 +1406,12 @@ filename src/new.rs
         );
         assert_eq!(parse_patch_id(""), None);
         assert_eq!(parse_patch_id("short deadbeef"), None);
+
+        let map = parse_patch_id_map(&format!("{pid} {c1}\n{pid} {b1}\n\n"))?;
+        assert_eq!(map.len(), 2);
+        assert_eq!(map.get(&CommitId::parse(c1)?), Some(&pid.to_owned()));
+        assert!(parse_patch_id_map("garbage\n").is_err());
+        assert!(parse_patch_id_map(&format!("{pid}\n")).is_err());
         Ok(())
     }
 }

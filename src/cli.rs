@@ -180,7 +180,7 @@ struct AnalyzeArgs {
     /// Optional known-good ancestor revision for bisection (used with `--repro`).
     #[arg(long)]
     good: Option<String>,
-    /// Per-probe timeout in seconds (used with `--repro`).
+    /// Timeout in seconds (per repro probe with `--repro`, and LLM requests with `--adjudicate`).
     #[arg(long, default_value_t = 60)]
     timeout: u64,
     /// Maximum top Stage 1 candidates to revert-test (used with `--repro`).
@@ -236,33 +236,41 @@ fn run_analyze(opts: AnalyzeArgs, config: &CandidateConfig, out: &mut impl Write
         report = apply_verification(report, verification, &git)?;
     }
     if opts.llm.adjudicate {
+        let fetch_pr = opts.llm.fetch_pr;
         let adj_cfg = AdjudicateConfig {
             provider: opts.llm.provider,
             model: opts.llm.model,
             api_base: opts.llm.api_base,
             max_candidates: opts.llm.adjudicate_top,
             timeout: Duration::from_secs(opts.timeout),
-            fetch_pr: opts.llm.fetch_pr,
+            fetch_pr,
             failure_context: opts.llm.failure,
         };
-        let (resolved_provider, api_key) = resolve_provider_and_key(&adj_cfg)?;
         let transport = CurlHttpTransport;
         let pr_ctx = GhPrContext::new(&repo_root);
-        let pr_opt = if opts.llm.fetch_pr {
-            Some(&pr_ctx)
-        } else {
-            None
-        };
-        let adj = adjudicate_with_transport(
-            &git,
-            &report,
-            &adj_cfg,
-            resolved_provider,
-            api_key.as_deref(),
-            &transport,
-            pr_opt,
-        )?;
-        report = apply_adjudication(report, adj);
+        let pr_opt = if fetch_pr { Some(&pr_ctx) } else { None };
+        // Adjudication is an optional refinement: config/transport/response failures degrade
+        // to a warning so the deterministic Stage 1/2 report is never lost.
+        let outcome = resolve_provider_and_key(&adj_cfg).and_then(|(provider, api_key)| {
+            adjudicate_with_transport(
+                &git,
+                &report,
+                &adj_cfg,
+                provider,
+                api_key.as_deref(),
+                &transport,
+                pr_opt,
+            )
+        });
+        match outcome {
+            Ok(adj) => report = apply_adjudication(report, adj),
+            Err(err) => {
+                let warn = format!("LLM adjudication failed: {err}");
+                if !report.warnings.contains(&warn) {
+                    report.warnings.push(warn);
+                }
+            }
+        }
     }
     let saved = if opts.save_note {
         Some(save_causal_note(&git, &report)?)
