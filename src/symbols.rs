@@ -26,6 +26,22 @@ pub fn extract_symbols(source: &[u8], lang: Language) -> Result<Vec<SymbolInfo>>
     Ok(symbols)
 }
 
+/// Returns the innermost symbol whose span encloses `line` from a pre-extracted slice.
+///
+/// Callable symbols (`Function`, `Method`, `Macro`) are preferred over enclosing
+/// containers when spans tie.
+#[must_use]
+pub fn enclosing_symbol_in(symbols: &[SymbolInfo], line: LineNumber) -> Option<SymbolInfo> {
+    symbols
+        .iter()
+        .filter(|sym| sym.span.contains(line))
+        .min_by_key(|sym| {
+            let callable_rank = u8::from(!sym.kind.is_callable());
+            (sym.span.len(), callable_rank, sym.span.start().get())
+        })
+        .cloned()
+}
+
 /// Returns the innermost symbol whose span encloses `line`.
 ///
 /// Callable symbols (`Function`, `Method`, `Macro`) are preferred over enclosing
@@ -40,14 +56,34 @@ pub fn enclosing_symbol(
     line: LineNumber,
 ) -> Result<Option<SymbolInfo>> {
     let symbols = extract_symbols(source, lang)?;
-    let best = symbols
-        .into_iter()
-        .filter(|sym| sym.span.contains(line))
+    Ok(enclosing_symbol_in(&symbols, line))
+}
+
+/// Returns the smallest symbol whose span encloses the full spans of both `first` and `second`
+/// from a pre-extracted slice.
+///
+/// Useful when an insertion sits between two sibling symbols: the common container
+/// (e.g. an `impl` block or class) is the enclosing scope, while two top-level siblings
+/// have no common enclosing symbol.
+#[must_use]
+pub fn common_enclosing_symbol_in(
+    symbols: &[SymbolInfo],
+    first: &SymbolInfo,
+    second: &SymbolInfo,
+) -> Option<SymbolInfo> {
+    symbols
+        .iter()
+        .filter(|sym| {
+            sym.span.contains(first.span.start())
+                && sym.span.contains(first.span.end())
+                && sym.span.contains(second.span.start())
+                && sym.span.contains(second.span.end())
+        })
         .min_by_key(|sym| {
             let callable_rank = u8::from(!sym.kind.is_callable());
             (sym.span.len(), callable_rank, sym.span.start().get())
-        });
-    Ok(best)
+        })
+        .cloned()
 }
 
 /// Returns the smallest symbol whose span encloses the full spans of both `first` and `second`.
@@ -66,19 +102,7 @@ pub fn common_enclosing_symbol(
     second: &SymbolInfo,
 ) -> Result<Option<SymbolInfo>> {
     let symbols = extract_symbols(source, lang)?;
-    let best = symbols
-        .into_iter()
-        .filter(|sym| {
-            sym.span.contains(first.span.start())
-                && sym.span.contains(first.span.end())
-                && sym.span.contains(second.span.start())
-                && sym.span.contains(second.span.end())
-        })
-        .min_by_key(|sym| {
-            let callable_rank = u8::from(!sym.kind.is_callable());
-            (sym.span.len(), callable_rank, sym.span.start().get())
-        });
-    Ok(best)
+    Ok(common_enclosing_symbol_in(&symbols, first, second))
 }
 
 /// Finds a symbol in `source` by exact `qualified_name`, falling back to a unique `name` match.
@@ -592,8 +616,99 @@ fn classify_js_ts(
                 None
             }
         }
+        "call_expression" => classify_js_ts_test_call(node, source, scope, lang),
         _ => None,
     }
+}
+
+fn classify_js_ts_test_call(
+    node: Node<'_>,
+    source: &[u8],
+    scope: &[String],
+    lang: Language,
+) -> Option<(SymbolKind, String, String, bool)> {
+    let func = node.child_by_field_name("function")?;
+    let callee = match func.kind() {
+        "identifier" => node_text(func, source)?,
+        "member_expression" => {
+            let prop = func.child_by_field_name("property")?;
+            let prop_text = node_text(prop, source)?;
+            if !matches!(prop_text, "only" | "skip") {
+                return None;
+            }
+            let obj = func.child_by_field_name("object")?;
+            if obj.kind() != "identifier" {
+                return None;
+            }
+            node_text(obj, source)?
+        }
+        _ => return None,
+    };
+    let (sym_kind, push_to_scope) = match callee {
+        "describe" | "suite" | "context" => (SymbolKind::Module, true),
+        "it" | "test" | "asyncTest" => (SymbolKind::Function, false),
+        _ => return None,
+    };
+    let args = node.child_by_field_name("arguments")?;
+    let mut label: Option<String> = None;
+    let mut has_callback = false;
+    let mut cursor = args.walk();
+    for child in args.children(&mut cursor) {
+        if label.is_none() && is_plain_js_label_node(child) {
+            if let Some(raw) = node_text(child, source) {
+                let cleaned = clean_js_test_label(raw);
+                if !cleaned.is_empty() {
+                    label = Some(cleaned);
+                }
+            }
+        } else if matches!(child.kind(), "arrow_function" | "function_expression") {
+            has_callback = true;
+        }
+    }
+    if !has_callback {
+        return None;
+    }
+    let label = label?;
+    let name = format!("{callee}:{label}");
+    let qualified = qualify(scope, &name, lang);
+    Some((sym_kind, name, qualified, push_to_scope))
+}
+
+fn is_plain_js_label_node(node: Node<'_>) -> bool {
+    if node.kind() == "string" {
+        return true;
+    }
+    if node.kind() == "template_string" {
+        let mut cursor = node.walk();
+        return !node
+            .children(&mut cursor)
+            .any(|c| c.kind() == "template_substitution");
+    }
+    false
+}
+
+fn clean_js_test_label(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let unwrapped = trimmed
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+        .or_else(|| trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')))
+        .or_else(|| trimmed.strip_prefix('`').and_then(|s| s.strip_suffix('`')))
+        .unwrap_or(trimmed);
+    let collapsed = unwrapped.split_whitespace().collect::<Vec<_>>().join(" ");
+    truncate_label(&collapsed, 48)
+}
+
+fn truncate_label(text: &str, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text.to_owned();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let prefix = text.get(..end).unwrap_or("");
+    format!("{prefix}...")
 }
 
 fn classify_go(
@@ -1132,5 +1247,45 @@ impl Router {
         assert!(is_line_cosmetic_only("*/", Some(Language::Rust)));
         assert!(is_line_cosmetic_only("// note", Some(Language::Go)));
         assert!(is_line_cosmetic_only("# note", Some(Language::Python)));
+    }
+
+    #[test]
+    fn extracts_js_test_callback_symbols_and_slice_lookup() -> Result<()> {
+        let src = b"\
+describe('timer   lifecycle', () => {
+  it.only('cleans up', () => {
+    const ok = true;
+  });
+  await asyncTest('Gate Q: timer cleanup', async () => {
+    stop();
+  });
+  test(`template ${dynamic}`, () => {
+    ignored();
+  });
+});
+";
+        let syms = extract_symbols(src, Language::JavaScript)?;
+        assert!(
+            syms.iter()
+                .any(|s| s.qualified_name == "describe:timer lifecycle")
+        );
+        assert!(
+            syms.iter()
+                .any(|s| s.qualified_name == "describe:timer lifecycle.it:cleans up")
+        );
+        assert!(syms.iter().any(
+            |s| s.qualified_name == "describe:timer lifecycle.asyncTest:Gate Q: timer cleanup"
+        ));
+        assert!(
+            !syms
+                .iter()
+                .any(|s| s.name.starts_with("test:") && s.name.contains("template"))
+        );
+        let enc = enclosing_symbol_in(&syms, LineNumber::new(6)?);
+        assert_eq!(
+            enc.as_ref().map(|s| s.qualified_name.as_str()),
+            Some("describe:timer lifecycle.asyncTest:Gate Q: timer cleanup")
+        );
+        Ok(())
     }
 }

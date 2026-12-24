@@ -125,6 +125,72 @@ impl RepoPath {
         Path::new(&self.0).extension().and_then(|ext| ext.to_str())
     }
 
+    /// Heuristically identifies generated, bundled, vendored, or lockfile artifacts.
+    ///
+    /// Directory markers (`dist`, `build`, `out`, `target`, etc.) are matched strictly
+    /// against parent directory segments so source files like `build.rs` or
+    /// `scripts/build-v10.mjs` are never misclassified as generated.
+    #[must_use]
+    pub fn is_generated_path(&self) -> bool {
+        let lower = self.0.to_ascii_lowercase();
+        let segments: Vec<&str> = lower.split('/').collect();
+        let Some((&file_name, parent_dirs)) = segments.split_last() else {
+            return false;
+        };
+        if parent_dirs.iter().any(|dir| {
+            matches!(
+                *dir,
+                "dist"
+                    | "build"
+                    | "out"
+                    | ".next"
+                    | ".nuxt"
+                    | ".svelte-kit"
+                    | "coverage"
+                    | "node_modules"
+                    | "vendor"
+                    | "target"
+                    | "__pycache__"
+            )
+        }) {
+            return true;
+        }
+        if matches!(
+            file_name,
+            "cargo.lock"
+                | "package-lock.json"
+                | "pnpm-lock.yaml"
+                | "yarn.lock"
+                | "bun.lock"
+                | "bun.lockb"
+                | "go.sum"
+                | "poetry.lock"
+                | "uv.lock"
+                | "gemfile.lock"
+                | "composer.lock"
+        ) {
+            return true;
+        }
+        [
+            ".map",
+            ".min.js",
+            ".min.mjs",
+            ".min.cjs",
+            ".min.css",
+            ".bundle.js",
+            "-bundle.js",
+            ".chunk.js",
+            ".pb.go",
+            "_pb2.py",
+            ".generated.ts",
+            ".generated.js",
+            ".generated.rs",
+            ".g.dart",
+        ]
+        .iter()
+        .any(|suffix| file_name.ends_with(suffix))
+    }
+
     /// Heuristically identifies test files based on path segments and naming conventions.
     #[must_use]
     pub fn is_test_path(&self) -> bool {
@@ -634,6 +700,37 @@ mod tests {
         }
         if let Ok(p) = RepoPath::parse("src/auth.rs") {
             assert!(!p.is_test_path());
+        }
+    }
+
+    #[test]
+    fn repo_path_generated_detection() {
+        for generated in [
+            "app/dist/core.js",
+            "app/dist/core.js.map",
+            "Cargo.lock",
+            "sub/package-lock.json",
+            "assets/vendor.min.js",
+            "web/app-bundle.js",
+            "proto/msg.pb.go",
+            "target/debug/out.txt",
+            "build/generated.rs",
+        ] {
+            if let Ok(p) = RepoPath::parse(generated) {
+                assert!(p.is_generated_path(), "expected generated: {generated}");
+            }
+        }
+        for source in [
+            "build.rs",
+            "src/build.rs",
+            "scripts/build-v10.mjs",
+            "src/dist_utils.rs",
+            "src/vendor_api.py",
+            "src/main.rs",
+        ] {
+            if let Ok(p) = RepoPath::parse(source) {
+                assert!(!p.is_generated_path(), "false positive: {source}");
+            }
         }
     }
 

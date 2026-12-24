@@ -457,3 +457,58 @@ fn why_alias_quiet_flag_and_saved_note_confirmation() -> Result<()> {
     assert!(!String::from_utf8_lossy(&quiet.stdout).contains("Saved note :"));
     Ok(())
 }
+
+#[test]
+fn usage_errors_emit_exit_2_and_json_envelope_when_requested() -> Result<()> {
+    let help = Command::new(bin()).arg("--help").output()?;
+    assert_eq!(help.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&help.stdout).contains("git-cause"));
+
+    let bad_agent = Command::new(bin())
+        .args(["analyze", "--not-a-flag", "--agent"])
+        .output()?;
+    assert_eq!(bad_agent.status.code(), Some(2));
+    let envelope: Value = serde_json::from_slice(&bad_agent.stderr)?;
+    assert_eq!(
+        envelope
+            .get("error")
+            .and_then(|e| e.get("code"))
+            .and_then(Value::as_str),
+        Some("usage_error")
+    );
+    assert!(
+        envelope
+            .get("error")
+            .and_then(|e| e.get("message"))
+            .and_then(Value::as_str)
+            .is_some_and(|m| !m.is_empty())
+    );
+    assert!(
+        envelope
+            .get("error")
+            .and_then(|e| e.get("hint"))
+            .and_then(Value::as_str)
+            .is_some()
+    );
+
+    let bad_json = Command::new(bin())
+        .args(["bogus-subcommand", "--json"])
+        .output()?;
+    assert_eq!(bad_json.status.code(), Some(2));
+    let env_json: Value = serde_json::from_slice(&bad_json.stderr)?;
+    assert_eq!(
+        env_json
+            .get("error")
+            .and_then(|e| e.get("code"))
+            .and_then(Value::as_str),
+        Some("usage_error")
+    );
+
+    // --text overrides --agent even on clap usage errors.
+    let bad_text = Command::new(bin())
+        .args(["analyze", "--not-a-flag", "--agent", "--text"])
+        .output()?;
+    assert_eq!(bad_text.status.code(), Some(2));
+    assert!(serde_json::from_slice::<Value>(&bad_text.stderr).is_err());
+    Ok(())
+}

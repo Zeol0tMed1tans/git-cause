@@ -828,6 +828,221 @@ fn scenario_15_peels_through_consecutive_cosmetic_commits() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn scenario_16_filters_generated_artifacts_and_preserves_lockfile_only_fixes() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_bundle = |tag: &str| -> String {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        for i in 0..100 {
+            let _ = writeln!(out, "var entry_{i} = '{tag}_{i}';");
+        }
+        out
+    };
+    repo.write_file(
+        "src/app.js",
+        "export function timeoutMs(secs) {\n  return secs * 1000;\n}\n",
+    )?;
+    repo.write_file("app/dist/bundle.js", &make_bundle("v0"))?;
+    repo.write_file(
+        "app/dist/bundle.js.map",
+        "{\"version\":3,\"names\":[\"a\"]}\n",
+    )?;
+    repo.write_file("package-lock.json", "{\"lockfileVersion\":3,\"v\":0}\n")?;
+    let _init = repo.commit("init app and bundle")?;
+
+    // Real source bug in src/app.js.
+    repo.write_file(
+        "src/app.js",
+        "export function timeoutMs(secs) {\n  return secs * 10;\n}\n",
+    )?;
+    let bug = repo.commit("lower timeout multiplier")?;
+
+    // Later unrelated bundle rebuild churns all 100 lines in dist/ + lockfile.
+    repo.write_file("app/dist/bundle.js", &make_bundle("rebuilt"))?;
+    repo.write_file(
+        "app/dist/bundle.js.map",
+        "{\"version\":3,\"names\":[\"b\"]}\n",
+    )?;
+    repo.write_file("package-lock.json", "{\"lockfileVersion\":3,\"v\":1}\n")?;
+    let bundle_rebuild = repo.commit("chore: rebuild bundle and lockfile")?;
+
+    // Fix edits 1 line in src/app.js AND regenerates all 100 lines of dist/ + map + lockfile.
+    repo.write_file(
+        "src/app.js",
+        "export function timeoutMs(secs) {\n  return secs * 1000;\n}\n",
+    )?;
+    repo.write_file("app/dist/bundle.js", &make_bundle("fixed"))?;
+    repo.write_file(
+        "app/dist/bundle.js.map",
+        "{\"version\":3,\"names\":[\"c\"]}\n",
+    )?;
+    repo.write_file("package-lock.json", "{\"lockfileVersion\":3,\"v\":2}\n")?;
+    let fix = repo.commit("fix timeout multiplier and rebuild dist")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    // Plain blame counts 100 deleted lines in app/dist/bundle.js against 1 line in src/app.js.
+    assert_eq!(blame.candidates.first(), Some(&bundle_rebuild));
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert_eq!(report.confidence, Confidence::High);
+    assert!(
+        report.fix_profile.files == vec!["src/app.js".to_owned()],
+        "generated files should be filtered when primary source files changed: {:?}",
+        report.fix_profile.files
+    );
+
+    // Lockfile-only commit must still extract seeds rather than abstaining.
+    repo.write_file("Cargo.lock", "version = 4\nname = \"alpha\"\n")?;
+    let lock_bug = repo.commit("add Cargo.lock")?;
+    repo.write_file("Cargo.lock", "version = 4\nname = \"beta\"\n")?;
+    let lock_fix = repo.commit("update Cargo.lock")?;
+    let lock_report = analyze_commit(&git, lock_fix.as_str(), &cfg)?;
+    assert_ne!(lock_report.confidence, Confidence::Abstain);
+    assert_eq!(top1_id(&lock_report), Some(&lock_bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_17_multi_seed_normalization_penalizes_bulk_root_import() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_file = |idx: usize, a: &str, b: &str| -> String {
+        format!(
+            "pub fn f{idx}_alpha(x: i32) -> i32 {{\n    {a}\n}}\n\n\
+             pub fn pad_{idx}_1() -> i32 {{ 1 }}\n\
+             pub fn pad_{idx}_2() -> i32 {{ 2 }}\n\
+             pub fn pad_{idx}_3() -> i32 {{ 3 }}\n\
+             pub fn pad_{idx}_4() -> i32 {{ 4 }}\n\n\
+             pub fn f{idx}_beta(x: i32) -> i32 {{\n    {b}\n}}\n"
+        )
+    };
+    for idx in 0..20 {
+        repo.write_file(
+            &format!("src/m_{idx}.rs"),
+            &make_file(idx, "x + 1", "x + 2"),
+        )?;
+    }
+    let root = repo.commit("initial 20-file bulk import")?;
+
+    // Focused 3-file bug commit modifies both functions in m_0, m_1, m_2.
+    for idx in 0..3 {
+        repo.write_file(
+            &format!("src/m_{idx}.rs"),
+            &make_file(idx, "x + 99", "x + 88"),
+        )?;
+    }
+    let focused_bug = repo.commit("change constants in m_0..m_2")?;
+
+    // Multi-seed fix restores 6 hunks across the 3 files.
+    for idx in 0..3 {
+        repo.write_file(
+            &format!("src/m_{idx}.rs"),
+            &make_file(idx, "x + 1", "x + 2"),
+        )?;
+    }
+    let fix = repo.commit("fix constants in m_0..m_2")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+
+    let top = report
+        .candidates
+        .first()
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing top candidate".to_owned(),
+        })?;
+    assert_eq!(top.commit, focused_bug);
+    assert_ne!(report.confidence, Confidence::Low);
+    assert_ne!(report.confidence, Confidence::Abstain);
+    assert!(
+        top.breakdown
+            .iter()
+            .any(|b| b.name == "multi_seed_normalization"),
+        "expected multi_seed_normalization component in breakdown"
+    );
+
+    let root_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == root)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing root candidate".to_owned(),
+        })?;
+    assert!(
+        root_cand
+            .breakdown
+            .iter()
+            .any(|b| b.name == "wide_refactor_penalty"),
+        "root bulk-import commit must receive wide_refactor_penalty"
+    );
+    assert!(
+        root_cand.score < top.score,
+        "focused bug ({}) must strictly outscore bulk root ({})",
+        top.score,
+        root_cand.score
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_18_js_async_test_callback_symbol_lineage() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_script = |gate_body: &str| -> String {
+        format!(
+            "function helperOne() {{ return 1; }}\n\n\
+             await asyncTest('Gate A: setup', async () => {{\n\
+               assert.equal(helperOne(), 1);\n\
+             }});\n\n\
+             await asyncTest('Gate Q: timer cleanup', async () => {{\n\
+               const valley = renderValley();\n\
+               {gate_body}\n\
+               assert.ok(valley);\n\
+             }});\n"
+        )
+    };
+    repo.write_file("scripts/verify.mjs", &make_script("const ready = true;"))?;
+    let root = repo.commit("init verify script")?;
+
+    // Later commit alters Gate Q without adding the teardown call.
+    repo.write_file(
+        "scripts/verify.mjs",
+        &make_script("const ready = Boolean(valley);\n  startTimerLoop();"),
+    )?;
+    let gate_commit = repo.commit("add timer loop to Gate Q")?;
+
+    // Pure-addition fix inserts teardown inside Gate Q callback.
+    repo.write_file(
+        "scripts/verify.mjs",
+        &make_script("const ready = Boolean(valley);\n  startTimerLoop();\n  destroyTimerLoop();"),
+    )?;
+    let fix = repo.commit("tear down timer loop in Gate Q")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert!(blame.had_no_deleted_lines);
+    assert_eq!(top1_id(&report), Some(&gate_commit));
+    assert_ne!(top1_id(&report), Some(&root));
+    assert!(
+        report
+            .fix_profile
+            .symbols
+            .iter()
+            .any(|s| s == "asyncTest:Gate Q: timer cleanup"),
+        "expected asyncTest symbol, got {:?}",
+        report.fix_profile.symbols
+    );
+    Ok(())
+}
+
 fn build_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
     let mut cases = build_rust_benchmark_cases()?;
     cases.extend(build_multilang_benchmark_cases()?);

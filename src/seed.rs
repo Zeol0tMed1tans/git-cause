@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use crate::diff::{FileDiff, FileStatus, Hunk};
 use crate::error::Result;
 use crate::git::GitRepo;
-use crate::symbols::{common_enclosing_symbol, enclosing_symbol, is_line_cosmetic_only};
+use crate::symbols::{
+    common_enclosing_symbol_in, enclosing_symbol_in, extract_symbols, is_line_cosmetic_only,
+};
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
 /// Whether a seed originated in production code or a test file.
@@ -155,6 +157,15 @@ pub fn extract_seeds(
     diffs: &[FileDiff],
 ) -> Result<SeedSet> {
     let mut seeds = Vec::new();
+    let has_primary_source_files = diffs.iter().any(|file| {
+        !file.is_binary
+            && !matches!(file.status, FileStatus::Added)
+            && !file.hunks.is_empty()
+            && file
+                .old_path
+                .as_ref()
+                .is_some_and(|p| !p.is_generated_path())
+    });
 
     for file in diffs {
         if file.is_binary || matches!(file.status, FileStatus::Added) || file.hunks.is_empty() {
@@ -163,13 +174,23 @@ pub fn extract_seeds(
         let Some(old_path) = file.old_path.as_ref() else {
             continue;
         };
+        if has_primary_source_files && old_path.is_generated_path() {
+            continue;
+        }
         let Some(blob) = repo.read_blob(parent, old_path)? else {
             continue;
         };
         let Some(line_count) = count_lines(&blob) else {
             continue;
         };
+        if is_minified_or_oversized_blob(&blob, line_count) {
+            continue;
+        }
         let lang = Language::from_path(old_path);
+        let file_symbols = match lang {
+            Some(l) => extract_symbols(&blob, l)?,
+            None => Vec::new(),
+        };
         let origin = if old_path.is_test_path() {
             SeedOrigin::Test
         } else {
@@ -177,7 +198,9 @@ pub fn extract_seeds(
         };
 
         for hunk in &file.hunks {
-            if let Some(seed) = seed_from_hunk(old_path, &blob, line_count, lang, origin, hunk)? {
+            if let Some(seed) =
+                seed_from_hunk(old_path, &file_symbols, line_count, lang, origin, hunk)?
+            {
                 seeds.push(seed);
             }
         }
@@ -202,14 +225,33 @@ pub fn extract_seeds(
     })
 }
 
+const fn is_minified_or_oversized_blob(blob: &[u8], line_count: NonZeroU32) -> bool {
+    const MAX_BLOB_BYTES: usize = 2 * 1024 * 1024;
+    const MIN_MINIFIED_BYTES: usize = 16 * 1024;
+    const MAX_AVG_LINE_BYTES: usize = 500;
+    blob.len() > MAX_BLOB_BYTES
+        || (blob.len() > MIN_MINIFIED_BYTES
+            && blob.len() / (line_count.get() as usize) > MAX_AVG_LINE_BYTES)
+}
+
 fn seed_from_hunk(
     path: &RepoPath,
-    blob: &[u8],
+    file_symbols: &[SymbolInfo],
     line_count: NonZeroU32,
     lang: Option<Language>,
     origin: SeedOrigin,
     hunk: &Hunk,
 ) -> Result<Option<Seed>> {
+    const MAX_HUNK_LINE_BYTES: usize = 4_096;
+    let has_oversized_line = hunk
+        .deleted
+        .iter()
+        .chain(hunk.added.iter())
+        .any(|line| line.content.len() > MAX_HUNK_LINE_BYTES);
+    if has_oversized_line {
+        return Ok(None);
+    }
+
     let tokens = extract_hunk_tokens(hunk);
 
     if let Some(raw_range) = hunk.old_line_range() {
@@ -221,8 +263,8 @@ fn seed_from_hunk(
             .iter()
             .chain(hunk.added.iter())
             .any(|line| !is_line_cosmetic_only(&line.content, lang));
-        let sym = if let Some(l) = lang {
-            find_symbol_for_range(blob, l, range)?
+        let sym = if lang.is_some() {
+            find_symbol_for_range(file_symbols, range)?
         } else {
             None
         };
@@ -245,8 +287,8 @@ fn seed_from_hunk(
     let insertion_line = LineNumber::new(raw_insert)?;
     let next_insert = LineNumber::new(hunk.old_start.saturating_add(1).clamp(1, line_count.get()))?;
 
-    let sym = if let Some(l) = lang {
-        choose_pure_add_symbol(blob, l, insertion_line, next_insert)?
+    let sym = if lang.is_some() {
+        choose_pure_add_symbol(file_symbols, insertion_line, next_insert)
     } else {
         None
     };
@@ -276,40 +318,38 @@ fn seed_from_hunk(
 }
 
 fn find_symbol_for_range(
-    blob: &[u8],
-    lang: Language,
+    file_symbols: &[SymbolInfo],
     range: LineRange,
 ) -> Result<Option<SymbolInfo>> {
-    if let Some(sym) = enclosing_symbol(blob, lang, range.start())? {
+    if let Some(sym) = enclosing_symbol_in(file_symbols, range.start()) {
         return Ok(Some(sym));
     }
     let mid = range.start().get() + (range.end().get() - range.start().get()) / 2;
     let mid_ln = LineNumber::new(mid)?;
-    enclosing_symbol(blob, lang, mid_ln)
+    Ok(enclosing_symbol_in(file_symbols, mid_ln))
 }
 
 fn choose_pure_add_symbol(
-    blob: &[u8],
-    lang: Language,
+    file_symbols: &[SymbolInfo],
     line_before: LineNumber,
     line_after: LineNumber,
-) -> Result<Option<SymbolInfo>> {
-    let before = enclosing_symbol(blob, lang, line_before)?;
+) -> Option<SymbolInfo> {
+    let before = enclosing_symbol_in(file_symbols, line_before);
     let after = if line_after == line_before {
         None
     } else {
-        enclosing_symbol(blob, lang, line_after)?
+        enclosing_symbol_in(file_symbols, line_after)
     };
-    Ok(match (before, after) {
+    match (before, after) {
         // Insertion strictly inside one symbol.
         (Some(b), Some(a)) if b == a => Some(b),
         // Insertion between two sibling symbols: attribute to their common container
         // (e.g. an `impl` block or class), or to nothing at top level.
-        (Some(b), Some(a)) => common_enclosing_symbol(blob, lang, &b, &a)?,
+        (Some(b), Some(a)) => common_enclosing_symbol_in(file_symbols, &b, &a),
         // Insertion at a file edge or directly adjacent to a symbol boundary is not
         // enclosed by any symbol; the caller falls back to a context anchor.
         _ => None,
-    })
+    }
 }
 
 fn anchor_within_bounds(
@@ -472,6 +512,14 @@ fn is_noise_token(token: &str) -> bool {
             | "protected"
             | "override"
             | "range"
+            | "typeof"
+            | "instanceof"
+            | "delete"
+            | "yield"
+            | "where"
+            | "loop"
+            | "crate"
+            | "globalthis"
     )
 }
 
@@ -521,6 +569,7 @@ mod tests {
             detail: "blob has no lines".to_owned(),
         })?;
         let path = RepoPath::parse("src/lib.rs")?;
+        let file_symbols = extract_symbols(blob, Language::Rust)?;
 
         let comment_hunk = Hunk {
             old_start: 2,
@@ -540,7 +589,7 @@ mod tests {
         };
         let comment_seed = seed_from_hunk(
             &path,
-            blob,
+            &file_symbols,
             line_count,
             Some(Language::Rust),
             SeedOrigin::Production,
@@ -572,7 +621,7 @@ mod tests {
         };
         let code_seed = seed_from_hunk(
             &path,
-            blob,
+            &file_symbols,
             line_count,
             Some(Language::Rust),
             SeedOrigin::Production,
@@ -591,21 +640,22 @@ mod tests {
     #[test]
     fn pure_addition_at_symbol_boundaries_is_not_misattributed() -> Result<()> {
         let blob = b"pub fn first() -> i32 {\n    1\n}\n\npub fn second() -> i32 {\n    2\n}\n";
+        let file_symbols = extract_symbols(blob, Language::Rust)?;
         let l2 = LineNumber::new(2)?;
         let l3 = LineNumber::new(3)?;
         let l5 = LineNumber::new(5)?;
         let l7 = LineNumber::new(7)?;
 
-        let inside = choose_pure_add_symbol(blob, Language::Rust, l2, l3)?;
+        let inside = choose_pure_add_symbol(&file_symbols, l2, l3);
         assert_eq!(inside.map(|s| s.qualified_name), Some("first".to_owned()));
 
-        let between = choose_pure_add_symbol(blob, Language::Rust, l3, l5)?;
+        let between = choose_pure_add_symbol(&file_symbols, l3, l5);
         assert_eq!(between, None);
 
-        let after_eof = choose_pure_add_symbol(blob, Language::Rust, l7, l7)?;
+        let after_eof = choose_pure_add_symbol(&file_symbols, l7, l7);
         assert_eq!(after_eof, None);
 
-        let at_top = choose_pure_add_symbol(blob, Language::Rust, LineNumber::new(1)?, l2)?;
+        let at_top = choose_pure_add_symbol(&file_symbols, LineNumber::new(1)?, l2);
         assert_eq!(at_top.map(|s| s.qualified_name), Some("first".to_owned()));
         Ok(())
     }
@@ -613,9 +663,10 @@ mod tests {
     #[test]
     fn pure_addition_between_methods_uses_common_container() -> Result<()> {
         let blob = b"impl Ring {\n    pub fn push(&self) {\n        1;\n    }\n\n    pub fn pop(&self) {\n        2;\n    }\n}\n";
+        let file_symbols = extract_symbols(blob, Language::Rust)?;
         let after_push = LineNumber::new(4)?;
         let at_pop = LineNumber::new(6)?;
-        let sym = choose_pure_add_symbol(blob, Language::Rust, after_push, at_pop)?;
+        let sym = choose_pure_add_symbol(&file_symbols, after_push, at_pop);
         assert_eq!(sym.map(|s| s.qualified_name), Some("Ring".to_owned()));
         Ok(())
     }

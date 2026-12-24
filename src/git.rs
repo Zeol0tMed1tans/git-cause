@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -83,6 +83,14 @@ pub trait GitRepo {
     ///
     /// Returns an error if git fails or returns unparseable numstat output.
     fn diff_numstat(&self, base: &CommitId, head: &CommitId) -> Result<DiffBreadth>;
+
+    /// Returns aggregate file/insertion/deletion counts for `commit` relative to its
+    /// first parent (or against the empty tree for root commits).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or returns unparseable numstat output.
+    fn commit_numstat(&self, commit: &CommitId) -> Result<DiffBreadth>;
 
     /// Reads raw blob bytes for `path` at `commit`, returning `Ok(None)` if absent.
     ///
@@ -390,10 +398,25 @@ impl GitRepo for CliGit {
             "--no-ext-diff".to_owned(),
             "--no-textconv".to_owned(),
             "-M".to_owned(),
-            "-C".to_owned(),
             "--numstat".to_owned(),
             base.as_str().to_owned(),
             head.as_str().to_owned(),
+        ])?;
+        parse_numstat(&out)
+    }
+
+    fn commit_numstat(&self, commit: &CommitId) -> Result<DiffBreadth> {
+        let out = self.run_utf8(&[
+            "diff-tree".to_owned(),
+            "--numstat".to_owned(),
+            "--root".to_owned(),
+            "-r".to_owned(),
+            "--no-commit-id".to_owned(),
+            "--first-parent".to_owned(),
+            "-M".to_owned(),
+            "--no-ext-diff".to_owned(),
+            "--no-textconv".to_owned(),
+            commit.as_str().to_owned(),
         ])?;
         parse_numstat(&out)
     }
@@ -777,11 +800,13 @@ impl GitRepo for CliGit {
             status,
             stderr: stderr.trim().to_owned(),
         };
+        let mut log_stderr_file = tempfile::tempfile()?;
+        let log_stderr = log_stderr_file.try_clone()?;
         let mut log = self
             .base_command()
             .args(log_args)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .stderr(Stdio::from(log_stderr))
             .spawn()
             .map_err(map_spawn_error)?;
         let Some(log_stdout) = log.stdout.take() else {
@@ -806,13 +831,14 @@ impl GitRepo for CliGit {
                 return Err(map_spawn_error(err));
             }
         };
-        let patch_out = patch.wait_with_output()?;
-        let log_out = log.wait_with_output()?;
-        if !log_out.status.success() {
-            return Err(log_failed(
-                log_out.status.code(),
-                &String::from_utf8_lossy(&log_out.stderr),
-            ));
+        let patch_res = patch.wait_with_output();
+        let log_status = log.wait()?;
+        let patch_out = patch_res?;
+        if !log_status.success() {
+            log_stderr_file.seek(SeekFrom::Start(0))?;
+            let mut log_stderr_text = String::new();
+            let _ = log_stderr_file.read_to_string(&mut log_stderr_text);
+            return Err(log_failed(log_status.code(), &log_stderr_text));
         }
         if !patch_out.status.success() {
             return Err(CauseError::GitCommandFailed {
@@ -833,6 +859,7 @@ pub struct CachingGit<G> {
     meta_cache: RefCell<BTreeMap<CommitId, CommitMeta>>,
     blob_cache: BlobCache,
     numstat_cache: RefCell<BTreeMap<(CommitId, CommitId), DiffBreadth>>,
+    commit_numstat_cache: RefCell<BTreeMap<CommitId, DiffBreadth>>,
     patch_id_cache: RefCell<BTreeMap<CommitId, Option<String>>>,
 }
 
@@ -845,6 +872,7 @@ impl<G> CachingGit<G> {
             meta_cache: RefCell::new(BTreeMap::new()),
             blob_cache: RefCell::new(BTreeMap::new()),
             numstat_cache: RefCell::new(BTreeMap::new()),
+            commit_numstat_cache: RefCell::new(BTreeMap::new()),
             patch_id_cache: RefCell::new(BTreeMap::new()),
         }
     }
@@ -891,6 +919,17 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
         }
         let breadth = self.inner.diff_numstat(base, head)?;
         self.numstat_cache.borrow_mut().insert(key, breadth);
+        Ok(breadth)
+    }
+
+    fn commit_numstat(&self, commit: &CommitId) -> Result<DiffBreadth> {
+        if let Some(&cached) = self.commit_numstat_cache.borrow().get(commit) {
+            return Ok(cached);
+        }
+        let breadth = self.inner.commit_numstat(commit)?;
+        self.commit_numstat_cache
+            .borrow_mut()
+            .insert(commit.clone(), breadth);
         Ok(breadth)
     }
 
@@ -1412,6 +1451,55 @@ filename src/new.rs
         assert_eq!(map.get(&CommitId::parse(c1)?), Some(&pid.to_owned()));
         assert!(parse_patch_id_map("garbage\n").is_err());
         assert!(parse_patch_id_map(&format!("{pid}\n")).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn commit_numstat_reports_root_and_child_breadth() -> Result<()> {
+        let dir = tempfile::TempDir::new()?;
+        let run = |args: &[&str]| -> Result<String> {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(args)
+                .output()?;
+            assert!(out.status.success(), "git {args:?} failed");
+            Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        };
+        run(&["init", "-b", "main"])?;
+        run(&["config", "user.name", "Test"])?;
+        run(&["config", "user.email", "test@example.com"])?;
+        run(&["config", "commit.gpgsign", "false"])?;
+        std::fs::write(dir.path().join("a.rs"), "fn a() {}\nfn b() {}\n")?;
+        std::fs::write(dir.path().join("b.rs"), "fn c() {}\n")?;
+        run(&["add", "-A"])?;
+        run(&["commit", "-q", "-m", "root"])?;
+        let root = CommitId::parse(&run(&["rev-parse", "HEAD"])?)?;
+
+        std::fs::write(dir.path().join("a.rs"), "fn a() { 1; }\nfn b() {}\n")?;
+        run(&["add", "-A"])?;
+        run(&["commit", "-q", "-m", "child"])?;
+        let child = CommitId::parse(&run(&["rev-parse", "HEAD"])?)?;
+
+        let repo = CachingGit::new(CliGit::new(dir.path()));
+        let root_breadth = repo.commit_numstat(&root)?;
+        assert_eq!(
+            root_breadth,
+            DiffBreadth {
+                files_changed: 2,
+                insertions: 3,
+                deletions: 0,
+            }
+        );
+        let child_breadth = repo.commit_numstat(&child)?;
+        assert_eq!(
+            child_breadth,
+            DiffBreadth {
+                files_changed: 1,
+                insertions: 1,
+                deletions: 1,
+            }
+        );
         Ok(())
     }
 }
