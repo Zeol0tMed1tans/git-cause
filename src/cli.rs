@@ -2,6 +2,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 
@@ -9,10 +10,14 @@ use crate::candidates::CandidateConfig;
 use crate::error::{CauseError, Result};
 use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases};
 use crate::git::{CachingGit, CliGit, GitRepo};
-use crate::output::{write_cause_report, write_eval_report, write_symbols};
-use crate::ranking::analyze_commit;
+use crate::output::{
+    write_cause_report, write_eval_report, write_symbols, write_verification_report,
+};
+use crate::ranking::{analyze_commit, apply_verification};
 use crate::symbols::extract_symbols;
 use crate::types::{Language, RepoPath};
+use crate::verify::{VerifyConfig, verify_for_fix, verify_standalone};
+use crate::worktree::ShellReproRunner;
 
 /// Deterministic causal attribution over git history.
 #[derive(Debug, Parser)]
@@ -38,6 +43,39 @@ enum Commands {
         /// Print per-rule score breakdowns for every displayed candidate.
         #[arg(long)]
         explain: bool,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+        /// Optional shell command to verify candidates in a throwaway worktree (0=pass, 125=skip).
+        #[arg(long)]
+        repro: Option<String>,
+        /// Optional known-good ancestor revision for bisection (used with `--repro`).
+        #[arg(long)]
+        good: Option<String>,
+        /// Per-probe timeout in seconds (used with `--repro`).
+        #[arg(long, default_value_t = 60)]
+        timeout: u64,
+        /// Maximum top Stage 1 candidates to revert-test (used with `--repro`).
+        #[arg(long, default_value_t = 5)]
+        verify_top: usize,
+    },
+    /// Bisect and revert-verify a failing repro command without needing a fix commit.
+    Verify {
+        /// Shell command reproducing the failure (0=pass, 125=skip, non-zero=fail).
+        #[arg(long)]
+        repro: String,
+        /// Failing commit revision to verify from.
+        #[arg(long, default_value = "HEAD")]
+        bad: String,
+        /// Optional known-good ancestor revision.
+        #[arg(long)]
+        good: Option<String>,
+        /// Path inside the target git repository.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Per-probe timeout in seconds.
+        #[arg(long, default_value_t = 60)]
+        timeout: u64,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -87,10 +125,47 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
             top,
             explain,
             json,
+            repro,
+            good,
+            timeout,
+            verify_top,
         } => {
-            let git = CachingGit::new(CliGit::discover(&repo)?);
-            let report = analyze_commit(&git, &rev, &config)?;
+            let cli_git = CliGit::discover(&repo)?;
+            let repo_root = cli_git.repo_root().to_path_buf();
+            let git = CachingGit::new(cli_git);
+            let mut report = analyze_commit(&git, &rev, &config)?;
+            if let Some(cmd) = repro {
+                let runner = ShellReproRunner::new(cmd, Duration::from_secs(timeout));
+                let verify_cfg = VerifyConfig {
+                    timeout: Duration::from_secs(timeout),
+                    verify_top_reverts: verify_top,
+                    good_rev: good,
+                    ..VerifyConfig::default()
+                };
+                let verification = verify_for_fix(&git, &repo_root, &report, &runner, &verify_cfg)?;
+                report = apply_verification(report, verification, &git)?;
+            }
             write_cause_report(out, &report, top, explain, json)
+        }
+        Commands::Verify {
+            repro,
+            bad,
+            good,
+            repo,
+            timeout,
+            json,
+        } => {
+            let cli_git = CliGit::discover(&repo)?;
+            let repo_root = cli_git.repo_root().to_path_buf();
+            let git = CachingGit::new(cli_git);
+            let runner = ShellReproRunner::new(repro, Duration::from_secs(timeout));
+            let verify_cfg = VerifyConfig {
+                timeout: Duration::from_secs(timeout),
+                good_rev: good,
+                ..VerifyConfig::default()
+            };
+            let report = verify_standalone(&git, &repo_root, &bad, &runner, &verify_cfg)?;
+            write_verification_report(out, &report, json)
         }
         Commands::Bench {
             repo,

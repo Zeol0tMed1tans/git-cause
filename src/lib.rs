@@ -5,6 +5,7 @@
 //! against plain `git blame`.
 
 pub mod baseline;
+pub mod bisect;
 pub mod candidates;
 pub mod cli;
 pub mod diff;
@@ -17,3 +18,5 @@ pub mod ranking;
 pub mod seed;
 pub mod symbols;
 pub mod types;
+pub mod verify;
+pub mod worktree;

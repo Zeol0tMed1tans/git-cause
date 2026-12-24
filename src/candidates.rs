@@ -88,6 +88,10 @@ pub enum EvidenceKind {
         /// Anchor line range.
         lines: LineRange,
     },
+    /// DAG binary search proved this commit is the exact first failing revision.
+    BisectFirstBad,
+    /// Reverting this commit cleanly on top of the pre-fix parent made the repro pass.
+    RevertConfirmedFix,
 }
 
 /// One piece of causal evidence attributed to a specific seed.
@@ -810,12 +814,55 @@ fn compute_min_hunk_distance(file_diff: Option<&FileDiff>, seed_range: LineRange
     };
     let mut best = u32::MAX;
     for hunk in &file.hunks {
-        if let Some(new_r) = hunk.new_line_range() {
-            best = best.min(new_r.distance_to(seed_range));
-        }
-        if let Some(old_r) = hunk.old_line_range() {
-            best = best.min(old_r.distance_to(seed_range));
+        let deleted_lines: Vec<LineNumber> = hunk.deleted.iter().map(|l| l.line_number).collect();
+        let added_lines: Vec<LineNumber> = hunk.added.iter().map(|l| l.line_number).collect();
+        let del_span = span_from_lines(&deleted_lines);
+        let add_span = span_from_lines(&added_lines);
+
+        if del_span.is_some() || add_span.is_some() {
+            if let Some(old_r) = del_span {
+                best = best.min(old_r.distance_to(seed_range));
+            }
+            if let Some(new_r) = add_span {
+                best = best.min(new_r.distance_to(seed_range));
+            }
+        } else {
+            if let Some(new_r) = hunk.new_line_range() {
+                best = best.min(new_r.distance_to(seed_range));
+            }
+            if let Some(old_r) = hunk.old_line_range() {
+                best = best.min(old_r.distance_to(seed_range));
+            }
         }
     }
     if best == u32::MAX { 100 } else { best }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn min_hunk_distance_ignores_git_log_l_context_padding() -> Result<()> {
+        // `git log -L` emits ±3 context lines around line 6, inflating the `@@` range to 1..=11.
+        let diff = concat!(
+            "diff --git a/f.rs b/f.rs\n",
+            "--- a/f.rs\n",
+            "+++ b/f.rs\n",
+            "@@ -3,7 +3,7 @@\n",
+            " line3\n",
+            " line4\n",
+            " line5\n",
+            "-line6_old\n",
+            "+line6_new\n",
+            " line7\n",
+            " line8\n",
+            " line9\n",
+        );
+        let files = parse_unified_diff(diff)?;
+        let seed_at_9 = LineRange::single(LineNumber::new(9)?);
+        // Exact distance from changed line 6 to seed line 9 is 3, NOT 0 from padded range 3..=9.
+        assert_eq!(compute_min_hunk_distance(files.first(), seed_at_9), 3);
+        Ok(())
+    }
 }

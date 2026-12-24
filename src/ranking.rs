@@ -4,14 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bisect::BisectOutcome;
 use crate::candidates::{
     CandidateConfig, CandidateRecord, EvidenceItem, EvidenceKind, generate_candidates,
 };
 use crate::diff::parse_unified_diff;
 use crate::error::Result;
 use crate::git::GitRepo;
+use crate::metadata::{DiffBreadth, classify_commit};
 use crate::seed::{SeedOrigin, SeedSet, extract_seeds};
 use crate::types::{AbstainReason, CommitId, Confidence, Score};
+use crate::verify::{RevertVerdict, VerificationReport, VerificationStatus};
 
 /// High-level summary of the target fix commit's diff shape (no commit message used).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +44,30 @@ pub struct ScoreComponent {
     pub detail: String,
 }
 
+/// Ground-truth Stage 2 verification annotations attached to a ranked candidate.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateVerification {
+    /// `true` when DAG bisection isolated this commit as the exact first bad revision.
+    pub bisect_exact_first_bad: bool,
+    /// `true` when this commit remained in an ambiguous skipped-commit bisect boundary.
+    pub bisect_ambiguous_candidate: bool,
+    /// Outcome of attempting to revert this commit on top of the failing baseline.
+    pub revert: Option<RevertVerdict>,
+}
+
+impl CandidateVerification {
+    const fn tier(&self) -> u8 {
+        let bisect = self.bisect_exact_first_bad;
+        let revert = matches!(self.revert, Some(RevertVerdict::ConfirmedFixByRevert));
+        match (bisect, revert) {
+            (true, true) => 3,
+            (true, false) => 2,
+            (false, true) => 1,
+            (false, false) => 0,
+        }
+    }
+}
+
 /// A scored candidate commit returned by `git-cause analyze`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RankedCandidate {
@@ -66,6 +93,9 @@ pub struct RankedCandidate {
     pub pr_numbers: Vec<u32>,
     /// `true` if every touched seed file was verified cosmetic-only.
     pub cosmetic_only: bool,
+    /// Optional Stage 2 verification annotations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<CandidateVerification>,
 }
 
 /// Full structured report produced by [`analyze_commit`].
@@ -87,6 +117,9 @@ pub struct CauseReport {
     pub warnings: Vec<String>,
     /// Deterministically ranked candidate commits (highest score first).
     pub candidates: Vec<RankedCandidate>,
+    /// Optional Stage 2 worktree verification report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<VerificationReport>,
 }
 
 /// Runs the complete Stage 1 deterministic causal attribution pipeline for `rev`.
@@ -115,6 +148,7 @@ pub fn analyze_commit(
             abstain_reason: Some(AbstainReason::RootCommit),
             warnings: vec!["target commit is a root commit with no parent diff".to_owned()],
             candidates: Vec::new(),
+            verification: None,
         });
     };
 
@@ -139,6 +173,7 @@ pub fn analyze_commit(
             abstain_reason: Some(AbstainReason::NoSubstantiveDiff),
             warnings,
             candidates: Vec::new(),
+            verification: None,
         });
     }
 
@@ -192,6 +227,199 @@ pub fn rank_candidates(
         abstain_reason,
         warnings,
         candidates,
+        verification: None,
+    }
+}
+
+/// Fuses a Stage 2 [`VerificationReport`] into a Stage 1 [`CauseReport`].
+///
+/// If pre-flight checks failed (`status != Completed`), Stage 1 scores and ranking
+/// remain untouched and the verification warnings are appended.
+///
+/// # Errors
+///
+/// Propagates git metadata errors if an `ExactFirstBad` commit absent from Stage 1 must be loaded.
+pub fn apply_verification(
+    mut report: CauseReport,
+    verification: VerificationReport,
+    repo: &impl GitRepo,
+) -> Result<CauseReport> {
+    for w in &verification.warnings {
+        if !report.warnings.contains(w) {
+            report.warnings.push(w.clone());
+        }
+    }
+    if verification.status != VerificationStatus::Completed {
+        report.verification = Some(verification);
+        return Ok(report);
+    }
+
+    let exact_bisect = match &verification.bisect {
+        Some(BisectOutcome::ExactFirstBad { commit }) => Some(commit.clone()),
+        _ => None,
+    };
+    let ambiguous_set: BTreeSet<CommitId> = match &verification.bisect {
+        Some(BisectOutcome::AmbiguousWithSkipped { candidates, .. }) => {
+            candidates.iter().cloned().collect()
+        }
+        _ => BTreeSet::new(),
+    };
+    let revert_map: BTreeMap<CommitId, RevertVerdict> = verification
+        .reverts
+        .iter()
+        .map(|r| (r.commit.clone(), r.verdict))
+        .collect();
+
+    if let Some(ref commit) = exact_bisect {
+        ensure_exact_bisect_candidate(&mut report.candidates, commit, repo)?;
+    }
+
+    let pure_add = report.fix_profile.pure_addition_only;
+    for cand in &mut report.candidates {
+        let is_exact = exact_bisect.as_ref() == Some(&cand.commit);
+        let is_ambig = ambiguous_set.contains(&cand.commit);
+        let revert = revert_map.get(&cand.commit).copied();
+        annotate_candidate_verification(cand, is_exact, is_ambig, revert, pure_add);
+    }
+
+    report.candidates.sort_by(|a, b| {
+        let a_tier = a
+            .verification
+            .as_ref()
+            .map_or(0, CandidateVerification::tier);
+        let b_tier = b
+            .verification
+            .as_ref()
+            .map_or(0, CandidateVerification::tier);
+        let a_ev = if a.cosmetic_only { 0 } else { a.evidence.len() };
+        let b_ev = if b.cosmetic_only { 0 } else { b.evidence.len() };
+        b_tier
+            .cmp(&a_tier)
+            .then_with(|| b.score.cmp(&a.score))
+            .then_with(|| b_ev.cmp(&a_ev))
+            .then_with(|| b.timestamp.cmp(&a.timestamp))
+            .then_with(|| a.commit.cmp(&b.commit))
+    });
+
+    if let Some(top) = report.candidates.first()
+        && top.verification.as_ref().is_some_and(|v| v.tier() >= 1)
+    {
+        if top.is_coarse_squash {
+            let warn = format!(
+                "top candidate {} is a squashed merge; attribution is coarse",
+                top.commit.short()
+            );
+            if !report.warnings.contains(&warn) {
+                report.warnings.push(warn);
+            }
+            report.confidence = Confidence::Medium;
+        } else {
+            report.confidence = Confidence::High;
+        }
+        report.abstain_reason = None;
+    } else {
+        let (confidence, abstain_reason) =
+            calibrate_confidence(&report.candidates, &mut report.warnings);
+        report.confidence = confidence;
+        report.abstain_reason = abstain_reason;
+    }
+
+    report.verification = Some(verification);
+    Ok(report)
+}
+
+fn ensure_exact_bisect_candidate(
+    candidates: &mut Vec<RankedCandidate>,
+    commit: &CommitId,
+    repo: &impl GitRepo,
+) -> Result<()> {
+    if candidates.iter().any(|c| &c.commit == commit) {
+        return Ok(());
+    }
+    let meta = repo.commit_meta(commit)?;
+    let breadth = if let Some(first_parent) = meta.parents.first() {
+        repo.diff_numstat(first_parent, commit)?
+    } else {
+        DiffBreadth::default()
+    };
+    let cls = classify_commit(&meta, breadth);
+    candidates.push(RankedCandidate {
+        commit: meta.id,
+        subject: meta.subject,
+        author: meta.author_name,
+        timestamp: meta.timestamp,
+        score: Score::ZERO,
+        breakdown: Vec::new(),
+        evidence: Vec::new(),
+        primary_symbol: None,
+        is_coarse_squash: cls.is_squash_merge,
+        pr_numbers: cls.pr_numbers,
+        cosmetic_only: false,
+        verification: None,
+    });
+    Ok(())
+}
+
+fn annotate_candidate_verification(
+    cand: &mut RankedCandidate,
+    is_exact: bool,
+    is_ambig: bool,
+    revert: Option<RevertVerdict>,
+    pure_add: bool,
+) {
+    let mut delta = 0.0_f64;
+    if is_exact {
+        delta += 0.55;
+        cand.breakdown.push(ScoreComponent {
+            name: "bisect_exact_first_bad".to_owned(),
+            delta: 0.55,
+            detail: "DAG bisection isolated this commit as the exact first bad revision".to_owned(),
+        });
+        cand.evidence.push(EvidenceItem {
+            seed_index: 0,
+            origin: SeedOrigin::Production,
+            from_pure_addition: pure_add,
+            kind: EvidenceKind::BisectFirstBad,
+        });
+    } else if is_ambig {
+        delta += 0.20;
+        cand.breakdown.push(ScoreComponent {
+            name: "bisect_ambiguous_skipped".to_owned(),
+            delta: 0.20,
+            detail: "remained in ambiguous bisect boundary due to skipped commit(s)".to_owned(),
+        });
+    }
+    if revert == Some(RevertVerdict::ConfirmedFixByRevert) {
+        delta += 0.45;
+        cand.breakdown.push(ScoreComponent {
+            name: "revert_confirmed_fix".to_owned(),
+            delta: 0.45,
+            detail: "clean revert on pre-fix parent made the repro pass".to_owned(),
+        });
+        cand.evidence.push(EvidenceItem {
+            seed_index: 0,
+            origin: SeedOrigin::Production,
+            from_pure_addition: pure_add,
+            kind: EvidenceKind::RevertConfirmedFix,
+        });
+    } else if revert == Some(RevertVerdict::RevertDidNotFix) {
+        delta -= 0.45;
+        cand.breakdown.push(ScoreComponent {
+            name: "revert_did_not_fix".to_owned(),
+            delta: -0.45,
+            detail: "clean revert on pre-fix parent left the repro failing".to_owned(),
+        });
+    }
+
+    if delta != 0.0 {
+        cand.score = Score::clamped(cand.score.get() + delta);
+    }
+    if is_exact || is_ambig || revert.is_some() {
+        cand.verification = Some(CandidateVerification {
+            bisect_exact_first_bad: is_exact,
+            bisect_ambiguous_candidate: is_ambig,
+            revert,
+        });
     }
 }
 
@@ -302,8 +530,8 @@ impl EvidenceScores {
                 } => {
                     self.consider_primary_symbol(symbol, item.origin);
                     let base = if item.from_pure_addition { 0.45 } else { 0.35 };
-                    let clamped_dist = f64::from((*hunk_distance).min(15));
-                    let proximity = 0.15 * (1.0 - clamped_dist / 15.0);
+                    let clamped_dist = f64::from((*hunk_distance).min(30));
+                    let proximity = 0.15 * (1.0 - clamped_dist / 30.0);
                     insert_best_pair(
                         &mut self.sym_mod,
                         item.seed_index,
@@ -315,9 +543,9 @@ impl EvidenceScores {
                 }
                 EvidenceKind::SymbolIntroduced { path, symbol } => {
                     self.consider_primary_symbol(symbol, item.origin);
-                    let base = if item.from_pure_addition
-                        && !seeds_with_body_mod.contains(&item.seed_index)
-                    {
+                    let base = if seeds_with_body_mod.contains(&item.seed_index) {
+                        0.22
+                    } else if item.from_pure_addition {
                         0.42
                     } else {
                         0.28
@@ -351,6 +579,7 @@ impl EvidenceScores {
                         ),
                     );
                 }
+                EvidenceKind::BisectFirstBad | EvidenceKind::RevertConfirmedFix => {}
             }
         }
     }
@@ -476,6 +705,7 @@ fn score_candidate(
         is_coarse_squash: rec.classification.is_squash_merge,
         pr_numbers: rec.classification.pr_numbers,
         cosmetic_only,
+        verification: None,
     };
 
     (candidate, substantive_evidence_count)

@@ -2,11 +2,13 @@
 
 use std::io::Write;
 
+use crate::bisect::BisectOutcome;
 use crate::candidates::{EvidenceItem, EvidenceKind};
 use crate::error::Result;
 use crate::eval::{CaseOutcome, EvalReport};
-use crate::ranking::CauseReport;
+use crate::ranking::{CandidateVerification, CauseReport};
 use crate::types::{AbstainReason, Confidence, SymbolInfo};
+use crate::verify::{RevertVerdict, VerificationReport, VerificationStatus};
 
 /// Writes a [`CauseReport`] in human-readable terminal format or JSON.
 ///
@@ -45,6 +47,9 @@ pub fn write_cause_report(
     if report.fix_profile.pure_addition_only {
         writeln!(out, "Profile    : pure-addition fix (0 deleted lines)")?;
     }
+    if let Some(ref ver) = report.verification {
+        write_verification_summary(out, ver)?;
+    }
     for warning in &report.warnings {
         writeln!(out, "Warning    : {warning}")?;
     }
@@ -67,14 +72,19 @@ pub fn write_cause_report(
         } else {
             ""
         };
+        let verify_tag = candidate
+            .verification
+            .as_ref()
+            .map_or("", format_candidate_verification);
         writeln!(
             out,
-            "  {rank}. {} (score {}) {}{}{}",
+            "  {rank}. {} (score {}) {}{}{}{}",
             candidate.commit.short(),
             candidate.score,
             candidate.subject,
             squash_tag,
-            cosmetic_tag
+            cosmetic_tag,
+            verify_tag
         )?;
         if let Some(sym) = &candidate.primary_symbol {
             writeln!(out, "     symbol: {sym}")?;
@@ -271,5 +281,120 @@ fn format_evidence(item: &EvidenceItem) -> String {
         EvidenceKind::ContextAnchorBlame { path, lines } => {
             format!("anchor blame {path}:{lines}")
         }
+        EvidenceKind::BisectFirstBad => "bisect proved exact first-bad commit".to_owned(),
+        EvidenceKind::RevertConfirmedFix => {
+            "clean revert on pre-fix parent made repro pass".to_owned()
+        }
+    }
+}
+
+/// Writes a standalone [`VerificationReport`] in terminal or JSON format.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_verification_report(
+    out: &mut impl Write,
+    report: &VerificationReport,
+    json: bool,
+) -> Result<()> {
+    if json {
+        serde_json::to_writer_pretty(&mut *out, report)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    writeln!(out, "Bad commit : {}", report.bad_commit.short())?;
+    if let Some(ref good) = report.good_commit {
+        writeln!(out, "Good bound : {}", good.short())?;
+    }
+    write_verification_summary(out, report)?;
+    for rev in &report.reverts {
+        writeln!(
+            out,
+            "Revert     : {} -> {}",
+            rev.commit.short(),
+            format_revert_verdict(rev.verdict)
+        )?;
+    }
+    for warning in &report.warnings {
+        writeln!(out, "Warning    : {warning}")?;
+    }
+    Ok(())
+}
+
+fn write_verification_summary(out: &mut impl Write, ver: &VerificationReport) -> Result<()> {
+    let status = match ver.status {
+        VerificationStatus::Completed => "completed",
+        VerificationStatus::InvalidReproFixFailed => "invalid repro (failed on fix commit)",
+        VerificationStatus::InvalidReproBadPassed => "invalid repro (passed on bad commit)",
+        VerificationStatus::InvalidReproUntestable => "invalid repro (untestable)",
+    };
+    writeln!(out, "Verify     : {status} ({} probe(s))", ver.probes.len())?;
+    if let Some(ref bisect) = ver.bisect {
+        match bisect {
+            BisectOutcome::ExactFirstBad { commit } => {
+                writeln!(out, "Bisect     : exact first-bad {}", commit.short())?;
+            }
+            BisectOutcome::AmbiguousWithSkipped {
+                bad_commit,
+                candidates,
+            } => {
+                let ids = candidates
+                    .iter()
+                    .map(crate::types::CommitId::short)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                writeln!(
+                    out,
+                    "Bisect     : ambiguous near {} (candidates: {ids})",
+                    bad_commit.short()
+                )?;
+            }
+            BisectOutcome::BugPresentAtRoot { root } => {
+                writeln!(out, "Bisect     : bug present at root {}", root.short())?;
+            }
+            BisectOutcome::NoGoodCommitFound { oldest_tested } => {
+                writeln!(
+                    out,
+                    "Bisect     : no good commit found (oldest tested: {})",
+                    oldest_tested.short()
+                )?;
+            }
+            BisectOutcome::EmptyRange => {
+                writeln!(out, "Bisect     : empty range")?;
+            }
+        }
+    }
+    Ok(())
+}
+
+const fn format_candidate_verification(v: &CandidateVerification) -> &'static str {
+    let revert_ok = matches!(v.revert, Some(RevertVerdict::ConfirmedFixByRevert));
+    let revert_no = matches!(v.revert, Some(RevertVerdict::RevertDidNotFix));
+    let revert_conflict = matches!(v.revert, Some(RevertVerdict::Conflict));
+    match (
+        v.bisect_exact_first_bad,
+        revert_ok,
+        revert_no,
+        revert_conflict,
+    ) {
+        (true, true, _, _) => " [verified: bisect+revert]",
+        (true, false, false, true) => " [verified: bisect; revert conflict]",
+        (true, false, _, _) => " [verified: bisect]",
+        (false, true, _, _) => " [verified: revert-confirmed]",
+        (false, false, true, _) => " [revert-did-not-fix]",
+        (false, false, false, true) => " [revert-conflict]",
+        _ if v.bisect_ambiguous_candidate => " [bisect-ambiguous]",
+        _ => "",
+    }
+}
+
+const fn format_revert_verdict(verdict: RevertVerdict) -> &'static str {
+    match verdict {
+        RevertVerdict::ConfirmedFixByRevert => "confirmed fix (repro passed)",
+        RevertVerdict::RevertDidNotFix => "did not fix (repro still failed)",
+        RevertVerdict::Conflict => "revert conflict",
+        RevertVerdict::Untestable => "untestable (skip/timeout)",
+        RevertVerdict::RootCommit => "root commit (cannot revert)",
     }
 }

@@ -50,7 +50,7 @@ pub fn enclosing_symbol(
     Ok(best)
 }
 
-/// Returns the smallest symbol whose span encloses the starts of both `first` and `second`.
+/// Returns the smallest symbol whose span encloses the full spans of both `first` and `second`.
 ///
 /// Useful when an insertion sits between two sibling symbols: the common container
 /// (e.g. an `impl` block or class) is the enclosing scope, while two top-level siblings
@@ -69,7 +69,10 @@ pub fn common_enclosing_symbol(
     let best = symbols
         .into_iter()
         .filter(|sym| {
-            sym.span.contains(first.span.start()) && sym.span.contains(second.span.start())
+            sym.span.contains(first.span.start())
+                && sym.span.contains(first.span.end())
+                && sym.span.contains(second.span.start())
+                && sym.span.contains(second.span.end())
         })
         .min_by_key(|sym| {
             let callable_rank = u8::from(!sym.kind.is_callable());

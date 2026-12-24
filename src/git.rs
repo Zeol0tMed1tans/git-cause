@@ -137,6 +137,24 @@ pub trait GitRepo {
     ///
     /// Returns an error if git fails or output is malformed.
     fn list_commits_with_grep(&self, pattern: &str, limit: usize) -> Result<Vec<CommitMeta>>;
+
+    /// Returns `(commit, parents)` edges for every commit in `good..bad`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or emits malformed commit IDs.
+    fn rev_list_parents(
+        &self,
+        good: &CommitId,
+        bad: &CommitId,
+    ) -> Result<Vec<(CommitId, Vec<CommitId>)>>;
+
+    /// Lists up to `limit` commits following first-parent links backwards from `start`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or emits malformed commit IDs.
+    fn first_parent_chain(&self, start: &CommitId, limit: usize) -> Result<Vec<CommitId>>;
 }
 
 /// Hardened `git` CLI wrapper overriding user config for deterministic parsing.
@@ -340,7 +358,7 @@ impl GitRepo for CliGit {
         ignore_whitespace: bool,
         detect_moves: bool,
     ) -> Result<Vec<BlameLine>> {
-        let mut args = vec!["blame".to_owned(), "--porcelain".to_owned()];
+        let mut args = vec!["blame".to_owned(), "--line-porcelain".to_owned()];
         if ignore_whitespace {
             args.push("-w".to_owned());
         }
@@ -431,6 +449,34 @@ impl GitRepo for CliGit {
         }
         Ok(metas)
     }
+
+    fn rev_list_parents(
+        &self,
+        good: &CommitId,
+        bad: &CommitId,
+    ) -> Result<Vec<(CommitId, Vec<CommitId>)>> {
+        let range = format!("{}..{}", good.as_str(), bad.as_str());
+        let out = self.run_utf8(&["rev-list".to_owned(), "--parents".to_owned(), range])?;
+        parse_rev_list_parents(&out)
+    }
+
+    fn first_parent_chain(&self, start: &CommitId, limit: usize) -> Result<Vec<CommitId>> {
+        let out = self.run_utf8(&[
+            "rev-list".to_owned(),
+            "--first-parent".to_owned(),
+            "-n".to_owned(),
+            limit.to_string(),
+            start.as_str().to_owned(),
+        ])?;
+        let mut commits = Vec::new();
+        for line in out.lines() {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                commits.push(CommitId::parse(trimmed)?);
+            }
+        }
+        Ok(commits)
+    }
 }
 
 type BlobCache = RefCell<BTreeMap<(CommitId, RepoPath), Option<Vec<u8>>>>;
@@ -453,6 +499,12 @@ impl<G> CachingGit<G> {
             blob_cache: RefCell::new(BTreeMap::new()),
             numstat_cache: RefCell::new(BTreeMap::new()),
         }
+    }
+
+    /// Returns a reference to the wrapped repository implementation.
+    #[must_use]
+    pub const fn inner(&self) -> &G {
+        &self.inner
     }
 }
 
@@ -539,6 +591,40 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
     fn list_commits_with_grep(&self, pattern: &str, limit: usize) -> Result<Vec<CommitMeta>> {
         self.inner.list_commits_with_grep(pattern, limit)
     }
+
+    fn rev_list_parents(
+        &self,
+        good: &CommitId,
+        bad: &CommitId,
+    ) -> Result<Vec<(CommitId, Vec<CommitId>)>> {
+        self.inner.rev_list_parents(good, bad)
+    }
+
+    fn first_parent_chain(&self, start: &CommitId, limit: usize) -> Result<Vec<CommitId>> {
+        self.inner.first_parent_chain(start, limit)
+    }
+}
+
+/// Parses `git rev-list --parents <good>..<bad>` output into `(commit, parents)` pairs.
+///
+/// # Errors
+///
+/// Returns [`CauseError::InvalidCommitId`] if any line contains a malformed SHA.
+pub fn parse_rev_list_parents(input: &str) -> Result<Vec<(CommitId, Vec<CommitId>)>> {
+    let mut edges = Vec::new();
+    for line in input.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(commit_raw) = parts.next() else {
+            continue;
+        };
+        let commit = CommitId::parse(commit_raw)?;
+        let mut parents = Vec::new();
+        for p in parts {
+            parents.push(CommitId::parse(p)?);
+        }
+        edges.push((commit, parents));
+    }
+    Ok(edges)
 }
 
 /// Parses `git blame --porcelain` output, caching commit headers omitted on repeated SHAs.
@@ -834,6 +920,25 @@ filename src/new.rs
                 deletions: 3
             }
         );
+        Ok(())
+    }
+
+    #[test]
+    fn parses_rev_list_parents_edges() -> Result<()> {
+        let c1 = "1111111111111111111111111111111111111111";
+        let c2 = "2222222222222222222222222222222222222222";
+        let c3 = "3333333333333333333333333333333333333333";
+        let raw = format!("{c3} {c2} {c1}\n{c2} {c1}\n{c1}\n");
+        let parsed = parse_rev_list_parents(&raw)?;
+        assert_eq!(parsed.len(), 3);
+        assert_eq!(
+            parsed.first(),
+            Some(&(
+                CommitId::parse(c3)?,
+                vec![CommitId::parse(c2)?, CommitId::parse(c1)?]
+            ))
+        );
+        assert_eq!(parsed.get(2), Some(&(CommitId::parse(c1)?, vec![])));
         Ok(())
     }
 }

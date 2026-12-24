@@ -63,6 +63,29 @@ pub enum CauseError {
         detail: String,
     },
 
+    /// Creating, checking out, or cleaning up a throwaway git worktree failed.
+    #[error("worktree error: {detail}")]
+    WorktreeError {
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
+    /// Executing a user-supplied reproduction command failed.
+    #[error("repro error for `{command}`: {detail}")]
+    ReproError {
+        /// Shell command executed.
+        command: String,
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
+    /// DAG bisection encountered an invalid state or input.
+    #[error("bisect error: {detail}")]
+    BisectError {
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
     /// An I/O error occurred.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
