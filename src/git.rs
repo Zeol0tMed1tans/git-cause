@@ -2,9 +2,9 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use crate::error::{CauseError, Result};
 use crate::metadata::{CommitMeta, DiffBreadth};
@@ -155,6 +155,52 @@ pub trait GitRepo {
     ///
     /// Returns an error if git fails or emits malformed commit IDs.
     fn first_parent_chain(&self, start: &CommitId, limit: usize) -> Result<Vec<CommitId>>;
+
+    /// Reads the raw text of a git note attached to `commit` under `refs/notes/<notes_ref>`.
+    ///
+    /// Returns `Ok(None)` when no note exists for `commit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails for reasons other than a missing note.
+    fn read_note(&self, notes_ref: &str, commit: &CommitId) -> Result<Option<String>>;
+
+    /// Writes or overwrites a git note attached to `commit` under `refs/notes/<notes_ref>`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails.
+    fn write_note(&self, notes_ref: &str, commit: &CommitId, content: &str) -> Result<()>;
+
+    /// Lists all `(note_blob_id, target_commit_id)` entries under `refs/notes/<notes_ref>`.
+    ///
+    /// Returns an empty list if the notes ref does not exist yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or emits invalid SHAs.
+    fn list_notes(&self, notes_ref: &str) -> Result<Vec<(CommitId, CommitId)>>;
+
+    /// Computes `git patch-id --stable` for `commit` (`None` if the commit patch is empty).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails.
+    fn commit_patch_id(&self, commit: &CommitId) -> Result<Option<String>>;
+
+    /// Lists up to `limit` commits affecting `path` (following renames) reachable from `rev`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or emits invalid SHAs.
+    fn list_file_commits(&self, rev: &str, path: &RepoPath, limit: usize) -> Result<Vec<CommitId>>;
+
+    /// Lists up to `limit` commits reachable from `rev` with full metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or emits malformed metadata.
+    fn list_reachable_commits(&self, rev: &str, limit: usize) -> Result<Vec<CommitMeta>>;
 }
 
 /// Hardened `git` CLI wrapper overriding user config for deterministic parsing.
@@ -477,6 +523,193 @@ impl GitRepo for CliGit {
         }
         Ok(commits)
     }
+
+    fn read_note(&self, notes_ref: &str, commit: &CommitId) -> Result<Option<String>> {
+        let output = self
+            .base_command()
+            .args([
+                "notes",
+                &format!("--ref={notes_ref}"),
+                "show",
+                commit.as_str(),
+            ])
+            .output()
+            .map_err(map_spawn_error)?;
+        if output.status.success() {
+            return Ok(Some(String::from_utf8_lossy(&output.stdout).into_owned()));
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr.to_ascii_lowercase().contains("no note found") {
+            return Ok(None);
+        }
+        Err(CauseError::GitCommandFailed {
+            args: vec![
+                "notes".to_owned(),
+                format!("--ref={notes_ref}"),
+                "show".to_owned(),
+                commit.as_str().to_owned(),
+            ],
+            status: output.status.code(),
+            stderr: stderr.trim().to_owned(),
+        })
+    }
+
+    fn write_note(&self, notes_ref: &str, commit: &CommitId, content: &str) -> Result<()> {
+        let mut child = self
+            .base_command()
+            .args([
+                "notes",
+                &format!("--ref={notes_ref}"),
+                "add",
+                "-f",
+                "-F",
+                "-",
+                commit.as_str(),
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(map_spawn_error)?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(content.as_bytes())?;
+        }
+        let output = child.wait_with_output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec![
+                    "notes".to_owned(),
+                    format!("--ref={notes_ref}"),
+                    "add".to_owned(),
+                    "-f".to_owned(),
+                    "-F".to_owned(),
+                    "-".to_owned(),
+                    commit.as_str().to_owned(),
+                ],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        Ok(())
+    }
+
+    fn list_notes(&self, notes_ref: &str) -> Result<Vec<(CommitId, CommitId)>> {
+        let output = self
+            .base_command()
+            .args(["notes", &format!("--ref={notes_ref}"), "list"])
+            .output()
+            .map_err(map_spawn_error)?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
+            if stderr.contains("no such ref") || stderr.contains("not a valid ref") {
+                return Ok(Vec::new());
+            }
+            return Err(CauseError::GitCommandFailed {
+                args: vec![
+                    "notes".to_owned(),
+                    format!("--ref={notes_ref}"),
+                    "list".to_owned(),
+                ],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        parse_notes_list(&String::from_utf8_lossy(&output.stdout))
+    }
+
+    fn commit_patch_id(&self, commit: &CommitId) -> Result<Option<String>> {
+        let meta = self.commit_meta(commit)?;
+        let patch_bytes = if meta.parents.len() > 1 {
+            if let Some(first_parent) = meta.parents.first() {
+                self.run_bytes(&[
+                    "diff".to_owned(),
+                    "--no-ext-diff".to_owned(),
+                    "--no-textconv".to_owned(),
+                    "-M".to_owned(),
+                    "-C".to_owned(),
+                    first_parent.as_str().to_owned(),
+                    commit.as_str().to_owned(),
+                ])?
+            } else {
+                Vec::new()
+            }
+        } else {
+            self.run_bytes(&[
+                "diff-tree".to_owned(),
+                "-p".to_owned(),
+                "--root".to_owned(),
+                "--no-commit-id".to_owned(),
+                "--no-ext-diff".to_owned(),
+                "--no-textconv".to_owned(),
+                "-M".to_owned(),
+                "-C".to_owned(),
+                commit.as_str().to_owned(),
+            ])?
+        };
+        if patch_bytes.is_empty() {
+            return Ok(None);
+        }
+        let mut child = self
+            .base_command()
+            .args(["patch-id", "--stable"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(map_spawn_error)?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(&patch_bytes)?;
+        }
+        let output = child.wait_with_output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec!["patch-id".to_owned(), "--stable".to_owned()],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        Ok(parse_patch_id(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    fn list_file_commits(&self, rev: &str, path: &RepoPath, limit: usize) -> Result<Vec<CommitId>> {
+        let out = self.run_utf8(&[
+            "log".to_owned(),
+            "--follow".to_owned(),
+            "-n".to_owned(),
+            limit.to_string(),
+            "--format=%H".to_owned(),
+            rev.to_owned(),
+            "--".to_owned(),
+            path.as_str().to_owned(),
+        ])?;
+        let mut commits = Vec::new();
+        for line in out.lines() {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                commits.push(CommitId::parse(trimmed)?);
+            }
+        }
+        Ok(commits)
+    }
+
+    fn list_reachable_commits(&self, rev: &str, limit: usize) -> Result<Vec<CommitMeta>> {
+        let out = self.run_utf8(&[
+            "log".to_owned(),
+            "-n".to_owned(),
+            limit.to_string(),
+            "--format=%x1e%H%x00%P%x00%an%x00%at%x00%s%x00%b".to_owned(),
+            rev.to_owned(),
+        ])?;
+        let mut metas = Vec::new();
+        for record in out.split('\x1e') {
+            let cleaned = record.trim_end_matches('\n');
+            if cleaned.trim().is_empty() {
+                continue;
+            }
+            metas.push(parse_commit_record(cleaned)?);
+        }
+        Ok(metas)
+    }
 }
 
 type BlobCache = RefCell<BTreeMap<(CommitId, RepoPath), Option<Vec<u8>>>>;
@@ -487,6 +720,7 @@ pub struct CachingGit<G> {
     meta_cache: RefCell<BTreeMap<CommitId, CommitMeta>>,
     blob_cache: BlobCache,
     numstat_cache: RefCell<BTreeMap<(CommitId, CommitId), DiffBreadth>>,
+    patch_id_cache: RefCell<BTreeMap<CommitId, Option<String>>>,
 }
 
 impl<G> CachingGit<G> {
@@ -498,6 +732,7 @@ impl<G> CachingGit<G> {
             meta_cache: RefCell::new(BTreeMap::new()),
             blob_cache: RefCell::new(BTreeMap::new()),
             numstat_cache: RefCell::new(BTreeMap::new()),
+            patch_id_cache: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -602,6 +837,72 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
 
     fn first_parent_chain(&self, start: &CommitId, limit: usize) -> Result<Vec<CommitId>> {
         self.inner.first_parent_chain(start, limit)
+    }
+
+    fn read_note(&self, notes_ref: &str, commit: &CommitId) -> Result<Option<String>> {
+        self.inner.read_note(notes_ref, commit)
+    }
+
+    fn write_note(&self, notes_ref: &str, commit: &CommitId, content: &str) -> Result<()> {
+        self.inner.write_note(notes_ref, commit, content)
+    }
+
+    fn list_notes(&self, notes_ref: &str) -> Result<Vec<(CommitId, CommitId)>> {
+        self.inner.list_notes(notes_ref)
+    }
+
+    fn commit_patch_id(&self, commit: &CommitId) -> Result<Option<String>> {
+        if let Some(cached) = self.patch_id_cache.borrow().get(commit) {
+            return Ok(cached.clone());
+        }
+        let patch_id = self.inner.commit_patch_id(commit)?;
+        self.patch_id_cache
+            .borrow_mut()
+            .insert(commit.clone(), patch_id.clone());
+        Ok(patch_id)
+    }
+
+    fn list_file_commits(&self, rev: &str, path: &RepoPath, limit: usize) -> Result<Vec<CommitId>> {
+        self.inner.list_file_commits(rev, path, limit)
+    }
+
+    fn list_reachable_commits(&self, rev: &str, limit: usize) -> Result<Vec<CommitMeta>> {
+        self.inner.list_reachable_commits(rev, limit)
+    }
+}
+
+/// Parses `git notes list` lines into `(note_blob_id, target_commit_id)` pairs.
+///
+/// # Errors
+///
+/// Returns [`CauseError::ParseError`] or [`CauseError::InvalidCommitId`] on malformed lines.
+pub fn parse_notes_list(input: &str) -> Result<Vec<(CommitId, CommitId)>> {
+    let mut entries = Vec::new();
+    for line in input.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(blob_raw) = parts.next() else {
+            continue;
+        };
+        let target_raw = parts.next().ok_or_else(|| CauseError::ParseError {
+            context: "notes list",
+            detail: format!("missing target commit in line: {line}"),
+        })?;
+        entries.push((CommitId::parse(blob_raw)?, CommitId::parse(target_raw)?));
+    }
+    Ok(entries)
+}
+
+/// Parses the first stable patch ID from `git patch-id --stable` output.
+#[must_use]
+pub fn parse_patch_id(input: &str) -> Option<String> {
+    let first = input.split_whitespace().next()?;
+    let trimmed = first.trim();
+    if (trimmed.len() == 40 || trimmed.len() == 64)
+        && trimmed.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        Some(trimmed.to_ascii_lowercase())
+    } else {
+        None
     }
 }
 
@@ -939,6 +1240,24 @@ filename src/new.rs
             ))
         );
         assert_eq!(parsed.get(2), Some(&(CommitId::parse(c1)?, vec![])));
+        Ok(())
+    }
+
+    #[test]
+    fn parses_notes_list_and_patch_id() -> Result<()> {
+        let b1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let c1 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        let list = parse_notes_list(&format!("{b1} {c1}\n\n"))?;
+        assert_eq!(list, vec![(CommitId::parse(b1)?, CommitId::parse(c1)?)]);
+        assert!(parse_notes_list("deadbeef\n").is_err());
+
+        let pid = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(
+            parse_patch_id(&format!("{pid} {c1}\n")),
+            Some(pid.to_owned())
+        );
+        assert_eq!(parse_patch_id(""), None);
+        assert_eq!(parse_patch_id("short deadbeef"), None);
         Ok(())
     }
 }

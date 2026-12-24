@@ -1,0 +1,561 @@
+//! Adversarial Stage 3 integration tests: persistent `refs/notes/cause` causal graph,
+//! rebase/amend reconciliation, BYO-key LLM adjudication guardrails, zero-leakage prompts,
+//! causal `blame`, file `history`, and CLI binary smoke tests.
+
+use std::cell::RefCell;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+use git_cause::adjudicate::{
+    AdjudicateConfig, HttpRequest, HttpResponse, HttpTransport, LlmVerdict, PrContextProvider,
+    ResolvedProvider, adjudicate_with_transport,
+};
+use git_cause::candidates::CandidateConfig;
+use git_cause::error::{CauseError, Result};
+use git_cause::git::{CachingGit, CliGit};
+use git_cause::notes::{
+    CAUSE_NOTES_REF, CausalNote, NoteResolution, ReconciledNote, load_causal_note,
+    load_reconciled_graph, save_causal_note,
+};
+use git_cause::query::{
+    BlameCauseReport, BlameCauseSource, FileHistoryReport, blame_line_cause, file_causal_history,
+};
+use git_cause::ranking::{CauseReport, analyze_commit, apply_adjudication, apply_verification};
+use git_cause::types::{CommitId, Confidence, RepoPath};
+use git_cause::verify::{VerifyConfig, verify_for_fix};
+use git_cause::worktree::ShellReproRunner;
+use tempfile::TempDir;
+
+struct TestRepo {
+    dir: TempDir,
+    next_timestamp: i64,
+}
+
+impl TestRepo {
+    fn new() -> Result<Self> {
+        let dir = TempDir::new()?;
+        let repo = Self {
+            dir,
+            next_timestamp: 1_700_000_000,
+        };
+        repo.git(&["init", "-b", "main"])?;
+        repo.git(&["config", "user.name", "Test Author"])?;
+        repo.git(&["config", "user.email", "test@example.com"])?;
+        repo.git(&["config", "commit.gpgsign", "false"])?;
+        Ok(repo)
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn git(&self, args: &[&str]) -> Result<String> {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(args)
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: args.iter().map(|s| (*s).to_owned()).collect(),
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    }
+
+    fn write_file(&self, rel: &str, content: &str) -> Result<()> {
+        let full = self.dir.path().join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(full, content)?;
+        Ok(())
+    }
+
+    fn commit(&mut self, message: &str) -> Result<CommitId> {
+        self.git(&["add", "-A"])?;
+        let ts = format!("{} +0000", self.next_timestamp);
+        self.next_timestamp += 60;
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .env("GIT_AUTHOR_DATE", &ts)
+            .env("GIT_COMMITTER_DATE", &ts)
+            .env("GIT_AUTHOR_NAME", "Test Author")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test Author")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .args(["commit", "-q", "-m", message])
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec!["commit".to_owned(), message.to_owned()],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        CommitId::parse(&self.git(&["rev-parse", "HEAD"])?)
+    }
+
+    fn client(&self) -> CachingGit<CliGit> {
+        CachingGit::new(CliGit::new(self.dir.path()))
+    }
+}
+
+struct MockTransport {
+    response_body: String,
+    captured: RefCell<Vec<HttpRequest>>,
+}
+
+impl MockTransport {
+    fn new(response_body: impl Into<String>) -> Self {
+        Self {
+            response_body: response_body.into(),
+            captured: RefCell::new(Vec::new()),
+        }
+    }
+}
+
+impl HttpTransport for MockTransport {
+    fn post_json(&self, req: &HttpRequest) -> Result<HttpResponse> {
+        self.captured.borrow_mut().push(req.clone());
+        Ok(HttpResponse {
+            status: 200,
+            body: self.response_body.clone(),
+        })
+    }
+}
+
+struct NoPr;
+impl PrContextProvider for NoPr {
+    fn fetch_pr(&self, _pr_number: u32) -> Result<Option<String>> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn scenario_s1_persistent_notes_round_trip_and_multihop_chain() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/math.rs", "pub fn val() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/math.rs", "pub fn val() -> i32 {\n    2\n}\n")?;
+    let bug = repo.commit("introduce bug")?;
+    repo.write_file("src/math.rs", "pub fn val() -> i32 {\n    3\n}\n")?;
+    let fix1 = repo.commit("first fix attempt")?;
+    repo.write_file("src/math.rs", "pub fn val() -> i32 {\n    1\n}\n")?;
+    let fix2 = repo.commit("second fix on top of first")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+
+    let r1 = analyze_commit(&git, fix1.as_str(), &cfg)?;
+    assert_eq!(r1.candidates.first().map(|c| &c.commit), Some(&bug));
+    save_causal_note(&git, &r1)?;
+
+    let r2 = analyze_commit(&git, fix2.as_str(), &cfg)?;
+    assert_eq!(r2.candidates.first().map(|c| &c.commit), Some(&fix1));
+    save_causal_note(&git, &r2)?;
+
+    // Check raw git note contains human-readable trailers.
+    let raw_note = repo.git(&["notes", "--ref", CAUSE_NOTES_REF, "show", fix2.as_str()])?;
+    assert!(raw_note.contains("Cause-Schema: 1"));
+    assert!(raw_note.contains(&format!("Causal: {}", fix1.as_str())));
+
+    let loaded = load_causal_note(&git, &fix1)?.ok_or_else(|| CauseError::NoteError {
+        detail: "missing note for fix1".to_owned(),
+    })?;
+    assert_eq!(loaded.cause_commit, Some(bug.clone()));
+
+    let graph = load_reconciled_graph(&git, "HEAD", 100)?;
+    assert_eq!(graph.trace_chain(&fix2), vec![fix2, fix1, bug]);
+    Ok(())
+}
+
+#[test]
+fn scenario_s2_history_rewrite_reconciles_via_patch_id() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("base.txt", "v1\n")?;
+    let _base = repo.commit("base")?;
+
+    // Branch from base so we can rebase after amending base on main.
+    repo.git(&["checkout", "-q", "-b", "topic"])?;
+    repo.write_file("src/calc.rs", "pub fn k() -> i32 {\n    10\n}\n")?;
+    let _init_calc = repo.commit("add calc")?;
+    repo.write_file("src/calc.rs", "pub fn k() -> i32 {\n    99\n}\n")?;
+    let old_bug = repo.commit("break k")?;
+    repo.write_file("src/calc.rs", "pub fn k() -> i32 {\n    10\n}\n")?;
+    let old_fix = repo.commit("fix k")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, old_fix.as_str(), &CandidateConfig::default())?;
+    assert_eq!(report.candidates.first().map(|c| &c.commit), Some(&old_bug));
+    save_causal_note(&git, &report)?;
+
+    // Rewrite base on main and rebase topic so old_bug and old_fix both get new SHAs.
+    repo.git(&["checkout", "-q", "main"])?;
+    repo.write_file("base.txt", "v2-amended\n")?;
+    let _ = repo.commit("new upstream commit")?;
+    repo.git(&["checkout", "-q", "topic"])?;
+    repo.git(&["rebase", "-q", "main"])?;
+
+    let new_fix = CommitId::parse(&repo.git(&["rev-parse", "HEAD"])?)?;
+    let new_bug = CommitId::parse(&repo.git(&["rev-parse", "HEAD~1"])?)?;
+    assert_ne!(new_fix, old_fix);
+    assert_ne!(new_bug, old_bug);
+
+    let graph = load_reconciled_graph(&repo.client(), "HEAD", 100)?;
+    let rec = graph
+        .find_by_fix(&new_fix)
+        .ok_or_else(|| CauseError::NoteError {
+            detail: "reconciled note not found under new_fix".to_owned(),
+        })?;
+    assert_eq!(rec.effective_fix, new_fix);
+    assert_eq!(rec.effective_cause, Some(new_bug.clone()));
+    match &rec.resolution {
+        NoteResolution::ReconciledByPatchId {
+            original_fix,
+            resolved_fix,
+            original_cause,
+            resolved_cause,
+        } => {
+            assert_eq!(*original_fix, old_fix);
+            assert_eq!(*resolved_fix, new_fix);
+            assert_eq!(*original_cause, Some(old_bug));
+            assert_eq!(*resolved_cause, Some(new_bug));
+        }
+        other => {
+            return Err(CauseError::NoteError {
+                detail: format!("expected ReconciledByPatchId, got {other:?}"),
+            });
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn scenario_s3_llm_adjudication_providers_and_confidence_cap() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let pad = "    let p1 = 1;\n    let p2 = 2;\n    let p3 = 3;\n    let p4 = 4;\n";
+    repo.write_file(
+        "src/svc.rs",
+        &format!("pub fn calc() -> i32 {{\n    let a = 1;\n{pad}    let b = 2;\n    a + b + p1 + p2 + p3 + p4\n}}\n"),
+    )?;
+    let _init = repo.commit("init")?;
+    repo.write_file(
+        "src/svc.rs",
+        &format!("pub fn calc() -> i32 {{\n    let a = 99;\n{pad}    let b = 2;\n    a + b + p1 + p2 + p3 + p4\n}}\n"),
+    )?;
+    let bug = repo.commit("change a to 99")?;
+    repo.write_file(
+        "src/svc.rs",
+        &format!("pub fn calc() -> i32 {{\n    let a = 99;\n{pad}    let b = 3;\n    a + b + p1 + p2 + p3 + p4\n}}\n"),
+    )?;
+    let _other = repo.commit("change b to 3")?;
+    repo.write_file(
+        "src/svc.rs",
+        &format!("pub fn calc() -> i32 {{\n    let a = 1;\n{pad}    let b = 3;\n    a + b + p1 + p2 + p3 + p4\n}}\n"),
+    )?;
+    let fix = repo.commit("restore a to 1")?;
+
+    let git = repo.client();
+    let stage1 = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let adj_cfg = AdjudicateConfig::default();
+
+    let inner_json = serde_json::json!({
+        "verdict": "introduced",
+        "cause_commit": bug.as_str(),
+        "rationale": "changed a from 1 to 99 directly causing wrong sum",
+        "cited_evidence": ["diff line: -let a = 1; +let a = 99;"],
+        "candidates": [{
+            "commit": bug.as_str(),
+            "verdict": "introduced",
+            "cited_evidence": ["diff line: -let a = 1; +let a = 99;"],
+            "why_written": "temporary test override left behind"
+        }]
+    })
+    .to_string();
+
+    for (provider, envelope) in [
+        (
+            ResolvedProvider::Anthropic,
+            serde_json::json!({ "content": [{ "type": "text", "text": inner_json }] }).to_string(),
+        ),
+        (
+            ResolvedProvider::OpenAi,
+            serde_json::json!({ "choices": [{ "message": { "content": inner_json } }] })
+                .to_string(),
+        ),
+        (
+            ResolvedProvider::Gemini,
+            serde_json::json!({ "candidates": [{ "content": { "parts": [{ "text": inner_json }] } }] })
+                .to_string(),
+        ),
+    ] {
+        let transport = MockTransport::new(envelope);
+        let adj = adjudicate_with_transport(
+            &git,
+            &stage1,
+            &adj_cfg,
+            provider,
+            Some("test-key"),
+            &transport,
+            Option::<&NoPr>::None,
+        )?;
+        assert_eq!(adj.verdict, LlmVerdict::Introduced);
+        assert_eq!(adj.cause_commit, Some(bug.clone()));
+        let fused = apply_adjudication(stage1.clone(), adj);
+        assert_eq!(fused.candidates.first().map(|c| &c.commit), Some(&bug));
+        // Confirm rationale is stored when saved as a git note.
+        let _ = save_causal_note(&git, &fused)?;
+        let saved = load_causal_note(&git, &fix)?.ok_or_else(|| CauseError::NoteError {
+            detail: "note missing".to_owned(),
+        })?;
+        assert_eq!(
+            saved.rationale.as_deref(),
+            Some("temporary test override left behind")
+        );
+    }
+
+    // Verify weak deterministic score (< 0.55) cannot be promoted to High by LLM alone.
+    let mut weak = stage1;
+    for cand in &mut weak.candidates {
+        cand.score = git_cause::types::Score::new(0.30)?;
+    }
+    let transport = MockTransport::new(
+        serde_json::json!({ "choices": [{ "message": { "content": inner_json } }] }).to_string(),
+    );
+    let adj = adjudicate_with_transport(
+        &git,
+        &weak,
+        &adj_cfg,
+        ResolvedProvider::OpenAi,
+        Some("test-key"),
+        &transport,
+        Option::<&NoPr>::None,
+    )?;
+    let fused_weak = apply_adjudication(weak, adj);
+    assert_eq!(fused_weak.confidence, Confidence::Medium);
+    Ok(())
+}
+
+#[test]
+fn scenario_s4_guardrails_and_stage2_ground_truth_supremacy() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/a.rs", "pub fn f() -> i32 { 1 }\n")?;
+    let init = repo.commit("init")?;
+    repo.write_file("src/a.rs", "pub fn f() -> i32 { 2 }\n")?;
+    let bug = repo.commit("bug")?;
+    repo.write_file("src/a.rs", "pub fn f() -> i32 { 1 }\n")?;
+    let fix = repo.commit("fix")?;
+
+    let git = repo.client();
+    let stage1 = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let runner = ShellReproRunner::new("grep -q '{ 1 }' src/a.rs", Duration::from_secs(10));
+    let ver = verify_for_fix(
+        &git,
+        repo.path(),
+        &stage1,
+        &runner,
+        &VerifyConfig::default(),
+    )?;
+    let verified = apply_verification(stage1, ver, &git)?;
+
+    // LLM hallucinates a non-existent SHA.
+    let fake_sha = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+    let hall_inner = serde_json::json!({
+        "verdict": "introduced",
+        "cause_commit": fake_sha,
+        "cited_evidence": ["line 1"]
+    })
+    .to_string();
+    let hall_transport = MockTransport::new(
+        serde_json::json!({ "choices": [{ "message": { "content": hall_inner } }] }).to_string(),
+    );
+    let hall_adj = adjudicate_with_transport(
+        &git,
+        &verified,
+        &AdjudicateConfig::default(),
+        ResolvedProvider::OpenAi,
+        Some("k"),
+        &hall_transport,
+        Option::<&NoPr>::None,
+    )?;
+    assert_eq!(hall_adj.verdict, LlmVerdict::CannotTell);
+    assert!(hall_adj.warnings.iter().any(|w| w.contains("hallucinated")));
+
+    // LLM picks the wrong commit (`init`) while Stage 2 proved `bug`!
+    let wrong_inner = serde_json::json!({
+        "verdict": "introduced",
+        "cause_commit": init.as_str(),
+        "rationale": "wrong guess",
+        "cited_evidence": ["pub fn f()"]
+    })
+    .to_string();
+    let wrong_transport = MockTransport::new(
+        serde_json::json!({ "choices": [{ "message": { "content": wrong_inner } }] }).to_string(),
+    );
+    let wrong_adj = adjudicate_with_transport(
+        &git,
+        &verified,
+        &AdjudicateConfig::default(),
+        ResolvedProvider::OpenAi,
+        Some("k"),
+        &wrong_transport,
+        Option::<&NoPr>::None,
+    )?;
+    let fused = apply_adjudication(verified, wrong_adj);
+    assert_eq!(fused.candidates.first().map(|c| &c.commit), Some(&bug));
+    assert_eq!(fused.confidence, Confidence::High);
+    assert!(fused.warnings.iter().any(|w| w.contains("disagreed")));
+    Ok(())
+}
+
+#[test]
+fn scenario_s5_llm_prompt_never_leaks_fix_commit_message() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/x.rs", "pub fn x() -> i32 { 1 }\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/x.rs", "pub fn x() -> i32 { 9 }\n")?;
+    let bug = repo.commit("modify x")?;
+    repo.write_file("src/x.rs", "pub fn x() -> i32 { 1 }\n")?;
+    let secret_marker = "SECRET_FIX_MESSAGE_SENTINEL_XYZ";
+    let fix = repo.commit(&format!(
+        "fix: revert broken x {secret_marker}\n\nFixes: {}",
+        bug.short()
+    ))?;
+
+    let git = repo.client();
+    let stage1 = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let transport = MockTransport::new(
+        r#"{"choices":[{"message":{"content":"{\"verdict\":\"cannot_tell\"}"}}]}"#,
+    );
+    let _ = adjudicate_with_transport(
+        &git,
+        &stage1,
+        &AdjudicateConfig::default(),
+        ResolvedProvider::OpenAi,
+        Some("k"),
+        &transport,
+        Option::<&NoPr>::None,
+    )?;
+    let captured = transport.captured.borrow();
+    let req = captured
+        .first()
+        .ok_or_else(|| CauseError::LlmResponseError {
+            detail: "expected captured request".to_owned(),
+        })?;
+    assert!(!req.body.contains(secret_marker));
+    assert!(!req.body.contains("Fixes:"));
+    Ok(())
+}
+
+#[test]
+fn scenario_s6_blame_line_cause_note_and_cosmetic_peel() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/rate.rs", "pub fn ms() -> u64 {\n    1000\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/rate.rs", "pub fn ms() -> u64 {\n    100\n}\n")?;
+    let bug = repo.commit("lower ms")?;
+    repo.write_file("src/rate.rs", "pub fn ms() -> u64 {\n    1000\n}\n")?;
+    let fix = repo.commit("restore ms")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let _ = save_causal_note(&git, &report)?;
+
+    let blame_fix = blame_line_cause(&git, "HEAD", "src/rate.rs:2", false, &cfg)?;
+    assert_eq!(blame_fix.line_commit, fix);
+    assert_eq!(blame_fix.defect_commit, Some(bug.clone()));
+    assert_eq!(blame_fix.source, BlameCauseSource::CachedNoteOnLineCommit);
+    assert_eq!(blame_fix.causal_chain, vec![fix, bug]);
+
+    // Uncached cosmetic reformat over `bug`: blame peels through to `bug`.
+    let mut peel_repo = TestRepo::new()?;
+    peel_repo.write_file("src/r.rs", "pub fn f(x: i32) -> i32 { x + 1 }\n")?;
+    let _ = peel_repo.commit("init")?;
+    peel_repo.write_file("src/r.rs", "pub fn f(x: i32) -> i32 { x + 9 }\n")?;
+    let peel_bug = peel_repo.commit("bug")?;
+    peel_repo.write_file(
+        "src/r.rs",
+        "pub fn f(\n    x: i32,\n) -> i32 {\n    x + 9 // fmt\n}\n",
+    )?;
+    let fmt = peel_repo.commit("style: format")?;
+
+    let peeled = blame_line_cause(&peel_repo.client(), "HEAD", "src/r.rs:4", false, &cfg)?;
+    assert_eq!(peeled.line_commit, fmt);
+    assert_eq!(peeled.substantive_commit, Some(peel_bug));
+    assert_eq!(peeled.source, BlameCauseSource::CosmeticPeelThrough);
+    Ok(())
+}
+
+#[test]
+fn scenario_s7_and_s8_file_history_hotspots_and_cli_smoke() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/math.rs", "pub fn m() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/math.rs", "pub fn m() -> i32 {\n    99\n}\n")?;
+    let bug = repo.commit("break m")?;
+    repo.write_file("src/math.rs", "pub fn m() -> i32 {\n    1\n}\n")?;
+    let fix1 = repo.commit("fix m")?;
+
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let analyze_out = Command::new(bin)
+        .args(["analyze", fix1.as_str(), "--repo"])
+        .arg(repo.path())
+        .args(["--save-note", "--json"])
+        .output()?;
+    assert!(analyze_out.status.success());
+    let parsed_report: CauseReport = serde_json::from_slice(&analyze_out.stdout)?;
+    assert_eq!(
+        parsed_report.candidates.first().map(|c| &c.commit),
+        Some(&bug)
+    );
+
+    let notes_list = Command::new(bin)
+        .args(["notes", "list", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(notes_list.status.success());
+    let parsed_notes: Vec<ReconciledNote> = serde_json::from_slice(&notes_list.stdout)?;
+    assert_eq!(parsed_notes.len(), 1);
+
+    let notes_show = Command::new(bin)
+        .args(["notes", "show", fix1.as_str(), "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(notes_show.status.success());
+    let parsed_note: Option<CausalNote> = serde_json::from_slice(&notes_show.stdout)?;
+    assert_eq!(parsed_note.and_then(|n| n.cause_commit), Some(bug.clone()));
+
+    let blame_out = Command::new(bin)
+        .args(["blame", "src/math.rs:2", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(blame_out.status.success());
+    let parsed_blame: BlameCauseReport = serde_json::from_slice(&blame_out.stdout)?;
+    assert_eq!(parsed_blame.defect_commit, Some(bug.clone()));
+
+    let history_out = Command::new(bin)
+        .args(["history", "src/math.rs", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(history_out.status.success());
+    let parsed_hist: FileHistoryReport = serde_json::from_slice(&history_out.stdout)?;
+    assert_eq!(parsed_hist.entries.len(), 1);
+    assert_eq!(parsed_hist.hotspots.first().map(|h| &h.commit), Some(&bug));
+
+    // Also verify library call directly matches CLI result.
+    let lib_hist =
+        file_causal_history(&repo.client(), "HEAD", &RepoPath::parse("src/math.rs")?, 20)?;
+    assert_eq!(lib_hist.entries.len(), 1);
+    Ok(())
+}

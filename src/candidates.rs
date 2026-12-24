@@ -92,6 +92,13 @@ pub enum EvidenceKind {
     BisectFirstBad,
     /// Reverting this commit cleanly on top of the pre-fix parent made the repro pass.
     RevertConfirmedFix,
+    /// Final-stage LLM adjudication cited concrete evidence for this commit.
+    LlmAdjudicated {
+        /// Short `"why it was written this way"` explanation.
+        rationale: String,
+        /// Non-empty cited evidence strings validated against the packet.
+        cited_evidence: Vec<String>,
+    },
 }
 
 /// One piece of causal evidence attributed to a specific seed.

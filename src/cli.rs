@@ -4,16 +4,23 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
+use crate::adjudicate::{
+    AdjudicateConfig, CurlHttpTransport, GhPrContext, LlmProvider, adjudicate_with_transport,
+    resolve_provider_and_key,
+};
 use crate::candidates::CandidateConfig;
 use crate::error::{CauseError, Result};
 use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases};
 use crate::git::{CachingGit, CliGit, GitRepo};
+use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
 use crate::output::{
-    write_cause_report, write_eval_report, write_symbols, write_verification_report,
+    write_blame_cause_report, write_cause_report, write_eval_report, write_file_history_report,
+    write_note_show, write_notes_list, write_symbols, write_verification_report,
 };
-use crate::ranking::{analyze_commit, apply_verification};
+use crate::query::{blame_line_cause, file_causal_history};
+use crate::ranking::{analyze_commit, apply_adjudication, apply_verification};
 use crate::symbols::extract_symbols;
 use crate::types::{Language, RepoPath};
 use crate::verify::{VerifyConfig, verify_for_fix, verify_standalone};
@@ -31,33 +38,46 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 enum Commands {
     /// Trace a fix commit back to its most likely bug-introducing commit(s).
-    Analyze {
-        /// Fix commit revision (SHA, branch, tag, `HEAD`, etc.).
+    Analyze(AnalyzeArgs),
+    /// Show `"line came from X, defect introduced by Y"` for `<path>:<line>`.
+    Blame {
+        /// Target `<path>:<line>` specification.
+        target: String,
+        /// Revision to blame.
+        #[arg(long, default_value = "HEAD")]
         rev: String,
         /// Path inside the target git repository.
         #[arg(long, default_value = ".")]
         repo: PathBuf,
-        /// Maximum number of candidates to display in text mode.
-        #[arg(long, default_value_t = 5)]
-        top: usize,
-        /// Print per-rule score breakdowns for every displayed candidate.
+        /// Run live Stage 1 analysis when no cached note exists for the line commit.
         #[arg(long)]
-        explain: bool,
+        trace: bool,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
-        /// Optional shell command to verify candidates in a throwaway worktree (0=pass, 125=skip).
+    },
+    /// Show accumulated causal history and defect hotspots for a file.
+    History {
+        /// Repository-relative file path.
+        file: String,
+        /// Revision to query from.
+        #[arg(long, default_value = "HEAD")]
+        rev: String,
+        /// Maximum file commits to scan.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+        /// Path inside the target git repository.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Emit machine-readable JSON output.
         #[arg(long)]
-        repro: Option<String>,
-        /// Optional known-good ancestor revision for bisection (used with `--repro`).
-        #[arg(long)]
-        good: Option<String>,
-        /// Per-probe timeout in seconds (used with `--repro`).
-        #[arg(long, default_value_t = 60)]
-        timeout: u64,
-        /// Maximum top Stage 1 candidates to revert-test (used with `--repro`).
-        #[arg(long, default_value_t = 5)]
-        verify_top: usize,
+        json: bool,
+    },
+    /// Inspect persisted causal notes stored under `refs/notes/cause`.
+    Notes {
+        /// Notes subcommand.
+        #[command(subcommand)]
+        action: NotesAction,
     },
     /// Bisect and revert-verify a failing repro command without needing a fix commit.
     Verify {
@@ -111,6 +131,157 @@ enum Commands {
     },
 }
 
+#[derive(Debug, Subcommand)]
+enum NotesAction {
+    /// List all causal notes reconciled against `rev`.
+    List {
+        /// Path inside the target git repository.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Revision used to reconcile rewritten SHAs.
+        #[arg(long, default_value = "HEAD")]
+        rev: String,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show the causal note attached to `rev`.
+    Show {
+        /// Commit revision to inspect.
+        rev: String,
+        /// Path inside the target git repository.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Debug, Args)]
+struct AnalyzeArgs {
+    /// Fix commit revision (SHA, branch, tag, `HEAD`, etc.).
+    rev: String,
+    /// Path inside the target git repository.
+    #[arg(long, default_value = ".")]
+    repo: PathBuf,
+    /// Maximum number of candidates to display in text mode.
+    #[arg(long, default_value_t = 5)]
+    top: usize,
+    /// Print per-rule score breakdowns for every displayed candidate.
+    #[arg(long)]
+    explain: bool,
+    /// Emit machine-readable JSON output.
+    #[arg(long)]
+    json: bool,
+    /// Optional shell command to verify candidates in a throwaway worktree (0=pass, 125=skip).
+    #[arg(long)]
+    repro: Option<String>,
+    /// Optional known-good ancestor revision for bisection (used with `--repro`).
+    #[arg(long)]
+    good: Option<String>,
+    /// Per-probe timeout in seconds (used with `--repro`).
+    #[arg(long, default_value_t = 60)]
+    timeout: u64,
+    /// Maximum top Stage 1 candidates to revert-test (used with `--repro`).
+    #[arg(long, default_value_t = 5)]
+    verify_top: usize,
+    /// Stage 3 LLM adjudication flags.
+    #[command(flatten)]
+    llm: AdjudicateArgs,
+    /// Persist the final causal verdict as a git note in `refs/notes/cause`.
+    #[arg(long)]
+    save_note: bool,
+}
+
+#[derive(Debug, Args)]
+struct AdjudicateArgs {
+    /// Run Stage 3 BYO-key LLM adjudication over the surviving candidates.
+    #[arg(long)]
+    adjudicate: bool,
+    /// LLM provider backend (auto detects from env vars or `--api-base`).
+    #[arg(long, value_enum, default_value_t = LlmProvider::Auto)]
+    provider: LlmProvider,
+    /// Optional model override for LLM adjudication.
+    #[arg(long)]
+    model: Option<String>,
+    /// Optional OpenAI-compatible API base URL (e.g. local Ollama server).
+    #[arg(long)]
+    api_base: Option<String>,
+    /// Maximum surviving candidates handed to the LLM (clamped to 1..=5).
+    #[arg(long, default_value_t = 3)]
+    adjudicate_top: usize,
+    /// Optionally enrich candidates with PR text via `gh pr view`.
+    #[arg(long)]
+    fetch_pr: bool,
+    /// Optional failure symptom or test output passed to the LLM.
+    #[arg(long)]
+    failure: Option<String>,
+}
+
+fn run_analyze(opts: AnalyzeArgs, config: &CandidateConfig, out: &mut impl Write) -> Result<()> {
+    let cli_git = CliGit::discover(&opts.repo)?;
+    let repo_root = cli_git.repo_root().to_path_buf();
+    let git = CachingGit::new(cli_git);
+    let mut report = analyze_commit(&git, &opts.rev, config)?;
+    if let Some(cmd) = opts.repro {
+        let runner = ShellReproRunner::new(cmd, Duration::from_secs(opts.timeout));
+        let verify_cfg = VerifyConfig {
+            timeout: Duration::from_secs(opts.timeout),
+            verify_top_reverts: opts.verify_top,
+            good_rev: opts.good,
+            ..VerifyConfig::default()
+        };
+        let verification = verify_for_fix(&git, &repo_root, &report, &runner, &verify_cfg)?;
+        report = apply_verification(report, verification, &git)?;
+    }
+    if opts.llm.adjudicate {
+        let adj_cfg = AdjudicateConfig {
+            provider: opts.llm.provider,
+            model: opts.llm.model,
+            api_base: opts.llm.api_base,
+            max_candidates: opts.llm.adjudicate_top,
+            timeout: Duration::from_secs(opts.timeout),
+            fetch_pr: opts.llm.fetch_pr,
+            failure_context: opts.llm.failure,
+        };
+        let (resolved_provider, api_key) = resolve_provider_and_key(&adj_cfg)?;
+        let transport = CurlHttpTransport;
+        let pr_ctx = GhPrContext::new(&repo_root);
+        let pr_opt = if opts.llm.fetch_pr {
+            Some(&pr_ctx)
+        } else {
+            None
+        };
+        let adj = adjudicate_with_transport(
+            &git,
+            &report,
+            &adj_cfg,
+            resolved_provider,
+            api_key.as_deref(),
+            &transport,
+            pr_opt,
+        )?;
+        report = apply_adjudication(report, adj);
+    }
+    let saved = if opts.save_note {
+        Some(save_causal_note(&git, &report)?)
+    } else {
+        None
+    };
+    write_cause_report(out, &report, opts.top, opts.explain, opts.json)?;
+    if !opts.json
+        && let Some(note) = saved
+    {
+        writeln!(
+            out,
+            "\nSaved note : refs/notes/cause on {}",
+            note.fix_commit.short()
+        )?;
+    }
+    Ok(())
+}
+
 /// Parses CLI arguments and writes command output to `out`.
 ///
 /// # Errors
@@ -119,34 +290,43 @@ enum Commands {
 pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
     let config = CandidateConfig::default();
     match cli.command {
-        Commands::Analyze {
+        Commands::Analyze(opts) => run_analyze(opts, &config, out),
+        Commands::Blame {
+            target,
             rev,
             repo,
-            top,
-            explain,
+            trace,
             json,
-            repro,
-            good,
-            timeout,
-            verify_top,
         } => {
-            let cli_git = CliGit::discover(&repo)?;
-            let repo_root = cli_git.repo_root().to_path_buf();
-            let git = CachingGit::new(cli_git);
-            let mut report = analyze_commit(&git, &rev, &config)?;
-            if let Some(cmd) = repro {
-                let runner = ShellReproRunner::new(cmd, Duration::from_secs(timeout));
-                let verify_cfg = VerifyConfig {
-                    timeout: Duration::from_secs(timeout),
-                    verify_top_reverts: verify_top,
-                    good_rev: good,
-                    ..VerifyConfig::default()
-                };
-                let verification = verify_for_fix(&git, &repo_root, &report, &runner, &verify_cfg)?;
-                report = apply_verification(report, verification, &git)?;
-            }
-            write_cause_report(out, &report, top, explain, json)
+            let git = CachingGit::new(CliGit::discover(&repo)?);
+            let report = blame_line_cause(&git, &rev, &target, trace, &config)?;
+            write_blame_cause_report(out, &report, json)
         }
+        Commands::History {
+            file,
+            rev,
+            limit,
+            repo,
+            json,
+        } => {
+            let git = CachingGit::new(CliGit::discover(&repo)?);
+            let path = RepoPath::parse(&file)?;
+            let report = file_causal_history(&git, &rev, &path, limit)?;
+            write_file_history_report(out, &report, json)
+        }
+        Commands::Notes { action } => match action {
+            NotesAction::List { repo, rev, json } => {
+                let git = CachingGit::new(CliGit::discover(&repo)?);
+                let graph = load_reconciled_graph(&git, &rev, 500)?;
+                write_notes_list(out, graph.notes(), json)
+            }
+            NotesAction::Show { rev, repo, json } => {
+                let git = CachingGit::new(CliGit::discover(&repo)?);
+                let commit = git.resolve_commit(&rev)?;
+                let note = load_causal_note(&git, &commit)?;
+                write_note_show(out, note.as_ref(), json)
+            }
+        },
         Commands::Verify {
             repro,
             bad,

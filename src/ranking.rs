@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::adjudicate::{AdjudicationReport, CandidateAdjudication, LlmVerdict};
 use crate::bisect::BisectOutcome;
 use crate::candidates::{
     CandidateConfig, CandidateRecord, EvidenceItem, EvidenceKind, generate_candidates,
@@ -96,6 +97,9 @@ pub struct RankedCandidate {
     /// Optional Stage 2 verification annotations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification: Option<CandidateVerification>,
+    /// Optional Stage 3 LLM adjudication verdict for this candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adjudication: Option<CandidateAdjudication>,
 }
 
 /// Full structured report produced by [`analyze_commit`].
@@ -120,6 +124,9 @@ pub struct CauseReport {
     /// Optional Stage 2 worktree verification report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification: Option<VerificationReport>,
+    /// Optional Stage 3 LLM adjudication report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adjudication: Option<AdjudicationReport>,
 }
 
 /// Runs the complete Stage 1 deterministic causal attribution pipeline for `rev`.
@@ -149,6 +156,7 @@ pub fn analyze_commit(
             warnings: vec!["target commit is a root commit with no parent diff".to_owned()],
             candidates: Vec::new(),
             verification: None,
+            adjudication: None,
         });
     };
 
@@ -174,6 +182,7 @@ pub fn analyze_commit(
             warnings,
             candidates: Vec::new(),
             verification: None,
+            adjudication: None,
         });
     }
 
@@ -228,6 +237,7 @@ pub fn rank_candidates(
         warnings,
         candidates,
         verification: None,
+        adjudication: None,
     }
 }
 
@@ -328,6 +338,148 @@ pub fn apply_verification(
     Ok(report)
 }
 
+/// Fuses a Stage 3 [`AdjudicationReport`] into a [`CauseReport`].
+///
+/// Preserves Stage 2 ground-truth tier primacy and caps LLM-only confidence below `High`
+/// when deterministic evidence alone was not already strong.
+#[must_use]
+pub fn apply_adjudication(
+    mut report: CauseReport,
+    adjudication: AdjudicationReport,
+) -> CauseReport {
+    for w in &adjudication.warnings {
+        if !report.warnings.contains(w) {
+            report.warnings.push(w.clone());
+        }
+    }
+
+    let pre_llm_scores: BTreeMap<CommitId, f64> = report
+        .candidates
+        .iter()
+        .map(|c| (c.commit.clone(), c.score.get()))
+        .collect();
+    let verified_top = report.candidates.first().and_then(|c| {
+        if c.verification.as_ref().is_some_and(|v| v.tier() >= 1) {
+            Some(c.commit.clone())
+        } else {
+            None
+        }
+    });
+
+    if let (Some(verified), LlmVerdict::Introduced, Some(llm_pick)) = (
+        &verified_top,
+        adjudication.verdict,
+        &adjudication.cause_commit,
+    ) && verified != llm_pick
+    {
+        let warn = format!(
+            "LLM adjudication disagreed with verified ground truth ({} vs {})",
+            llm_pick.short(),
+            verified.short()
+        );
+        if !report.warnings.contains(&warn) {
+            report.warnings.push(warn);
+        }
+    }
+
+    let adj_map: BTreeMap<CommitId, CandidateAdjudication> = adjudication
+        .candidates
+        .iter()
+        .map(|c| (c.commit.clone(), c.clone()))
+        .collect();
+    let pure_add = report.fix_profile.pure_addition_only;
+
+    for cand in &mut report.candidates {
+        if let Some(ca) = adj_map.get(&cand.commit) {
+            annotate_candidate_adjudication(cand, ca, pure_add);
+        }
+    }
+
+    report.candidates.sort_by(|a, b| {
+        let a_tier = a
+            .verification
+            .as_ref()
+            .map_or(0, CandidateVerification::tier);
+        let b_tier = b
+            .verification
+            .as_ref()
+            .map_or(0, CandidateVerification::tier);
+        let a_ev = if a.cosmetic_only { 0 } else { a.evidence.len() };
+        let b_ev = if b.cosmetic_only { 0 } else { b.evidence.len() };
+        b_tier
+            .cmp(&a_tier)
+            .then_with(|| b.score.cmp(&a.score))
+            .then_with(|| b_ev.cmp(&a_ev))
+            .then_with(|| b.timestamp.cmp(&a.timestamp))
+            .then_with(|| a.commit.cmp(&b.commit))
+    });
+
+    if let Some(top) = report.candidates.first() {
+        let stage2_confirmed = top.verification.as_ref().is_some_and(|v| v.tier() >= 1);
+        if stage2_confirmed {
+            report.confidence = if top.is_coarse_squash {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            report.abstain_reason = None;
+        } else {
+            let (mut conf, reason) = calibrate_confidence(&report.candidates, &mut report.warnings);
+            let det_score = pre_llm_scores.get(&top.commit).copied().unwrap_or(0.0);
+            if (adjudication.verdict == LlmVerdict::CannotTell || det_score < 0.55)
+                && conf == Confidence::High
+            {
+                conf = Confidence::Medium;
+            }
+            report.confidence = conf;
+            report.abstain_reason = reason;
+        }
+    }
+
+    report.adjudication = Some(adjudication);
+    report
+}
+
+fn annotate_candidate_adjudication(
+    cand: &mut RankedCandidate,
+    ca: &CandidateAdjudication,
+    pure_add: bool,
+) {
+    let mut delta = 0.0_f64;
+    match ca.verdict {
+        LlmVerdict::Introduced => {
+            delta += 0.25;
+            cand.breakdown.push(ScoreComponent {
+                name: "llm_introduced".to_owned(),
+                delta: 0.25,
+                detail: "LLM adjudicated commit as introducing the defect".to_owned(),
+            });
+            cand.evidence.push(EvidenceItem {
+                seed_index: 0,
+                origin: SeedOrigin::Production,
+                from_pure_addition: pure_add,
+                kind: EvidenceKind::LlmAdjudicated {
+                    rationale: ca.why_written.clone(),
+                    cited_evidence: ca.cited_evidence.clone(),
+                },
+            });
+        }
+        LlmVerdict::DidNotIntroduce => {
+            delta -= 0.20;
+            cand.breakdown.push(ScoreComponent {
+                name: "llm_did_not_introduce".to_owned(),
+                delta: -0.20,
+                detail: "LLM adjudicated commit as not introducing the defect".to_owned(),
+            });
+        }
+        LlmVerdict::CannotTell => {}
+    }
+    if delta != 0.0 {
+        cand.score = Score::clamped(cand.score.get() + delta);
+    }
+    cand.adjudication = Some(ca.clone());
+}
+
 fn ensure_exact_bisect_candidate(
     candidates: &mut Vec<RankedCandidate>,
     commit: &CommitId,
@@ -356,6 +508,7 @@ fn ensure_exact_bisect_candidate(
         pr_numbers: cls.pr_numbers,
         cosmetic_only: false,
         verification: None,
+        adjudication: None,
     });
     Ok(())
 }
@@ -579,7 +732,9 @@ impl EvidenceScores {
                         ),
                     );
                 }
-                EvidenceKind::BisectFirstBad | EvidenceKind::RevertConfirmedFix => {}
+                EvidenceKind::BisectFirstBad
+                | EvidenceKind::RevertConfirmedFix
+                | EvidenceKind::LlmAdjudicated { .. } => {}
             }
         }
     }
@@ -706,6 +861,7 @@ fn score_candidate(
         pr_numbers: rec.classification.pr_numbers,
         cosmetic_only,
         verification: None,
+        adjudication: None,
     };
 
     (candidate, substantive_evidence_count)

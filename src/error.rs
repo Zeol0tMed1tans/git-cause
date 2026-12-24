@@ -86,6 +86,36 @@ pub enum CauseError {
         detail: String,
     },
 
+    /// Reading, parsing, or writing a causal git note failed.
+    #[error("note error: {detail}")]
+    NoteError {
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
+    /// LLM adjudication configuration or credential lookup failed.
+    #[error("LLM config error: {detail}")]
+    LlmConfigError {
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
+    /// HTTP transport call to an LLM provider failed.
+    #[error("LLM transport error ({status:?}): {detail}")]
+    LlmTransportError {
+        /// HTTP status code, if a response was received.
+        status: Option<u16>,
+        /// Human-readable diagnostic (never includes API keys).
+        detail: String,
+    },
+
+    /// Parsing or validating an LLM adjudication response failed.
+    #[error("LLM response error: {detail}")]
+    LlmResponseError {
+        /// Human-readable diagnostic.
+        detail: String,
+    },
+
     /// An I/O error occurred.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),

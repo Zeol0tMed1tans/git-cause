@@ -2,10 +2,13 @@
 
 use std::io::Write;
 
+use crate::adjudicate::{AdjudicationReport, LlmVerdict};
 use crate::bisect::BisectOutcome;
 use crate::candidates::{EvidenceItem, EvidenceKind};
 use crate::error::Result;
 use crate::eval::{CaseOutcome, EvalReport};
+use crate::notes::{CausalNote, NoteResolution, ReconciledNote};
+use crate::query::{BlameCauseReport, BlameCauseSource, FileHistoryReport};
 use crate::ranking::{CandidateVerification, CauseReport};
 use crate::types::{AbstainReason, Confidence, SymbolInfo};
 use crate::verify::{RevertVerdict, VerificationReport, VerificationStatus};
@@ -49,6 +52,9 @@ pub fn write_cause_report(
     }
     if let Some(ref ver) = report.verification {
         write_verification_summary(out, ver)?;
+    }
+    if let Some(ref adj) = report.adjudication {
+        write_adjudication_summary(out, adj)?;
     }
     for warning in &report.warnings {
         writeln!(out, "Warning    : {warning}")?;
@@ -97,6 +103,11 @@ pub fn write_cause_report(
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "     pr    : {prs}")?;
+        }
+        if let Some(ref ca) = candidate.adjudication
+            && !ca.why_written.is_empty()
+        {
+            writeln!(out, "     why   : {}", ca.why_written)?;
         }
         for item in &candidate.evidence {
             writeln!(out, "     ev    : {}", format_evidence(item))?;
@@ -285,7 +296,210 @@ fn format_evidence(item: &EvidenceItem) -> String {
         EvidenceKind::RevertConfirmedFix => {
             "clean revert on pre-fix parent made repro pass".to_owned()
         }
+        EvidenceKind::LlmAdjudicated { cited_evidence, .. } => {
+            format!("llm adjudicated (citations: {})", cited_evidence.join("; "))
+        }
     }
+}
+
+fn write_adjudication_summary(out: &mut impl Write, adj: &AdjudicationReport) -> Result<()> {
+    let verdict = match adj.verdict {
+        LlmVerdict::Introduced => "introduced",
+        LlmVerdict::DidNotIntroduce => "did_not_introduce",
+        LlmVerdict::CannotTell => "cannot_tell",
+    };
+    let picked = adj
+        .cause_commit
+        .as_ref()
+        .map_or("none", crate::types::CommitId::short);
+    writeln!(
+        out,
+        "LLM        : {verdict} ({picked}) via {:?}/{}",
+        adj.provider, adj.model
+    )?;
+    if let Some(ref rat) = adj.rationale {
+        writeln!(out, "Rationale  : {rat}")?;
+    }
+    Ok(())
+}
+
+/// Writes a [`BlameCauseReport`] for `git-cause blame <file:line>`.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_blame_cause_report(
+    out: &mut impl Write,
+    report: &BlameCauseReport,
+    json: bool,
+) -> Result<()> {
+    if json {
+        serde_json::to_writer_pretty(&mut *out, report)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    writeln!(out, "Location   : {}:{}", report.path, report.line)?;
+    if let Some(ref sym) = report.enclosing_symbol {
+        writeln!(out, "Symbol     : {sym}")?;
+    }
+    writeln!(
+        out,
+        "Line from  : {} {}",
+        report.line_commit.short(),
+        report.line_subject
+    )?;
+    if let Some(ref sub) = report.substantive_commit {
+        writeln!(out, "Substantive: {}", sub.short())?;
+    }
+    if let Some(ref defect) = report.defect_commit {
+        let subj = report.defect_subject.as_deref().unwrap_or("");
+        writeln!(out, "Defect by  : {} {subj}", defect.short())?;
+    }
+    if report.causal_chain.len() > 1 {
+        let chain = report
+            .causal_chain
+            .iter()
+            .map(crate::types::CommitId::short)
+            .collect::<Vec<_>>()
+            .join(" -> ");
+        writeln!(out, "Chain      : {chain}")?;
+    }
+    if let Some(ref rat) = report.rationale {
+        writeln!(out, "Rationale  : {rat}")?;
+    }
+    let src = match report.source {
+        BlameCauseSource::CachedNoteOnLineCommit => "cached causal note on line commit",
+        BlameCauseSource::CachedNoteReferencingLineCommit => {
+            "cached causal note referencing this commit as cause"
+        }
+        BlameCauseSource::CosmeticPeelThrough => "AST cosmetic peel-through (no cached note)",
+        BlameCauseSource::LiveTrace => "live Stage 1 trace",
+        BlameCauseSource::BlameOnly => "blame only (no cached note)",
+    };
+    writeln!(out, "Source     : {src}")?;
+    for w in &report.warnings {
+        writeln!(out, "Warning    : {w}")?;
+    }
+    Ok(())
+}
+
+/// Writes a [`FileHistoryReport`] for `git-cause history <file>`.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_file_history_report(
+    out: &mut impl Write,
+    report: &FileHistoryReport,
+    json: bool,
+) -> Result<()> {
+    if json {
+        serde_json::to_writer_pretty(&mut *out, report)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    writeln!(
+        out,
+        "Causal history for {} ({} file commit(s), {} link(s), {} reconciled, {} stale)",
+        report.path,
+        report.total_file_commits,
+        report.entries.len(),
+        report.reconciled_count,
+        report.stale_count
+    )?;
+    for entry in &report.entries {
+        let cause = entry
+            .cause_commit
+            .as_ref()
+            .map_or("abstain", crate::types::CommitId::short);
+        let res_tag = match entry.resolution {
+            NoteResolution::Exact => "",
+            NoteResolution::ReconciledByPatchId { .. } => " [reconciled:patch-id]",
+            NoteResolution::ReconciledByMetadata { .. } => " [reconciled:meta]",
+            NoteResolution::Stale { .. } => " [stale]",
+        };
+        writeln!(
+            out,
+            "  fix {} -> cause {cause} ({:?}){res_tag}  {}",
+            entry.fix_commit.short(),
+            entry.confidence,
+            entry.fix_subject
+        )?;
+        if let Some(ref rat) = entry.rationale {
+            writeln!(out, "    why: {rat}")?;
+        }
+    }
+    if !report.hotspots.is_empty() {
+        writeln!(out, "\nHotspots:")?;
+        for hs in &report.hotspots {
+            writeln!(
+                out,
+                "  {} ({} fix(es))  {}",
+                hs.commit.short(),
+                hs.defect_count,
+                hs.subject
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Writes reconciled causal notes for `git-cause notes list`.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_notes_list(out: &mut impl Write, notes: &[ReconciledNote], json: bool) -> Result<()> {
+    if json {
+        serde_json::to_writer_pretty(&mut *out, notes)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    if notes.is_empty() {
+        writeln!(out, "No causal notes recorded in refs/notes/cause.")?;
+        return Ok(());
+    }
+    for rec in notes {
+        let cause = rec
+            .effective_cause
+            .as_ref()
+            .map_or("abstain", crate::types::CommitId::short);
+        let status = match rec.resolution {
+            NoteResolution::Exact => "exact",
+            NoteResolution::ReconciledByPatchId { .. } => "reconciled:patch-id",
+            NoteResolution::ReconciledByMetadata { .. } => "reconciled:meta",
+            NoteResolution::Stale { .. } => "stale",
+        };
+        writeln!(
+            out,
+            "{} -> {}  [{status}]  ({:?})  {}",
+            rec.effective_fix.short(),
+            cause,
+            rec.note.confidence,
+            rec.note.fix_subject
+        )?;
+    }
+    Ok(())
+}
+
+/// Writes a single [`CausalNote`] for `git-cause notes show`.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_note_show(out: &mut impl Write, note: Option<&CausalNote>, json: bool) -> Result<()> {
+    if json {
+        serde_json::to_writer_pretty(&mut *out, &note)?;
+        writeln!(out)?;
+        return Ok(());
+    }
+    let Some(n) = note else {
+        writeln!(out, "No causal note found.")?;
+        return Ok(());
+    };
+    let text = crate::notes::format_causal_note(n)?;
+    write!(out, "{text}")?;
+    Ok(())
 }
 
 /// Writes a standalone [`VerificationReport`] in terminal or JSON format.
