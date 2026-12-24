@@ -1,0 +1,516 @@
+//! Seed extraction from a fix commit's unified-zero diff (`F^1..F`).
+//!
+//! Strictly reads only the diff hunks and pre-fix (`parent`) blobs. Never reads
+//! the fix commit's message or trailers.
+
+use std::num::NonZeroU32;
+
+use serde::{Deserialize, Serialize};
+
+use crate::diff::{FileDiff, FileStatus, Hunk};
+use crate::error::Result;
+use crate::git::GitRepo;
+use crate::symbols::{enclosing_symbol, is_line_cosmetic_only};
+use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
+
+/// Whether a seed originated in production code or a test file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SeedOrigin {
+    /// Non-test source or config file.
+    Production,
+    /// File classified as a test via [`RepoPath::is_test_path`].
+    Test,
+}
+
+/// An actionable starting point extracted from a fix diff for candidate recovery.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Seed {
+    /// Hunk deleted or replaced lines present in the pre-fix file.
+    DeletedLines {
+        /// Pre-fix file path.
+        path: RepoPath,
+        /// Inclusive pre-fix line range deleted/modified.
+        range: LineRange,
+        /// Innermost enclosing tree-sitter symbol at `parent`, if supported/found.
+        enclosing_symbol: Option<SymbolInfo>,
+        /// `true` when at least one deleted line is neither blank nor comment-only.
+        substantive: bool,
+        /// Production vs. test classification.
+        origin: SeedOrigin,
+        /// Distinctive identifier tokens extracted from deleted/added lines.
+        tokens: Vec<String>,
+    },
+    /// Pure-addition hunk located inside a known tree-sitter symbol at `parent`.
+    PureAdditionSymbol {
+        /// Pre-fix file path.
+        path: RepoPath,
+        /// Pre-fix line near where new lines were inserted.
+        insertion_line: LineNumber,
+        /// Enclosing symbol at `parent` that lacked the added logic.
+        symbol: SymbolInfo,
+        /// Narrow pre-fix anchor range clamped to `symbol.span`.
+        anchor_range: LineRange,
+        /// Production vs. test classification.
+        origin: SeedOrigin,
+        /// Distinctive identifier tokens extracted from the added lines.
+        tokens: Vec<String>,
+    },
+    /// Pure-addition hunk with no enclosing tree-sitter symbol (unsupported language or top-level).
+    PureAdditionAnchor {
+        /// Pre-fix file path.
+        path: RepoPath,
+        /// Pre-fix context anchor range around the insertion point.
+        anchor_range: LineRange,
+        /// Production vs. test classification.
+        origin: SeedOrigin,
+        /// Distinctive identifier tokens extracted from the added lines.
+        tokens: Vec<String>,
+    },
+}
+
+impl Seed {
+    /// Returns the repository path targeted by this seed.
+    #[must_use]
+    pub const fn path(&self) -> &RepoPath {
+        match self {
+            Self::DeletedLines { path, .. }
+            | Self::PureAdditionSymbol { path, .. }
+            | Self::PureAdditionAnchor { path, .. } => path,
+        }
+    }
+
+    /// Returns whether this seed originates from production or test code.
+    #[must_use]
+    pub const fn origin(&self) -> SeedOrigin {
+        match self {
+            Self::DeletedLines { origin, .. }
+            | Self::PureAdditionSymbol { origin, .. }
+            | Self::PureAdditionAnchor { origin, .. } => *origin,
+        }
+    }
+
+    /// Returns the primary line range associated with this seed in the pre-fix file.
+    #[must_use]
+    pub const fn primary_range(&self) -> LineRange {
+        match self {
+            Self::DeletedLines { range, .. } => *range,
+            Self::PureAdditionSymbol { anchor_range, .. }
+            | Self::PureAdditionAnchor { anchor_range, .. } => *anchor_range,
+        }
+    }
+
+    /// Returns the enclosing symbol if one was resolved.
+    #[must_use]
+    pub const fn symbol(&self) -> Option<&SymbolInfo> {
+        match self {
+            Self::DeletedLines {
+                enclosing_symbol, ..
+            } => enclosing_symbol.as_ref(),
+            Self::PureAdditionSymbol { symbol, .. } => Some(symbol),
+            Self::PureAdditionAnchor { .. } => None,
+        }
+    }
+
+    /// Returns distinctive identifier tokens extracted from the hunk.
+    #[must_use]
+    pub fn tokens(&self) -> &[String] {
+        match self {
+            Self::DeletedLines { tokens, .. }
+            | Self::PureAdditionSymbol { tokens, .. }
+            | Self::PureAdditionAnchor { tokens, .. } => tokens,
+        }
+    }
+
+    /// Returns `true` for pure-addition seeds.
+    #[must_use]
+    pub const fn is_pure_addition(&self) -> bool {
+        matches!(
+            self,
+            Self::PureAdditionSymbol { .. } | Self::PureAdditionAnchor { .. }
+        )
+    }
+}
+
+/// Complete seed collection extracted from a fix commit diff.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeedSet {
+    /// Extracted seeds in deterministic diff order.
+    pub seeds: Vec<Seed>,
+    /// `true` if at least one seed lies in a non-test path.
+    pub has_production_seeds: bool,
+    /// `true` if all relevant (production if any, else all) seeds are pure additions.
+    pub has_pure_addition_only: bool,
+}
+
+/// Extracts causal seeds from `diffs` by inspecting pre-fix blobs at `parent`.
+///
+/// # Errors
+///
+/// Propagates git blob read errors and tree-sitter parse errors.
+pub fn extract_seeds(
+    repo: &impl GitRepo,
+    parent: &CommitId,
+    diffs: &[FileDiff],
+) -> Result<SeedSet> {
+    let mut seeds = Vec::new();
+
+    for file in diffs {
+        if file.is_binary || matches!(file.status, FileStatus::Added) || file.hunks.is_empty() {
+            continue;
+        }
+        let Some(old_path) = file.old_path.as_ref() else {
+            continue;
+        };
+        let Some(blob) = repo.read_blob(parent, old_path)? else {
+            continue;
+        };
+        let Some(line_count) = count_lines(&blob) else {
+            continue;
+        };
+        let lang = Language::from_path(old_path);
+        let origin = if old_path.is_test_path() {
+            SeedOrigin::Test
+        } else {
+            SeedOrigin::Production
+        };
+
+        for hunk in &file.hunks {
+            if let Some(seed) = seed_from_hunk(old_path, &blob, line_count, lang, origin, hunk)? {
+                seeds.push(seed);
+            }
+        }
+    }
+
+    let has_production_seeds = seeds.iter().any(|s| s.origin() == SeedOrigin::Production);
+    let relevant: Vec<&Seed> = if has_production_seeds {
+        seeds
+            .iter()
+            .filter(|s| s.origin() == SeedOrigin::Production)
+            .collect()
+    } else {
+        seeds.iter().collect()
+    };
+    let has_pure_addition_only =
+        !relevant.is_empty() && relevant.iter().all(|s| s.is_pure_addition());
+
+    Ok(SeedSet {
+        seeds,
+        has_production_seeds,
+        has_pure_addition_only,
+    })
+}
+
+fn seed_from_hunk(
+    path: &RepoPath,
+    blob: &[u8],
+    line_count: NonZeroU32,
+    lang: Option<Language>,
+    origin: SeedOrigin,
+    hunk: &Hunk,
+) -> Result<Option<Seed>> {
+    let tokens = extract_hunk_tokens(hunk);
+
+    if let Some(raw_range) = hunk.old_line_range() {
+        let Some(range) = raw_range.clamp_end(line_count) else {
+            return Ok(None);
+        };
+        let substantive = hunk
+            .deleted
+            .iter()
+            .any(|line| !is_line_cosmetic_only(&line.content, lang));
+        let sym = if let Some(l) = lang {
+            find_symbol_for_range(blob, l, range)?
+        } else {
+            None
+        };
+        return Ok(Some(Seed::DeletedLines {
+            path: path.clone(),
+            range,
+            enclosing_symbol: sym,
+            substantive,
+            origin,
+            tokens,
+        }));
+    }
+
+    if !hunk.is_pure_addition() {
+        return Ok(None);
+    }
+
+    // Pure addition hunk: old_start is the line *before* the insertion (or 0 for top-of-file).
+    let raw_insert = hunk.old_start.clamp(1, line_count.get());
+    let insertion_line = LineNumber::new(raw_insert)?;
+    let next_insert = LineNumber::new(hunk.old_start.saturating_add(1).clamp(1, line_count.get()))?;
+
+    let sym = if let Some(l) = lang {
+        choose_pure_add_symbol(blob, l, insertion_line, next_insert)?
+    } else {
+        None
+    };
+
+    if let Some(symbol) = sym {
+        let anchor_range =
+            anchor_within_bounds(insertion_line, symbol.span.start(), symbol.span.end())?;
+        Ok(Some(Seed::PureAdditionSymbol {
+            path: path.clone(),
+            insertion_line,
+            symbol,
+            anchor_range,
+            origin,
+            tokens,
+        }))
+    } else {
+        let max_ln = LineNumber::from_non_zero(line_count);
+        let min_ln = LineNumber::new(1)?;
+        let anchor_range = anchor_within_bounds(insertion_line, min_ln, max_ln)?;
+        Ok(Some(Seed::PureAdditionAnchor {
+            path: path.clone(),
+            anchor_range,
+            origin,
+            tokens,
+        }))
+    }
+}
+
+fn find_symbol_for_range(
+    blob: &[u8],
+    lang: Language,
+    range: LineRange,
+) -> Result<Option<SymbolInfo>> {
+    if let Some(sym) = enclosing_symbol(blob, lang, range.start())? {
+        return Ok(Some(sym));
+    }
+    let mid = range.start().get() + (range.end().get() - range.start().get()) / 2;
+    let mid_ln = LineNumber::new(mid)?;
+    enclosing_symbol(blob, lang, mid_ln)
+}
+
+fn choose_pure_add_symbol(
+    blob: &[u8],
+    lang: Language,
+    line_before: LineNumber,
+    line_after: LineNumber,
+) -> Result<Option<SymbolInfo>> {
+    let before = enclosing_symbol(blob, lang, line_before)?;
+    let after = if line_after == line_before {
+        None
+    } else {
+        enclosing_symbol(blob, lang, line_after)?
+    };
+    Ok(match (before, after) {
+        (Some(b), Some(a)) => {
+            if a.kind.is_callable() && !b.kind.is_callable() {
+                Some(a)
+            } else {
+                Some(b)
+            }
+        }
+        (Some(b), None) => Some(b),
+        (None, Some(a)) => Some(a),
+        (None, None) => None,
+    })
+}
+
+fn anchor_within_bounds(
+    center: LineNumber,
+    min_line: LineNumber,
+    max_line: LineNumber,
+) -> Result<LineRange> {
+    let start = center.get().saturating_sub(1).max(min_line.get());
+    let end = center.get().saturating_add(1).min(max_line.get());
+    let s = LineNumber::new(start.min(end))?;
+    let e = LineNumber::new(end.max(start))?;
+    LineRange::new(s, e)
+}
+
+fn count_lines(blob: &[u8]) -> Option<NonZeroU32> {
+    if blob.is_empty() {
+        return None;
+    }
+    let mut newlines = 0usize;
+    for &b in blob {
+        if b == b'\n' {
+            newlines += 1;
+        }
+    }
+    let total = if blob.ends_with(b"\n") {
+        newlines
+    } else {
+        newlines.saturating_add(1)
+    };
+    let count = u32::try_from(total).ok()?;
+    NonZeroU32::new(count)
+}
+
+fn extract_hunk_tokens(hunk: &Hunk) -> Vec<String> {
+    let mut ranked: Vec<String> = Vec::new();
+    // Prefer tokens from deleted lines first, then added lines.
+    for line in hunk.deleted.iter().chain(hunk.added.iter()) {
+        for ident in ascii_identifiers(&line.content) {
+            if ident.len() < 4 || is_noise_token(&ident) {
+                continue;
+            }
+            if !ranked.iter().any(|existing| existing == &ident) {
+                ranked.push(ident);
+            }
+        }
+    }
+    // Sort longer (generally more specific) tokens first, preserving stable order on ties.
+    ranked.sort_by_key(|a| std::cmp::Reverse(a.len()));
+    ranked.truncate(8);
+    ranked
+}
+
+fn ascii_identifiers(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    while let Some(&b) = bytes.get(i) {
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            i += 1;
+            while bytes
+                .get(i)
+                .is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'_')
+            {
+                i += 1;
+            }
+            if let Some(slice) = line.get(start..i) {
+                out.push(slice.to_owned());
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn is_noise_token(token: &str) -> bool {
+    let lower = token.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "self"
+            | "this"
+            | "super"
+            | "true"
+            | "false"
+            | "none"
+            | "null"
+            | "return"
+            | "const"
+            | "static"
+            | "final"
+            | "async"
+            | "await"
+            | "string"
+            | "usize"
+            | "isize"
+            | "bool"
+            | "boolean"
+            | "void"
+            | "char"
+            | "long"
+            | "short"
+            | "float"
+            | "double"
+            | "auto"
+            | "extern"
+            | "inline"
+            | "typedef"
+            | "sizeof"
+            | "error"
+            | "result"
+            | "option"
+            | "some"
+            | "value"
+            | "data"
+            | "name"
+            | "item"
+            | "list"
+            | "dict"
+            | "func"
+            | "function"
+            | "class"
+            | "struct"
+            | "enum"
+            | "impl"
+            | "trait"
+            | "interface"
+            | "package"
+            | "import"
+            | "from"
+            | "export"
+            | "default"
+            | "else"
+            | "elif"
+            | "match"
+            | "switch"
+            | "case"
+            | "break"
+            | "continue"
+            | "while"
+            | "try"
+            | "catch"
+            | "finally"
+            | "throw"
+            | "raise"
+            | "pass"
+            | "with"
+            | "defer"
+            | "type"
+            | "test"
+            | "assert"
+            | "assert_eq"
+            | "println"
+            | "print"
+            | "number"
+            | "undefined"
+            | "readonly"
+            | "public"
+            | "private"
+            | "protected"
+            | "override"
+            | "range"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diff::{DiffLine, DiffLineKind};
+
+    #[test]
+    fn extracts_distinctive_tokens_and_filters_keywords() -> Result<()> {
+        let hunk = Hunk {
+            old_start: 10,
+            old_count: 1,
+            new_start: 10,
+            new_count: 1,
+            deleted: vec![DiffLine {
+                line_number: LineNumber::new(10)?,
+                kind: DiffLineKind::Deleted,
+                content: "    return token_cache.get(key) == None;".to_owned(),
+            }],
+            added: vec![DiffLine {
+                line_number: LineNumber::new(10)?,
+                kind: DiffLineKind::Added,
+                content: "    return token_cache.checked_lookup(key);".to_owned(),
+            }],
+        };
+        let tokens = extract_hunk_tokens(&hunk);
+        assert!(tokens.contains(&"checked_lookup".to_owned()));
+        assert!(tokens.contains(&"token_cache".to_owned()));
+        assert!(!tokens.contains(&"return".to_owned()));
+        assert!(!tokens.contains(&"None".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn counts_lines_with_and_without_trailing_newline() {
+        assert_eq!(count_lines(b""), None);
+        assert_eq!(count_lines(b"one\ntwo\n").map(NonZeroU32::get), Some(2));
+        assert_eq!(count_lines(b"one\ntwo").map(NonZeroU32::get), Some(2));
+    }
+}

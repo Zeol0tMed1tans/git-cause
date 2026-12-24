@@ -1,0 +1,46 @@
+[package]
+name = "git-cause"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Root-cause attribution over git history — AST-peeled blame, symbol lineage, and worktree DAG bisect"
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "git-cause"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tree-sitter = "0.25"
+tree-sitter-c = "0.24"
+tree-sitter-go = "0.25"
+tree-sitter-javascript = "0.23"
+tree-sitter-python = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-typescript = "0.23"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"

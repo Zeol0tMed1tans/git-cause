@@ -1,0 +1,1073 @@
+//! Multi-language tree-sitter symbol extraction and AST cosmetic-equivalence checks.
+
+use tree_sitter::{Node, Parser, Tree};
+
+use crate::error::{CauseError, Result};
+use crate::types::{Language, LineNumber, LineRange, SymbolInfo, SymbolKind};
+
+/// Extracts structural symbols from `source` sorted by `(span.start asc, span.end desc)`.
+///
+/// # Errors
+///
+/// Returns [`CauseError::TreeSitterLanguageError`] if the grammar cannot be initialized
+/// or tree-sitter fails to produce a syntax tree.
+pub fn extract_symbols(source: &[u8], lang: Language) -> Result<Vec<SymbolInfo>> {
+    let tree = parse_source(source, lang)?;
+    let mut symbols = Vec::new();
+    let mut scope: Vec<String> = Vec::new();
+    collect_symbols(tree.root_node(), source, lang, &mut scope, &mut symbols);
+    symbols.sort_by(|a, b| {
+        a.span
+            .start()
+            .cmp(&b.span.start())
+            .then_with(|| b.span.end().cmp(&a.span.end()))
+            .then_with(|| a.qualified_name.cmp(&b.qualified_name))
+    });
+    Ok(symbols)
+}
+
+/// Returns the innermost symbol whose span encloses `line`.
+///
+/// Callable symbols (`Function`, `Method`, `Macro`) are preferred over enclosing
+/// containers when spans tie.
+///
+/// # Errors
+///
+/// Propagates tree-sitter parsing errors from [`extract_symbols`].
+pub fn enclosing_symbol(
+    source: &[u8],
+    lang: Language,
+    line: LineNumber,
+) -> Result<Option<SymbolInfo>> {
+    let symbols = extract_symbols(source, lang)?;
+    let best = symbols
+        .into_iter()
+        .filter(|sym| sym.span.contains(line))
+        .min_by_key(|sym| {
+            let callable_rank = u8::from(!sym.kind.is_callable());
+            (sym.span.len(), callable_rank, sym.span.start().get())
+        });
+    Ok(best)
+}
+
+/// Finds a symbol in `source` by exact `qualified_name`, falling back to a unique `name` match.
+///
+/// # Errors
+///
+/// Propagates tree-sitter parsing errors from [`extract_symbols`].
+pub fn find_symbol_by_name(
+    source: &[u8],
+    lang: Language,
+    qualified_name: &str,
+    name: &str,
+) -> Result<Option<SymbolInfo>> {
+    let symbols = extract_symbols(source, lang)?;
+    if let Some(exact) = symbols
+        .iter()
+        .find(|sym| sym.qualified_name == qualified_name)
+    {
+        return Ok(Some(exact.clone()));
+    }
+    let mut name_matches = symbols.into_iter().filter(|sym| sym.name == name);
+    let first = name_matches.next();
+    if name_matches.next().is_some() {
+        return Ok(None);
+    }
+    Ok(first)
+}
+
+/// Returns `true` when `before` and `after` differ only in whitespace or comments.
+///
+/// If either tree contains syntax errors (`has_error()`), falls back conservatively
+/// to whitespace-only token equality so broken parses never hide real logic changes.
+///
+/// # Errors
+///
+/// Returns [`CauseError::TreeSitterLanguageError`] if grammar initialization or parsing fails.
+pub fn is_ast_cosmetic_equivalent(before: &[u8], after: &[u8], lang: Language) -> Result<bool> {
+    if before == after {
+        return Ok(true);
+    }
+    let tree_before = parse_source(before, lang)?;
+    let tree_after = parse_source(after, lang)?;
+    if tree_before.root_node().has_error() || tree_after.root_node().has_error() {
+        return Ok(whitespace_only_equivalent(before, after));
+    }
+    let events_before = canonical_ast_events(tree_before.root_node(), before, lang);
+    let events_after = canonical_ast_events(tree_after.root_node(), after, lang);
+    Ok(events_before == events_after)
+}
+
+/// Maps a line range in `after` back to its corresponding line range in `before`
+/// when both revisions are AST-cosmetic-equivalent (e.g. across formatting sweeps
+/// that wrap or unwrap lines).
+///
+/// Falls back to clamping `after_range` to `before`'s line count if parsing fails
+/// or the token streams cannot be aligned 1-to-1.
+///
+/// # Errors
+///
+/// Returns [`CauseError::TreeSitterLanguageError`] if grammar initialization or parsing fails.
+pub fn map_cosmetic_line_range(
+    before: &[u8],
+    after: &[u8],
+    lang: Language,
+    after_range: LineRange,
+) -> Result<Option<LineRange>> {
+    let Some(before_lines) = count_source_lines(before) else {
+        return Ok(None);
+    };
+    let tree_before = parse_source(before, lang)?;
+    let tree_after = parse_source(after, lang)?;
+    if tree_before.root_node().has_error() || tree_after.root_node().has_error() {
+        return Ok(Some(clamp_range_to_file(after_range, before_lines)));
+    }
+
+    let before_tokens = semantic_tokens_with_lines(tree_before.root_node(), before, lang);
+    let after_tokens = semantic_tokens_with_lines(tree_after.root_node(), after, lang);
+    if before_tokens.len() != after_tokens.len() || before_tokens.is_empty() {
+        return Ok(Some(clamp_range_to_file(after_range, before_lines)));
+    }
+
+    let mut matched_indices: Vec<usize> = after_tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, tok)| after_range.contains(tok.line))
+        .map(|(idx, _)| idx)
+        .collect();
+
+    if matched_indices.is_empty() {
+        // Range landed on a comment, blank line, or stripped grouping paren; pick nearest token.
+        let target = after_range.start().get();
+        if let Some((nearest_idx, _)) = after_tokens
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, tok)| tok.line.get().abs_diff(target))
+        {
+            matched_indices.push(nearest_idx);
+        }
+    }
+
+    let mut min_line: Option<LineNumber> = None;
+    let mut max_line: Option<LineNumber> = None;
+    for idx in matched_indices {
+        if let Some(btok) = before_tokens.get(idx) {
+            min_line = Some(min_line.map_or(btok.line, |cur| cur.min(btok.line)));
+            max_line = Some(max_line.map_or(btok.line, |cur| cur.max(btok.line)));
+        }
+    }
+
+    match (min_line, max_line) {
+        (Some(start), Some(end)) => Ok(Some(LineRange::new(start, end)?)),
+        _ => Ok(Some(clamp_range_to_file(after_range, before_lines))),
+    }
+}
+
+/// Returns `true` when the named symbol exists in both `before` and `after` and its
+/// semantic AST token stream (excluding comments and whitespace) is unchanged.
+///
+/// Returns `Ok(false)` if the symbol is missing from either revision.
+///
+/// # Errors
+///
+/// Returns [`CauseError::TreeSitterLanguageError`] if grammar initialization or parsing fails.
+pub fn is_symbol_cosmetic_equivalent(
+    before: &[u8],
+    after: &[u8],
+    lang: Language,
+    symbol: &SymbolInfo,
+) -> Result<bool> {
+    let tree_before = parse_source(before, lang)?;
+    let tree_after = parse_source(after, lang)?;
+    if tree_before.root_node().has_error() || tree_after.root_node().has_error() {
+        let sym_before = find_symbol_by_name(before, lang, &symbol.qualified_name, &symbol.name)?;
+        let sym_after = find_symbol_by_name(after, lang, &symbol.qualified_name, &symbol.name)?;
+        return match (sym_before, sym_after) {
+            (Some(sb), Some(sa)) => Ok(whitespace_only_equivalent(
+                slice_lines(before, sb.span),
+                slice_lines(after, sa.span),
+            )),
+            _ => Ok(false),
+        };
+    }
+
+    let node_before = find_symbol_node(
+        tree_before.root_node(),
+        before,
+        lang,
+        &symbol.qualified_name,
+        &symbol.name,
+    );
+    let node_after = find_symbol_node(
+        tree_after.root_node(),
+        after,
+        lang,
+        &symbol.qualified_name,
+        &symbol.name,
+    );
+    match (node_before, node_after) {
+        (Some(nb), Some(na)) => {
+            Ok(canonical_ast_events(nb, before, lang) == canonical_ast_events(na, after, lang))
+        }
+        _ => Ok(false),
+    }
+}
+
+/// Returns `true` if a single diff line is empty, whitespace-only, or purely a comment.
+#[must_use]
+pub fn is_line_cosmetic_only(line: &str, lang: Option<Language>) -> bool {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    match lang {
+        Some(Language::Python) => trimmed.starts_with('#'),
+        Some(
+            Language::Rust
+            | Language::TypeScript
+            | Language::Tsx
+            | Language::JavaScript
+            | Language::Go
+            | Language::C,
+        ) => {
+            trimmed.starts_with("//")
+                || trimmed.starts_with("/*")
+                || trimmed.starts_with('*')
+                || trimmed == "*/"
+        }
+        None => {
+            trimmed.starts_with("//")
+                || trimmed.starts_with('#')
+                || trimmed.starts_with("/*")
+                || trimmed == "*/"
+        }
+    }
+}
+
+fn parse_source(source: &[u8], lang: Language) -> Result<Tree> {
+    let mut parser = Parser::new();
+    let ts_lang = match lang {
+        Language::Rust => tree_sitter_rust::LANGUAGE.into(),
+        Language::Python => tree_sitter_python::LANGUAGE.into(),
+        Language::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+        Language::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+        Language::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
+        Language::Go => tree_sitter_go::LANGUAGE.into(),
+        Language::C => tree_sitter_c::LANGUAGE.into(),
+    };
+    parser
+        .set_language(&ts_lang)
+        .map_err(|err| CauseError::TreeSitterLanguageError {
+            language: lang.as_str(),
+            detail: err.to_string(),
+        })?;
+    parser
+        .parse(source, None)
+        .ok_or_else(|| CauseError::TreeSitterLanguageError {
+            language: lang.as_str(),
+            detail: "parser returned no syntax tree".to_owned(),
+        })
+}
+
+fn collect_symbols(
+    node: Node<'_>,
+    source: &[u8],
+    lang: Language,
+    scope: &mut Vec<String>,
+    out: &mut Vec<SymbolInfo>,
+) {
+    let classified = classify_node(node, source, lang, scope);
+    let pushed_scope = if let Some((kind, name, qualified_name, push_to_scope)) = classified {
+        if let Some(span) = node_line_range(node) {
+            out.push(SymbolInfo {
+                kind,
+                name: name.clone(),
+                qualified_name,
+                span,
+            });
+        }
+        if push_to_scope {
+            scope.push(name);
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_symbols(child, source, lang, scope, out);
+    }
+
+    if pushed_scope {
+        let _ = scope.pop();
+    }
+}
+
+fn find_symbol_node<'a>(
+    root: Node<'a>,
+    source: &[u8],
+    lang: Language,
+    qualified_name: &str,
+    name: &str,
+) -> Option<Node<'a>> {
+    let mut scope = Vec::new();
+    let mut exact = None;
+    let mut name_matches = Vec::new();
+    search_symbol_node(
+        root,
+        source,
+        lang,
+        &mut scope,
+        qualified_name,
+        name,
+        &mut exact,
+        &mut name_matches,
+    );
+    if exact.is_some() {
+        return exact;
+    }
+    if name_matches.len() == 1 {
+        name_matches.into_iter().next()
+    } else {
+        None
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_symbol_node<'a>(
+    node: Node<'a>,
+    source: &[u8],
+    lang: Language,
+    scope: &mut Vec<String>,
+    target_qualified: &str,
+    target_name: &str,
+    exact: &mut Option<Node<'a>>,
+    name_matches: &mut Vec<Node<'a>>,
+) {
+    if exact.is_some() {
+        return;
+    }
+    let pushed = if let Some((_, sym_name, sym_qualified, push_to_scope)) =
+        classify_node(node, source, lang, scope)
+    {
+        if sym_qualified == target_qualified {
+            *exact = Some(node);
+            return;
+        }
+        if sym_name == target_name {
+            name_matches.push(node);
+        }
+        if push_to_scope {
+            scope.push(sym_name);
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        search_symbol_node(
+            child,
+            source,
+            lang,
+            scope,
+            target_qualified,
+            target_name,
+            exact,
+            name_matches,
+        );
+        if exact.is_some() {
+            break;
+        }
+    }
+
+    if pushed {
+        let _ = scope.pop();
+    }
+}
+
+const fn scope_separator(lang: Language) -> &'static str {
+    match lang {
+        Language::Rust => "::",
+        Language::Python
+        | Language::TypeScript
+        | Language::Tsx
+        | Language::JavaScript
+        | Language::Go
+        | Language::C => ".",
+    }
+}
+
+fn qualify(scope: &[String], name: &str, lang: Language) -> String {
+    if scope.is_empty() {
+        name.to_owned()
+    } else {
+        format!(
+            "{}{}{}",
+            scope.join(scope_separator(lang)),
+            scope_separator(lang),
+            name
+        )
+    }
+}
+
+/// Returns `(kind, name, qualified_name, push_to_scope)`.
+fn classify_node(
+    node: Node<'_>,
+    source: &[u8],
+    lang: Language,
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    let kind = node.kind();
+    match lang {
+        Language::Rust => classify_rust(node, kind, source, scope),
+        Language::Python => classify_python(node, kind, source, scope),
+        Language::TypeScript | Language::Tsx | Language::JavaScript => {
+            classify_js_ts(node, kind, source, scope, lang)
+        }
+        Language::Go => classify_go(node, kind, source, scope),
+        Language::C => classify_c(node, kind, source, scope),
+    }
+}
+
+fn classify_rust(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "function_item" => {
+            let name = field_text(node, "name", source)?;
+            let sym_kind = if scope.is_empty() {
+                SymbolKind::Function
+            } else {
+                SymbolKind::Method
+            };
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((sym_kind, name, qualified, false))
+        }
+        "struct_item" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Struct, name, qualified, true))
+        }
+        "enum_item" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Enum, name, qualified, true))
+        }
+        "trait_item" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Trait, name, qualified, true))
+        }
+        "mod_item" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Module, name, qualified, true))
+        }
+        "macro_definition" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Macro, name, qualified, false))
+        }
+        "impl_item" => {
+            let type_node = node.child_by_field_name("type")?;
+            let raw = node_text(type_node, source)?;
+            let name = simplify_type_name(raw);
+            let qualified = qualify(scope, &name, Language::Rust);
+            Some((SymbolKind::Impl, name, qualified, true))
+        }
+        _ => None,
+    }
+}
+
+fn classify_python(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "class_definition" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Python);
+            Some((SymbolKind::Class, name, qualified, true))
+        }
+        "function_definition" => {
+            let name = field_text(node, "name", source)?;
+            let sym_kind = if scope.is_empty() {
+                SymbolKind::Function
+            } else {
+                SymbolKind::Method
+            };
+            let qualified = qualify(scope, &name, Language::Python);
+            Some((sym_kind, name, qualified, false))
+        }
+        _ => None,
+    }
+}
+
+fn classify_js_ts(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+    lang: Language,
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "class_declaration" | "abstract_class_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, lang);
+            Some((SymbolKind::Class, name, qualified, true))
+        }
+        "interface_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, lang);
+            Some((SymbolKind::Interface, name, qualified, true))
+        }
+        "function_declaration" | "generator_function_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, lang);
+            Some((SymbolKind::Function, name, qualified, false))
+        }
+        "method_definition" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, lang);
+            Some((SymbolKind::Method, name, qualified, false))
+        }
+        "variable_declarator" => {
+            let value = node.child_by_field_name("value")?;
+            if matches!(
+                value.kind(),
+                "arrow_function" | "function_expression" | "generator_function"
+            ) {
+                let name = field_text(node, "name", source)?;
+                let qualified = qualify(scope, &name, lang);
+                Some((SymbolKind::Function, name, qualified, false))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn classify_go(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "function_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::Go);
+            Some((SymbolKind::Function, name, qualified, false))
+        }
+        "method_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let receiver = go_receiver_type(node, source);
+            let qualified = receiver.map_or_else(
+                || qualify(scope, &name, Language::Go),
+                |recv| format!("{recv}.{name}"),
+            );
+            Some((SymbolKind::Method, name, qualified, false))
+        }
+        "type_spec" => {
+            let name = field_text(node, "name", source)?;
+            let type_node = node.child_by_field_name("type");
+            let sym_kind = match type_node.map(|n| n.kind()) {
+                Some("interface_type") => SymbolKind::Interface,
+                _ => SymbolKind::Struct,
+            };
+            let qualified = qualify(scope, &name, Language::Go);
+            Some((sym_kind, name, qualified, false))
+        }
+        _ => None,
+    }
+}
+
+fn go_receiver_type(method_node: Node<'_>, source: &[u8]) -> Option<String> {
+    let receiver = method_node.child_by_field_name("receiver")?;
+    let mut cursor = receiver.walk();
+    for param in receiver.children(&mut cursor) {
+        if param.kind() == "parameter_declaration"
+            && let Some(type_node) = param.child_by_field_name("type")
+        {
+            let raw = node_text(type_node, source)?;
+            return Some(simplify_type_name(raw));
+        }
+    }
+    None
+}
+
+fn classify_c(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "function_definition" => {
+            let decl = node.child_by_field_name("declarator")?;
+            let name = c_declarator_name(decl, source)?;
+            let qualified = qualify(scope, &name, Language::C);
+            Some((SymbolKind::Function, name, qualified, false))
+        }
+        "struct_specifier" => {
+            // Only emit definitions with bodies, not forward references.
+            let _body = node.child_by_field_name("body")?;
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::C);
+            Some((SymbolKind::Struct, name, qualified, true))
+        }
+        "enum_specifier" => {
+            let _body = node.child_by_field_name("body")?;
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::C);
+            Some((SymbolKind::Enum, name, qualified, false))
+        }
+        _ => None,
+    }
+}
+
+fn c_declarator_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+    if node.kind() == "identifier" {
+        return node_text(node, source).map(str::to_owned);
+    }
+    if let Some(inner) = node.child_by_field_name("declarator") {
+        return c_declarator_name(inner, source);
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        if let Some(found) = c_declarator_name(child, source) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn field_text(node: Node<'_>, field: &str, source: &[u8]) -> Option<String> {
+    let child = node.child_by_field_name(field)?;
+    node_text(child, source).map(str::to_owned)
+}
+
+fn node_text<'a>(node: Node<'_>, source: &'a [u8]) -> Option<&'a str> {
+    let slice = source.get(node.start_byte()..node.end_byte())?;
+    std::str::from_utf8(slice).ok()
+}
+
+fn simplify_type_name(raw: &str) -> String {
+    let trimmed = raw.trim().trim_start_matches(['*', '&']);
+    let without_generics = trimmed
+        .split_once('<')
+        .map_or(trimmed, |(head, _)| head)
+        .split_once('[')
+        .map_or(trimmed, |(head, _)| head);
+    without_generics.trim().to_owned()
+}
+
+fn node_line_range(node: Node<'_>) -> Option<LineRange> {
+    let start_row = u32::try_from(node.start_position().row).ok()?;
+    let end_row = u32::try_from(node.end_position().row).ok()?;
+    let start = LineNumber::new(start_row.checked_add(1)?).ok()?;
+    let end = LineNumber::new(end_row.checked_add(1)?).ok()?;
+    LineRange::new(start, end).ok()
+}
+
+#[derive(PartialEq, Eq)]
+enum AstEvent<'a> {
+    Enter(&'static str),
+    Leaf(&'static str, &'a [u8]),
+    Exit,
+}
+
+struct SemanticToken<'a> {
+    kind: &'static str,
+    bytes: &'a [u8],
+    line: LineNumber,
+    in_py_tuple: bool,
+}
+
+/// Emits a structural token stream that ignores comments, whitespace, stylistic trailing
+/// commas (preserving Python tuples), and redundant `parenthesized_expression` wrappers
+/// while retaining AST nesting so operator precedence changes are never conflated.
+fn canonical_ast_events<'a>(root: Node<'a>, source: &'a [u8], lang: Language) -> Vec<AstEvent<'a>> {
+    let mut events = Vec::new();
+    collect_ast_events(root, source, lang, &mut events);
+    // Drop stylistic trailing commas immediately before closing delimiters.
+    let mut out = Vec::with_capacity(events.len());
+    for idx in 0..events.len() {
+        let Some((ev, in_py_tuple)) = events.get(idx) else {
+            continue;
+        };
+        if matches!(ev, AstEvent::Leaf(",", _)) && !*in_py_tuple {
+            let next_is_closer = events
+                .get(idx + 1)
+                .is_some_and(|(next_ev, _)| matches!(next_ev, AstEvent::Leaf(")" | "]" | "}", _)));
+            if next_is_closer {
+                continue;
+            }
+        }
+        let cloned = match ev {
+            AstEvent::Enter(k) => AstEvent::Enter(k),
+            AstEvent::Leaf(k, b) => AstEvent::Leaf(k, b),
+            AstEvent::Exit => AstEvent::Exit,
+        };
+        out.push(cloned);
+    }
+    out
+}
+
+fn collect_ast_events<'a>(
+    node: Node<'a>,
+    source: &'a [u8],
+    lang: Language,
+    out: &mut Vec<(AstEvent<'a>, bool)>,
+) {
+    let kind = node.kind();
+    if is_comment_kind(kind) {
+        return;
+    }
+    if node.child_count() == 0 {
+        let bytes = source
+            .get(node.start_byte()..node.end_byte())
+            .unwrap_or(&[]);
+        if bytes.iter().all(u8::is_ascii_whitespace) {
+            return;
+        }
+        let in_py_tuple =
+            lang == Language::Python && node.parent().is_some_and(|p| p.kind() == "tuple");
+        out.push((AstEvent::Leaf(kind, bytes), in_py_tuple));
+        return;
+    }
+    if is_transparent_parens(kind) {
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            if matches!(child.kind(), "(" | ")") {
+                continue;
+            }
+            collect_ast_events(child, source, lang, out);
+        }
+        return;
+    }
+    out.push((AstEvent::Enter(kind), false));
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_ast_events(child, source, lang, out);
+    }
+    out.push((AstEvent::Exit, false));
+}
+
+fn semantic_tokens_with_lines<'a>(
+    root: Node<'a>,
+    source: &'a [u8],
+    lang: Language,
+) -> Vec<SemanticToken<'a>> {
+    let mut raw = Vec::new();
+    collect_semantic_tokens_with_lines(root, source, lang, &mut raw);
+    let mut tokens = Vec::with_capacity(raw.len());
+    for idx in 0..raw.len() {
+        let Some(tok) = raw.get(idx) else {
+            continue;
+        };
+        if tok.kind == ","
+            && !tok.in_py_tuple
+            && raw
+                .get(idx + 1)
+                .is_some_and(|next_t| matches!(next_t.kind, ")" | "]" | "}"))
+        {
+            continue;
+        }
+        tokens.push(SemanticToken {
+            kind: tok.kind,
+            bytes: tok.bytes,
+            line: tok.line,
+            in_py_tuple: tok.in_py_tuple,
+        });
+    }
+    tokens
+}
+
+fn collect_semantic_tokens_with_lines<'a>(
+    node: Node<'a>,
+    source: &'a [u8],
+    lang: Language,
+    out: &mut Vec<SemanticToken<'a>>,
+) {
+    let kind = node.kind();
+    if is_comment_kind(kind) {
+        return;
+    }
+    if node.child_count() == 0 {
+        let bytes = source
+            .get(node.start_byte()..node.end_byte())
+            .unwrap_or(&[]);
+        if bytes.iter().all(u8::is_ascii_whitespace) {
+            return;
+        }
+        let Ok(row) = u32::try_from(node.start_position().row) else {
+            return;
+        };
+        let Ok(line) = LineNumber::new(row.saturating_add(1)) else {
+            return;
+        };
+        let in_py_tuple =
+            lang == Language::Python && node.parent().is_some_and(|p| p.kind() == "tuple");
+        out.push(SemanticToken {
+            kind,
+            bytes,
+            line,
+            in_py_tuple,
+        });
+        return;
+    }
+    if is_transparent_parens(kind) {
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            if matches!(child.kind(), "(" | ")") {
+                continue;
+            }
+            collect_semantic_tokens_with_lines(child, source, lang, out);
+        }
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_semantic_tokens_with_lines(child, source, lang, out);
+    }
+}
+
+fn is_transparent_parens(kind: &str) -> bool {
+    kind == "parenthesized_expression"
+}
+
+fn count_source_lines(blob: &[u8]) -> Option<std::num::NonZeroU32> {
+    if blob.is_empty() {
+        return None;
+    }
+    let mut newlines = 0usize;
+    for &b in blob {
+        if b == b'\n' {
+            newlines += 1;
+        }
+    }
+    let total = if blob.ends_with(b"\n") {
+        newlines
+    } else {
+        newlines.saturating_add(1)
+    };
+    std::num::NonZeroU32::new(u32::try_from(total).ok()?)
+}
+
+fn clamp_range_to_file(range: LineRange, max_lines: std::num::NonZeroU32) -> LineRange {
+    let max_ln = LineNumber::from_non_zero(max_lines);
+    let start = range.start().min(max_ln);
+    let end = range.end().min(max_ln).max(start);
+    LineRange::new(start, end).unwrap_or_else(|_| LineRange::single(max_ln))
+}
+
+fn is_comment_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "comment" | "line_comment" | "block_comment" | "doc_comment"
+    )
+}
+
+fn whitespace_only_equivalent(before: &[u8], after: &[u8]) -> bool {
+    let left = before.iter().copied().filter(|b| !b.is_ascii_whitespace());
+    let right = after.iter().copied().filter(|b| !b.is_ascii_whitespace());
+    left.eq(right)
+}
+
+fn slice_lines(source: &[u8], span: LineRange) -> &[u8] {
+    let start_line = span.start().get() as usize;
+    let end_line = span.end().get() as usize;
+    let mut current_line = 1usize;
+    let mut start_byte = 0usize;
+    let mut end_byte = source.len();
+    for (idx, &byte) in source.iter().enumerate() {
+        if byte == b'\n' {
+            if current_line == end_line {
+                end_byte = idx + 1;
+                break;
+            }
+            current_line += 1;
+            if current_line == start_line {
+                start_byte = idx + 1;
+            }
+        }
+    }
+    source.get(start_byte..end_byte).unwrap_or(&[])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_rust_impl_methods_and_enclosing() -> Result<()> {
+        let src = b"\
+pub struct Router {
+    base: usize,
+}
+
+impl Router {
+    pub fn resolve(&self, x: usize) -> usize {
+        self.base + x
+    }
+}
+";
+        let syms = extract_symbols(src, Language::Rust)?;
+        assert!(syms.iter().any(|s| s.qualified_name == "Router::resolve"));
+        let enc = enclosing_symbol(src, Language::Rust, LineNumber::new(7)?)?;
+        assert_eq!(
+            enc.as_ref().map(|s| s.qualified_name.as_str()),
+            Some("Router::resolve")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extracts_python_ts_go_c_symbols() -> Result<()> {
+        let py = b"class Parser:\n    def parse(self, s):\n        return s\n";
+        let py_enc = enclosing_symbol(py, Language::Python, LineNumber::new(3)?)?;
+        assert_eq!(
+            py_enc.as_ref().map(|s| s.qualified_name.as_str()),
+            Some("Parser.parse")
+        );
+
+        let ts = b"class Cache {\n  get(k: string): number {\n    return k.length;\n  }\n}\nconst make = (x: number) => x + 1;\n";
+        let ts_syms = extract_symbols(ts, Language::TypeScript)?;
+        assert!(ts_syms.iter().any(|s| s.qualified_name == "Cache.get"));
+        assert!(ts_syms.iter().any(|s| s.qualified_name == "make"));
+
+        let go = b"package p\ntype Server struct{}\nfunc (s *Server) Handle(x int) int {\n\treturn x\n}\n";
+        let go_enc = enclosing_symbol(go, Language::Go, LineNumber::new(4)?)?;
+        assert_eq!(
+            go_enc.as_ref().map(|s| s.qualified_name.as_str()),
+            Some("Server.Handle")
+        );
+
+        let c = b"int compute(int *ptr) {\n    return *ptr;\n}\n";
+        let c_enc = enclosing_symbol(c, Language::C, LineNumber::new(2)?)?;
+        assert_eq!(
+            c_enc.as_ref().map(|s| s.qualified_name.as_str()),
+            Some("compute")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn detects_ast_cosmetic_equivalence() -> Result<()> {
+        let before = b"fn divide(a: i32, b: i32) -> i32 { a / b }\n";
+        let formatted = b"// doc comment\nfn divide(\n    a: i32,\n    b: i32,\n) -> i32 {\n    a / b // inline\n}\n";
+        let logic_change = b"fn divide(a: i32, b: i32) -> i32 { a / (b + 1) }\n";
+
+        assert!(is_ast_cosmetic_equivalent(
+            before,
+            formatted,
+            Language::Rust
+        )?);
+        assert!(!is_ast_cosmetic_equivalent(
+            before,
+            logic_change,
+            Language::Rust
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn detects_symbol_level_cosmetic_equivalence() -> Result<()> {
+        let before = b"fn foo() -> i32 { 1 }\nfn bar() -> i32 { 2 }\n";
+        let other_changed = b"fn foo() -> i32 { 1 }\nfn bar() -> i32 { 999 }\n";
+        let foo_changed = b"fn foo() -> i32 { 42 }\nfn bar() -> i32 { 2 }\n";
+
+        let foo_sym =
+            find_symbol_by_name(before, Language::Rust, "foo", "foo")?.ok_or_else(|| {
+                CauseError::ParseError {
+                    context: "test",
+                    detail: "missing foo".to_owned(),
+                }
+            })?;
+        assert!(is_symbol_cosmetic_equivalent(
+            before,
+            other_changed,
+            Language::Rust,
+            &foo_sym
+        )?);
+        assert!(!is_symbol_cosmetic_equivalent(
+            before,
+            foo_changed,
+            Language::Rust,
+            &foo_sym
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn syntax_error_falls_back_conservatively() -> Result<()> {
+        let before = b"fn broken( { let x = 1; }\n";
+        let comment_diff = b"fn broken( { /* hi */ let x = 1; }\n";
+        let space_diff = b"fn  broken(\n  { let x=1; }\n";
+        assert!(!is_ast_cosmetic_equivalent(
+            before,
+            comment_diff,
+            Language::Rust
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            before,
+            space_diff,
+            Language::Rust
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn cosmetic_parens_precedence_and_python_tuple_semantics() -> Result<()> {
+        // Prettier wrapping return expression in parens is cosmetic.
+        let ts_before = b"function f(k: string) { return k.length + 1; }\n";
+        let ts_after = b"function f(\n  k: string,\n) {\n  return (\n    k.length + 1\n  );\n}\n";
+        assert!(is_ast_cosmetic_equivalent(
+            ts_before,
+            ts_after,
+            Language::TypeScript
+        )?);
+
+        // Mapping line 5 (`k.length + 1`) back across reformat lands on line 1.
+        let mapped = map_cosmetic_line_range(
+            ts_before,
+            ts_after,
+            Language::TypeScript,
+            LineRange::single(LineNumber::new(5)?),
+        )?;
+        assert_eq!(mapped, Some(LineRange::single(LineNumber::new(1)?)));
+
+        // Precedence changes are NEVER cosmetic.
+        let prec_a = b"function f(a: number, b: number, c: number) { return (a + b) * c; }\n";
+        let prec_b = b"function f(a: number, b: number, c: number) { return a + b * c; }\n";
+        assert!(!is_ast_cosmetic_equivalent(
+            prec_a,
+            prec_b,
+            Language::TypeScript
+        )?);
+
+        // Python 1-element tuple trailing comma is semantic, NOT cosmetic.
+        let py_scalar = b"x = (1)\n";
+        let py_tuple = b"x = (1,)\n";
+        assert!(!is_ast_cosmetic_equivalent(
+            py_scalar,
+            py_tuple,
+            Language::Python
+        )?);
+        Ok(())
+    }
+}

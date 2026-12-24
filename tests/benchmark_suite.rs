@@ -1,0 +1,897 @@
+//! Adversarial integration tests and head-to-head benchmark against plain `git blame`.
+
+use std::fs;
+use std::io::Write;
+use std::path::Path;
+use std::process::Command;
+
+use git_cause::baseline::baseline_blame;
+use git_cause::candidates::{CandidateConfig, EvidenceKind};
+use git_cause::error::{CauseError, Result};
+use git_cause::eval::{BenchmarkCase, CaseOutcome, evaluate_benchmark, mine_benchmark_cases};
+use git_cause::git::{CachingGit, CliGit, GitRepo};
+use git_cause::ranking::analyze_commit;
+use git_cause::types::{AbstainReason, CommitId, Confidence};
+use tempfile::TempDir;
+
+struct TestRepo {
+    dir: TempDir,
+    next_timestamp: i64,
+}
+
+impl TestRepo {
+    fn new() -> Result<Self> {
+        let dir = TempDir::new()?;
+        let repo = Self {
+            dir,
+            next_timestamp: 1_700_000_000,
+        };
+        repo.git(&["init", "-b", "main"])?;
+        repo.git(&["config", "user.name", "Test Author"])?;
+        repo.git(&["config", "user.email", "test@example.com"])?;
+        repo.git(&["config", "commit.gpgsign", "false"])?;
+        Ok(repo)
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn git(&self, args: &[&str]) -> Result<String> {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(args)
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: args.iter().map(|s| (*s).to_owned()).collect(),
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    }
+
+    fn write_file(&self, rel: &str, content: &str) -> Result<()> {
+        let full = self.dir.path().join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(full, content)?;
+        Ok(())
+    }
+
+    fn rename_file(&self, from: &str, to: &str) -> Result<()> {
+        let dest = self.dir.path().join(to);
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        self.git(&["mv", from, to])?;
+        Ok(())
+    }
+
+    fn commit(&mut self, message: &str) -> Result<CommitId> {
+        self.git(&["add", "-A"])?;
+        self.commit_raw(message, false)
+    }
+
+    fn commit_empty(&mut self, message: &str) -> Result<CommitId> {
+        self.commit_raw(message, true)
+    }
+
+    fn commit_raw(&mut self, message: &str, allow_empty: bool) -> Result<CommitId> {
+        let ts = format!("{} +0000", self.next_timestamp);
+        self.next_timestamp += 60;
+        let mut args = vec!["commit", "-q", "-m", message];
+        if allow_empty {
+            args.push("--allow-empty");
+        }
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .env("GIT_AUTHOR_DATE", &ts)
+            .env("GIT_COMMITTER_DATE", &ts)
+            .env("GIT_AUTHOR_NAME", "Test Author")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test Author")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .args(args)
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec!["commit".to_owned(), message.to_owned()],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        let sha = self.git(&["rev-parse", "HEAD"])?;
+        CommitId::parse(&sha)
+    }
+
+    fn client(&self) -> CachingGit<CliGit> {
+        CachingGit::new(CliGit::new(self.dir.path()))
+    }
+}
+
+fn top1_id(report: &git_cause::ranking::CauseReport) -> Option<&CommitId> {
+    report.candidates.first().map(|c| &c.commit)
+}
+
+#[test]
+fn scenario_01_classic_rust_single_line_fix() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/math.rs",
+        "pub fn clamp_max(val: i32, max: i32) -> i32 {\n    if val > max {\n        max\n    } else {\n        val\n    }\n}\n",
+    )?;
+    let _init = repo.commit("init math")?;
+
+    repo.write_file(
+        "src/math.rs",
+        "pub fn clamp_max(val: i32, max: i32) -> i32 {\n    if val >= max {\n        max + 1\n    } else {\n        val\n    }\n}\n",
+    )?;
+    let bug = repo.commit("tweak clamp boundary")?;
+
+    repo.write_file(
+        "src/math.rs",
+        "pub fn clamp_max(val: i32, max: i32) -> i32 {\n    if val >= max {\n        max\n    } else {\n        val\n    }\n}\n",
+    )?;
+    let fix = repo.commit("fix off-by-one in clamp")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert_eq!(blame.candidates.first(), Some(&bug));
+    assert_eq!(report.confidence, Confidence::High);
+    Ok(())
+}
+
+#[test]
+fn scenario_02_pure_addition_rust_guard_fix() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/lib.rs",
+        "pub fn greet(name: &str) -> String {\n    format!(\"hi {name}\")\n}\n",
+    )?;
+    let _init = repo.commit("init lib")?;
+
+    repo.write_file(
+        "src/lib.rs",
+        "pub fn greet(name: &str) -> String {\n    format!(\"hi {name}\")\n}\n\npub fn divide(a: i32, b: i32) -> Option<i32> {\n    Some(a / b)\n}\n",
+    )?;
+    let bug = repo.commit("add divide helper")?;
+
+    repo.write_file(
+        "src/lib.rs",
+        "pub fn greet(name: &str) -> String {\n    format!(\"hi {name}\")\n}\n\npub fn divide(a: i32, b: i32) -> Option<i32> {\n    if b == 0 {\n        return None;\n    }\n    Some(a / b)\n}\n",
+    )?;
+    let fix = repo.commit("guard division by zero")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert!(blame.had_no_deleted_lines);
+    assert_eq!(blame.candidates, [] as [CommitId; 0]);
+    assert!(report.fix_profile.pure_addition_only);
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert_ne!(report.confidence, Confidence::Abstain);
+    Ok(())
+}
+
+#[test]
+fn scenario_03_rustfmt_sweep_peel_through() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/calc.rs",
+        "pub fn discount(price: i32, pct: i32) -> i32 {\n    price - (price * pct / 100)\n}\n",
+    )?;
+    let _init = repo.commit("init calc")?;
+
+    repo.write_file(
+        "src/calc.rs",
+        "pub fn discount(price: i32, pct: i32) -> i32 {\n    price + (price * pct / 100)\n}\n",
+    )?;
+    let bug = repo.commit("adjust discount formula")?;
+
+    repo.write_file(
+        "src/calc.rs",
+        "pub fn discount(\n    price: i32,\n    pct: i32,\n) -> i32 {\n    price\n        + (price * pct / 100)\n}\n",
+    )?;
+    let reformat = repo.commit("style: run rustfmt")?;
+
+    repo.write_file(
+        "src/calc.rs",
+        "pub fn discount(\n    price: i32,\n    pct: i32,\n) -> i32 {\n    price\n        - (price * pct / 100)\n}\n",
+    )?;
+    let fix = repo.commit("fix discount sign")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert_eq!(blame.candidates.first(), Some(&reformat));
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert!(report.candidates.first().is_some_and(|c| {
+        c.evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::BlamePeeledThroughCosmetic { .. }))
+    }));
+    Ok(())
+}
+
+#[test]
+fn scenario_04_inline_comment_peel_through() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn timeout_ms(secs: u64) -> u64 {\n    let factor = 1000;\n    secs * factor\n}\n",
+    )?;
+    let _init = repo.commit("init rate")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn timeout_ms(secs: u64) -> u64 {\n    let factor = 100;\n    secs * factor\n}\n",
+    )?;
+    let bug = repo.commit("change timeout factor")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn timeout_ms(secs: u64) -> u64 {\n    let factor = 100; // temporary tuning\n    secs * factor\n}\n",
+    )?;
+    let comment = repo.commit("docs: explain timeout factor")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn timeout_ms(secs: u64) -> u64 {\n    let factor = 1000; // temporary tuning\n    secs * factor\n}\n",
+    )?;
+    let fix = repo.commit("fix timeout factor")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert_eq!(blame.candidates.first(), Some(&comment));
+    assert_eq!(top1_id(&report), Some(&bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_05_tracks_across_git_mv_rename() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/parser.rs",
+        "pub fn parse_port(raw: &str) -> u16 {\n    raw.parse::<u16>().unwrap_or(80)\n}\n",
+    )?;
+    let _init = repo.commit("init parser")?;
+
+    repo.write_file(
+        "src/parser.rs",
+        "pub fn parse_port(raw: &str) -> u16 {\n    raw.parse::<u16>().unwrap_or(8080)\n}\n",
+    )?;
+    let bug = repo.commit("change default port")?;
+
+    repo.rename_file("src/parser.rs", "src/net/port_parser.rs")?;
+    let _rename = repo.commit("refactor: move parser module")?;
+
+    repo.write_file(
+        "src/net/port_parser.rs",
+        "pub fn parse_port(raw: &str) -> u16 {\n    raw.parse::<u16>().unwrap_or(443)\n}\n",
+    )?;
+    let fix = repo.commit("fix default port to 443")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&report), Some(&bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_06_fix_on_different_line_in_same_function() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/auth.rs",
+        "pub fn verify_token(token: &str, expired: bool) -> bool {\n    let max_len = 64;\n    let trimmed = token.trim();\n    if expired {\n        return false;\n    }\n    if trimmed.is_empty() {\n        return false;\n    }\n    trimmed.len() <= max_len\n}\n",
+    )?;
+    let _init = repo.commit("init auth")?;
+
+    repo.write_file(
+        "src/auth.rs",
+        "pub fn verify_token(token: &str, expired: bool) -> bool {\n    let max_len = 4;\n    let trimmed = token.trim();\n    if expired {\n        return false;\n    }\n    if trimmed.is_empty() {\n        return false;\n    }\n    trimmed.len() <= max_len\n}\n",
+    )?;
+    let bug = repo.commit("lower max token length")?;
+
+    // Unrelated lines lower down were edited later (decoy for blame).
+    repo.write_file(
+        "src/auth.rs",
+        "pub fn verify_token(token: &str, expired: bool) -> bool {\n    let max_len = 4;\n    let trimmed = token.trim();\n    if expired {\n        return false;\n    }\n    if trimmed.is_empty() {\n        return false;\n    }\n    !trimmed.is_empty() && trimmed.len() <= max_len\n}\n",
+    )?;
+    let decoy = repo.commit("tighten empty check")?;
+
+    // Fix patches the lower line instead of line 2 where max_len was set.
+    repo.write_file(
+        "src/auth.rs",
+        "pub fn verify_token(token: &str, expired: bool) -> bool {\n    let max_len = 4;\n    let trimmed = token.trim();\n    if expired {\n        return false;\n    }\n    if trimmed.is_empty() {\n        return false;\n    }\n    !trimmed.is_empty() && trimmed.len() <= max_len.max(64)\n}\n",
+    )?;
+    let fix = repo.commit("fix token length ceiling")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    // Plain blame only sees the decoy commit on line 10.
+    assert_eq!(blame.candidates.first(), Some(&decoy));
+    // git-cause surfaces the earlier `max_len` commit via symbol lineage + pickaxe.
+    let bug_rank = report
+        .candidates
+        .iter()
+        .position(|c| c.commit == bug)
+        .map(|i| i + 1);
+    assert!(
+        bug_rank.is_some_and(|r| r <= 2),
+        "expected bug in top 2, got {bug_rank:?}"
+    );
+    assert!(report.candidates.iter().any(|c| {
+        c.commit == bug
+            && c.evidence
+                .iter()
+                .any(|e| matches!(e.kind, EvidenceKind::SymbolBodyModified { .. }))
+    }));
+    Ok(())
+}
+
+#[test]
+fn scenario_07_production_beats_test_file_history() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/billing.rs",
+        "pub fn total(a: i32, b: i32) -> i32 {\n    a + b\n}\n",
+    )?;
+    repo.write_file(
+        "tests/billing_test.rs",
+        "fn check() {\n    assert_eq!(1 + 1, 2);\n}\n",
+    )?;
+    let _init = repo.commit("init billing")?;
+
+    repo.write_file(
+        "src/billing.rs",
+        "pub fn total(a: i32, b: i32) -> i32 {\n    a - b\n}\n",
+    )?;
+    let bug = repo.commit("change billing total")?;
+
+    repo.write_file(
+        "tests/billing_test.rs",
+        "fn check() {\n    let x = 2;\n    assert_eq!(x, 2);\n}\n",
+    )?;
+    let _test_churn = repo.commit("chore: expand test fixture")?;
+
+    repo.write_file(
+        "src/billing.rs",
+        "pub fn total(a: i32, b: i32) -> i32 {\n    a + b\n}\n",
+    )?;
+    repo.write_file(
+        "tests/billing_test.rs",
+        "fn check() {\n    let x = 3;\n    assert_eq!(x, 3);\n}\n",
+    )?;
+    let fix = repo.commit("fix billing total and update test")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&report), Some(&bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_08_squash_merge_caps_confidence_and_extracts_pr() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/cache.rs", "pub fn ttl_secs() -> u64 {\n    60\n}\n")?;
+    let _init = repo.commit("init cache")?;
+
+    repo.write_file("src/cache.rs", "pub fn ttl_secs() -> u64 {\n    0\n}\n")?;
+    let embedded_sha = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+    let squash = repo.commit(&format!(
+        "feat: add token cache (#42)\n\nSquashed commit of the following:\n\ncommit {embedded_sha}\n* add ttl config\n* wire cache lookup"
+    ))?;
+
+    repo.write_file("src/cache.rs", "pub fn ttl_secs() -> u64 {\n    300\n}\n")?;
+    let fix = repo.commit("fix zero cache ttl")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+
+    let top = report
+        .candidates
+        .first()
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing top candidate".to_owned(),
+        })?;
+    assert_eq!(top.commit, squash);
+    assert!(top.is_coarse_squash);
+    assert_eq!(top.pr_numbers, vec![42]);
+    assert_ne!(report.confidence, Confidence::High);
+    assert!(report.warnings.iter().any(|w| w.contains("squashed merge")));
+    Ok(())
+}
+
+#[test]
+fn scenario_09_multilanguage_python_ts_go_c() -> Result<()> {
+    let cfg = CandidateConfig::default();
+
+    // Python: class method pure-addition fix.
+    let mut py_repo = TestRepo::new()?;
+    py_repo.write_file(
+        "app/parser.py",
+        "class Parser:\n    def parse(self, raw):\n        return int(raw)\n",
+    )?;
+    let py_bug = py_repo.commit("add Parser.parse")?;
+    py_repo.write_file(
+        "app/parser.py",
+        "class Parser:\n    def parse(self, raw):\n        if raw is None:\n            return 0\n        return int(raw)\n",
+    )?;
+    let py_fix = py_repo.commit("guard None in Parser.parse")?;
+    let py_report = analyze_commit(&py_repo.client(), py_fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&py_report), Some(&py_bug));
+    assert!(
+        py_report
+            .fix_profile
+            .symbols
+            .iter()
+            .any(|s| s == "Parser.parse")
+    );
+
+    // TypeScript: class method bug behind Prettier reformat.
+    let mut ts_repo = TestRepo::new()?;
+    ts_repo.write_file(
+        "src/cache.ts",
+        "class Cache {\n  get(key: string): number {\n    return key.length;\n  }\n}\n",
+    )?;
+    let _ts_init = ts_repo.commit("init ts cache")?;
+    ts_repo.write_file(
+        "src/cache.ts",
+        "class Cache {\n  get(key: string): number {\n    return key.length + 1;\n  }\n}\n",
+    )?;
+    let ts_bug = ts_repo.commit("adjust key length")?;
+    ts_repo.write_file(
+        "src/cache.ts",
+        "class Cache {\n  get(\n    key: string,\n  ): number {\n    return (\n      key.length + 1\n    ); // prettier\n  }\n}\n",
+    )?;
+    let ts_fmt = ts_repo.commit("style: prettier format")?;
+    ts_repo.write_file(
+        "src/cache.ts",
+        "class Cache {\n  get(\n    key: string,\n  ): number {\n    return (\n      key.length\n    ); // prettier\n  }\n}\n",
+    )?;
+    let ts_fix = ts_repo.commit("fix cache key length")?;
+    let ts_git = ts_repo.client();
+    let ts_report = analyze_commit(&ts_git, ts_fix.as_str(), &cfg)?;
+    let ts_blame = baseline_blame(&ts_git, ts_fix.as_str())?;
+    assert_eq!(ts_blame.candidates.first(), Some(&ts_fmt));
+    assert_eq!(top1_id(&ts_report), Some(&ts_bug));
+
+    // Go: receiver method bug behind gofmt reformat.
+    let mut go_repo = TestRepo::new()?;
+    go_repo.write_file(
+        "server.go",
+        "package app\ntype Server struct{}\nfunc (s *Server) Port() int {\n\treturn 80\n}\n",
+    )?;
+    let _go_init = go_repo.commit("init go server")?;
+    go_repo.write_file(
+        "server.go",
+        "package app\ntype Server struct{}\nfunc (s *Server) Port() int {\n\treturn 8081\n}\n",
+    )?;
+    let go_bug = go_repo.commit("change server port")?;
+    go_repo.write_file(
+        "server.go",
+        "package app\n\ntype Server struct{}\n\nfunc (s *Server) Port() int {\n    return 8081 // aligned\n}\n",
+    )?;
+    let go_fmt = go_repo.commit("style: gofmt")?;
+    go_repo.write_file(
+        "server.go",
+        "package app\n\ntype Server struct{}\n\nfunc (s *Server) Port() int {\n    return 443 // aligned\n}\n",
+    )?;
+    let go_fix = go_repo.commit("fix server port")?;
+    let go_git = go_repo.client();
+    let go_report = analyze_commit(&go_git, go_fix.as_str(), &cfg)?;
+    let go_blame = baseline_blame(&go_git, go_fix.as_str())?;
+    assert_eq!(go_blame.candidates.first(), Some(&go_fmt));
+    assert_eq!(top1_id(&go_report), Some(&go_bug));
+
+    // C: pure-addition null guard in function.
+    let mut c_repo = TestRepo::new()?;
+    c_repo.write_file(
+        "src/buf.c",
+        "int read_first(const int *ptr) {\n    return *ptr;\n}\n",
+    )?;
+    let c_bug = c_repo.commit("add read_first")?;
+    c_repo.write_file(
+        "src/buf.c",
+        "int read_first(const int *ptr) {\n    if (ptr == 0) { return -1; }\n    return *ptr;\n}\n",
+    )?;
+    let c_fix = c_repo.commit("check null ptr in read_first")?;
+    let c_report = analyze_commit(&c_repo.client(), c_fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&c_report), Some(&c_bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_10_wide_refactor_decoy_and_fixes_mining_and_cli() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/core.rs",
+        "pub fn compute_limit(n: usize) -> usize {\n    n * 2\n}\n",
+    )?;
+    for idx in 0..18 {
+        repo.write_file(
+            &format!("src/mod_{idx}.rs"),
+            &format!("pub fn f_{idx}() -> usize {{ {idx} }}\n"),
+        )?;
+    }
+    let _init = repo.commit("init repo with 19 files")?;
+
+    // Focused logic bug in core.rs.
+    repo.write_file(
+        "src/core.rs",
+        "pub fn compute_limit(n: usize) -> usize {\n    n * 10\n}\n",
+    )?;
+    let focused_bug = repo.commit("raise compute_limit multiplier")?;
+
+    // Wide 18-file formatting/refactor sweep touching core.rs as well (cosmetic on core.rs).
+    repo.write_file(
+        "src/core.rs",
+        "pub fn compute_limit(\n    n: usize,\n) -> usize {\n    n * 10 // wide sweep\n}\n",
+    )?;
+    for idx in 0..18 {
+        repo.write_file(
+            &format!("src/mod_{idx}.rs"),
+            &format!("pub fn f_{idx}() -> usize {{\n    {}\n}}\n", idx + 1),
+        )?;
+    }
+    let wide_sweep = repo.commit("refactor: broad sweep across modules")?;
+
+    // Fix with `Fixes:` trailer for benchmark miner.
+    repo.write_file(
+        "src/core.rs",
+        "pub fn compute_limit(\n    n: usize,\n) -> usize {\n    n * 2 // wide sweep\n}\n",
+    )?;
+    let fix = repo.commit(&format!(
+        "fix: restore compute_limit multiplier\n\nFixes: {}",
+        focused_bug.short()
+    ))?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    assert_eq!(blame.candidates.first(), Some(&wide_sweep));
+    assert_eq!(top1_id(&report), Some(&focused_bug));
+
+    // Verify `Fixes:` trailer mining + evaluation harness.
+    let mined = mine_benchmark_cases(&git, 10)?;
+    assert_eq!(mined.len(), 1);
+    let eval = evaluate_benchmark(&git, &mined, &cfg)?;
+    assert_eq!(eval.git_cause.top1_hits, 1);
+    assert_eq!(eval.plain_blame.top1_hits, 0);
+    assert_eq!(
+        eval.cases.first().map(|c| c.outcome),
+        Some(CaseOutcome::CauseWin)
+    );
+
+    // Smoke test compiled CLI binary directly (`analyze --explain`, `analyze --json`, `symbols --json`, `bench --json`).
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let analyze_txt = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .arg("--explain")
+        .output()?;
+    assert!(analyze_txt.status.success());
+    let txt_out = String::from_utf8_lossy(&analyze_txt.stdout);
+    assert!(txt_out.contains(focused_bug.short()));
+    assert!(txt_out.contains("blame_peeled_cosmetic"));
+
+    let analyze_json = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(analyze_json.status.success());
+    let parsed_report: git_cause::ranking::CauseReport =
+        serde_json::from_slice(&analyze_json.stdout)?;
+    assert_eq!(top1_id(&parsed_report), Some(&focused_bug));
+
+    let symbols_json = Command::new(bin)
+        .args(["symbols", "src/core.rs", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(symbols_json.status.success());
+    let parsed_syms: Vec<git_cause::types::SymbolInfo> =
+        serde_json::from_slice(&symbols_json.stdout)?;
+    assert!(
+        parsed_syms
+            .iter()
+            .any(|s| s.qualified_name == "compute_limit")
+    );
+
+    let bench_json = Command::new(bin)
+        .args(["bench", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert!(bench_json.status.success());
+    let parsed_eval: git_cause::eval::EvalReport = serde_json::from_slice(&bench_json.stdout)?;
+    assert_eq!(parsed_eval.git_cause.top1_hits, 1);
+    Ok(())
+}
+
+#[test]
+fn scenario_11_edge_cases_root_empty_and_spaces() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/my module.rs", "pub fn value() -> i32 {\n    1\n}\n")?;
+    let root = repo.commit("root commit")?;
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+
+    let root_report = analyze_commit(&git, root.as_str(), &cfg)?;
+    assert_eq!(root_report.confidence, Confidence::Abstain);
+    assert_eq!(root_report.abstain_reason, Some(AbstainReason::RootCommit));
+
+    let empty = repo.commit_empty("empty commit")?;
+    let empty_report = analyze_commit(&git, empty.as_str(), &cfg)?;
+    assert_eq!(empty_report.confidence, Confidence::Abstain);
+    assert_eq!(
+        empty_report.abstain_reason,
+        Some(AbstainReason::NoSubstantiveDiff)
+    );
+
+    repo.write_file("src/my module.rs", "pub fn value() -> i32 {\n    99\n}\n")?;
+    let bug = repo.commit("bad value in file with spaces")?;
+    repo.write_file("src/my module.rs", "pub fn value() -> i32 {\n    42\n}\n")?;
+    let fix = repo.commit("fix value in file with spaces")?;
+    let space_report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&space_report), Some(&bug));
+    Ok(())
+}
+
+fn build_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
+    let mut cases = build_rust_benchmark_cases()?;
+    cases.extend(build_multilang_benchmark_cases()?);
+    Ok(cases)
+}
+
+fn build_rust_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
+    let mut cases = Vec::new();
+
+    // Case 1: Classic single-line Rust fix.
+    let mut r = TestRepo::new()?;
+    r.write_file("a.rs", "pub fn f(x: i32) -> i32 { x + 1 }\n")?;
+    let _ = r.commit("init")?;
+    r.write_file("a.rs", "pub fn f(x: i32) -> i32 { x + 2 }\n")?;
+    let bug = r.commit("bug")?;
+    r.write_file("a.rs", "pub fn f(x: i32) -> i32 { x + 1 }\n")?;
+    let fix = r.commit("fix")?;
+    cases.push(("classic_rust", r, fix, bug));
+
+    // Case 2: Pure-addition guard fix.
+    let mut r = TestRepo::new()?;
+    r.write_file(
+        "div.rs",
+        "pub fn div(a: i32, b: i32) -> Option<i32> {\n    Some(a / b)\n}\n",
+    )?;
+    let bug = r.commit("bug")?;
+    r.write_file("div.rs", "pub fn div(a: i32, b: i32) -> Option<i32> {\n    if b == 0 { return None; }\n    Some(a / b)\n}\n")?;
+    let fix = r.commit("fix")?;
+    cases.push(("pure_add_rust", r, fix, bug));
+
+    // Case 3: rustfmt reformat sweep.
+    let mut r = TestRepo::new()?;
+    r.write_file("c.rs", "pub fn g(a: i32) -> i32 { a * 1 }\n")?;
+    let _ = r.commit("init")?;
+    r.write_file("c.rs", "pub fn g(a: i32) -> i32 { a * 9 }\n")?;
+    let bug = r.commit("bug")?;
+    r.write_file("c.rs", "pub fn g(\n    a: i32,\n) -> i32 {\n    a * 9\n}\n")?;
+    let _ = r.commit("style: rustfmt")?;
+    r.write_file("c.rs", "pub fn g(\n    a: i32,\n) -> i32 {\n    a * 1\n}\n")?;
+    let fix = r.commit("fix")?;
+    cases.push(("rustfmt_peel", r, fix, bug));
+
+    // Case 4: Inline comment edit.
+    let mut r = TestRepo::new()?;
+    r.write_file("d.rs", "pub fn h() -> i32 {\n    let v = 10;\n    v\n}\n")?;
+    let _ = r.commit("init")?;
+    r.write_file("d.rs", "pub fn h() -> i32 {\n    let v = 0;\n    v\n}\n")?;
+    let bug = r.commit("bug")?;
+    r.write_file(
+        "d.rs",
+        "pub fn h() -> i32 {\n    let v = 0; // note\n    v\n}\n",
+    )?;
+    let _ = r.commit("comment")?;
+    r.write_file(
+        "d.rs",
+        "pub fn h() -> i32 {\n    let v = 10; // note\n    v\n}\n",
+    )?;
+    let fix = r.commit("fix")?;
+    cases.push(("comment_peel", r, fix, bug));
+
+    Ok(cases)
+}
+
+fn build_multilang_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
+    let mut cases = Vec::new();
+
+    // Case 5: Python pure-addition guard.
+    let mut r = TestRepo::new()?;
+    r.write_file(
+        "svc.py",
+        "class Svc:\n    def run(self, x):\n        return 10 / x\n",
+    )?;
+    let bug = r.commit("bug")?;
+    r.write_file("svc.py", "class Svc:\n    def run(self, x):\n        if x == 0:\n            return 0\n        return 10 / x\n")?;
+    let fix = r.commit("fix")?;
+    cases.push(("pure_add_python", r, fix, bug));
+
+    // Case 6: TypeScript Prettier reformat.
+    let mut r = TestRepo::new()?;
+    r.write_file(
+        "t.ts",
+        "function add(a: number, b: number): number { return a + b; }\n",
+    )?;
+    let _ = r.commit("init")?;
+    r.write_file(
+        "t.ts",
+        "function add(a: number, b: number): number { return a - b; }\n",
+    )?;
+    let bug = r.commit("bug")?;
+    r.write_file(
+        "t.ts",
+        "function add(\n  a: number,\n  b: number,\n): number {\n  return a - b; // fmt\n}\n",
+    )?;
+    let _ = r.commit("prettier")?;
+    r.write_file(
+        "t.ts",
+        "function add(\n  a: number,\n  b: number,\n): number {\n  return a + b; // fmt\n}\n",
+    )?;
+    let fix = r.commit("fix")?;
+    cases.push(("prettier_ts", r, fix, bug));
+
+    // Case 7: Go gofmt reformat.
+    let mut r = TestRepo::new()?;
+    r.write_file("m.go", "package m\nfunc Port() int { return 80 }\n")?;
+    let _ = r.commit("init")?;
+    r.write_file("m.go", "package m\nfunc Port() int { return 99 }\n")?;
+    let bug = r.commit("bug")?;
+    r.write_file(
+        "m.go",
+        "package m\n\nfunc Port() int {\n\treturn 99 // fmt\n}\n",
+    )?;
+    let _ = r.commit("gofmt")?;
+    r.write_file(
+        "m.go",
+        "package m\n\nfunc Port() int {\n\treturn 443 // fmt\n}\n",
+    )?;
+    let fix = r.commit("fix")?;
+    cases.push(("gofmt_go", r, fix, bug));
+
+    // Case 8: C pure-addition null guard.
+    let mut r = TestRepo::new()?;
+    r.write_file("b.c", "int deref(const int *p) {\n    return *p;\n}\n")?;
+    let bug = r.commit("bug")?;
+    r.write_file(
+        "b.c",
+        "int deref(const int *p) {\n    if (!p) return 0;\n    return *p;\n}\n",
+    )?;
+    let fix = r.commit("fix")?;
+    cases.push(("pure_add_c", r, fix, bug));
+
+    Ok(cases)
+}
+
+#[test]
+fn head_to_head_adversarial_benchmark_table() -> Result<()> {
+    let cfg = CandidateConfig::default();
+    let mut cause_top1 = 0usize;
+    let mut blame_top1 = 0usize;
+    let mut cause_rr = 0.0_f64;
+    let mut blame_rr = 0.0_f64;
+    let mut rows: Vec<(&'static str, Option<usize>, Option<usize>)> = Vec::new();
+
+    for (name, repo, fix, bug) in build_benchmark_cases()? {
+        record_case(
+            name,
+            &repo,
+            fix,
+            bug,
+            &cfg,
+            &mut cause_top1,
+            &mut blame_top1,
+            &mut cause_rr,
+            &mut blame_rr,
+            &mut rows,
+        )?;
+    }
+
+    let total = rows.len();
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "\nHead-to-head benchmark ({total} cases):");
+    for (name, c_rank, b_rank) in &rows {
+        let _ = writeln!(
+            out,
+            "  {name:<18} git-cause={c_rank:?}  plain-blame={b_rank:?}"
+        );
+    }
+    #[allow(clippy::cast_precision_loss)]
+    let denom = total as f64;
+    let _ = writeln!(
+        out,
+        "Totals: git-cause Top-1 {cause_top1}/{total} (MRR {:.3}) vs plain git blame Top-1 {blame_top1}/{total} (MRR {:.3})",
+        cause_rr / denom,
+        blame_rr / denom
+    );
+
+    assert!(
+        cause_top1 >= total,
+        "expected 100% Top-1 on adversarial benchmark, got {cause_top1}/{total}"
+    );
+    assert!(
+        blame_top1 * 2 <= total,
+        "expected plain git blame <= 50% Top-1, got {blame_top1}/{total}"
+    );
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments, clippy::cast_precision_loss)]
+fn record_case(
+    name: &'static str,
+    repo: &TestRepo,
+    fix: CommitId,
+    bug: CommitId,
+    cfg: &CandidateConfig,
+    cause_top1: &mut usize,
+    blame_top1: &mut usize,
+    cause_rr: &mut f64,
+    blame_rr: &mut f64,
+    rows: &mut Vec<(&'static str, Option<usize>, Option<usize>)>,
+) -> Result<()> {
+    let git = repo.client();
+    let case = BenchmarkCase {
+        id: name.to_owned(),
+        fix_commit: fix,
+        expected_causes: vec![bug],
+        category: None,
+        description: None,
+    };
+    let report = evaluate_benchmark(&git, &[case], cfg)?;
+    let case_eval = report.cases.first().ok_or_else(|| CauseError::ParseError {
+        context: "test",
+        detail: "missing case eval".to_owned(),
+    })?;
+    if case_eval.cause_rank == Some(1) {
+        *cause_top1 += 1;
+    }
+    if case_eval.blame_rank == Some(1) {
+        *blame_top1 += 1;
+    }
+    if let Some(r) = case_eval.cause_rank {
+        *cause_rr += 1.0 / (r as f64);
+    }
+    if let Some(r) = case_eval.blame_rank {
+        *blame_rr += 1.0 / (r as f64);
+    }
+    rows.push((name, case_eval.cause_rank, case_eval.blame_rank));
+    Ok(())
+}
+
+// Keep unused imports avoided when test helpers evolve.
+#[allow(dead_code)]
+fn _assert_git_repo_trait<G: GitRepo>(_: &G) {}
