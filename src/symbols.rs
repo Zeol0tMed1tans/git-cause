@@ -50,6 +50,34 @@ pub fn enclosing_symbol(
     Ok(best)
 }
 
+/// Returns the smallest symbol whose span encloses the starts of both `first` and `second`.
+///
+/// Useful when an insertion sits between two sibling symbols: the common container
+/// (e.g. an `impl` block or class) is the enclosing scope, while two top-level siblings
+/// have no common enclosing symbol.
+///
+/// # Errors
+///
+/// Propagates tree-sitter parsing errors from [`extract_symbols`].
+pub fn common_enclosing_symbol(
+    source: &[u8],
+    lang: Language,
+    first: &SymbolInfo,
+    second: &SymbolInfo,
+) -> Result<Option<SymbolInfo>> {
+    let symbols = extract_symbols(source, lang)?;
+    let best = symbols
+        .into_iter()
+        .filter(|sym| {
+            sym.span.contains(first.span.start()) && sym.span.contains(second.span.start())
+        })
+        .min_by_key(|sym| {
+            let callable_rank = u8::from(!sym.kind.is_callable());
+            (sym.span.len(), callable_rank, sym.span.start().get())
+        });
+    Ok(best)
+}
+
 /// Finds a symbol in `source` by exact `qualified_name`, falling back to a unique `name` match.
 ///
 /// # Errors
@@ -229,19 +257,24 @@ pub fn is_line_cosmetic_only(line: &str, lang: Option<Language>) -> bool {
             | Language::JavaScript
             | Language::Go
             | Language::C,
-        ) => {
-            trimmed.starts_with("//")
-                || trimmed.starts_with("/*")
-                || trimmed.starts_with('*')
-                || trimmed == "*/"
-        }
+        ) => is_c_style_comment_line(trimmed),
         None => {
             trimmed.starts_with("//")
                 || trimmed.starts_with('#')
-                || trimmed.starts_with("/*")
-                || trimmed == "*/"
+                || is_c_style_comment_line(trimmed)
         }
     }
+}
+
+/// Detects comment-only lines for C-style block/line comments without misclassifying
+/// Rust dereference lines such as `*ptr = 0;` as block-comment continuations.
+fn is_c_style_comment_line(trimmed: &str) -> bool {
+    trimmed.starts_with("//")
+        || trimmed.starts_with("/*")
+        || trimmed == "*"
+        || trimmed.starts_with("* ")
+        || trimmed.starts_with("*\t")
+        || trimmed.starts_with("*/")
 }
 
 fn parse_source(source: &[u8], lang: Language) -> Result<Tree> {
@@ -667,12 +700,11 @@ fn node_text<'a>(node: Node<'_>, source: &'a [u8]) -> Option<&'a str> {
 
 fn simplify_type_name(raw: &str) -> String {
     let trimmed = raw.trim().trim_start_matches(['*', '&']);
-    let without_generics = trimmed
-        .split_once('<')
-        .map_or(trimmed, |(head, _)| head)
+    let without_generics = trimmed.split_once('<').map_or(trimmed, |(head, _)| head);
+    let without_brackets = without_generics
         .split_once('[')
-        .map_or(trimmed, |(head, _)| head);
-    without_generics.trim().to_owned()
+        .map_or(without_generics, |(head, _)| head);
+    without_brackets.trim().to_owned()
 }
 
 fn node_line_range(node: Node<'_>) -> Option<LineRange> {
@@ -1069,5 +1101,33 @@ impl Router {
             Language::Python
         )?);
         Ok(())
+    }
+
+    #[test]
+    fn generic_impl_types_are_simplified() -> Result<()> {
+        let src = b"impl<T> Cache<T> {\n    fn get(&self) -> T {\n        todo!()\n    }\n}\n";
+        let syms = extract_symbols(src, Language::Rust)?;
+        assert!(
+            syms.iter().any(|s| s.qualified_name == "Cache::get"),
+            "expected Cache::get, got {:?}",
+            syms.iter().map(|s| &s.qualified_name).collect::<Vec<_>>()
+        );
+        assert_eq!(simplify_type_name("Cache<T>"), "Cache");
+        assert_eq!(simplify_type_name("&'a mut Ring<A, B>"), "'a mut Ring");
+        assert_eq!(simplify_type_name("*Server[int]"), "Server");
+        Ok(())
+    }
+
+    #[test]
+    fn dereference_lines_are_not_cosmetic_comments() {
+        assert!(!is_line_cosmetic_only("*ptr = 0;", Some(Language::Rust)));
+        assert!(!is_line_cosmetic_only(
+            "    *count += 1;",
+            Some(Language::C)
+        ));
+        assert!(is_line_cosmetic_only(" * continuation", Some(Language::C)));
+        assert!(is_line_cosmetic_only("*/", Some(Language::Rust)));
+        assert!(is_line_cosmetic_only("// note", Some(Language::Go)));
+        assert!(is_line_cosmetic_only("# note", Some(Language::Python)));
     }
 }

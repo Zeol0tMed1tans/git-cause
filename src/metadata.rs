@@ -234,8 +234,21 @@ fn detect_squash_merge(
     bullet_lines >= 2 || co_authors >= 2 || breadth.files_changed >= 10
 }
 
+fn is_exempt_conventional_prefix(lower: &str) -> bool {
+    ["fix", "bugfix", "hotfix", "feat", "revert"]
+        .iter()
+        .any(|kind| {
+            lower.strip_prefix(kind).is_some_and(|rest| {
+                rest.starts_with(':') || rest.starts_with('(') || rest.starts_with('!')
+            })
+        })
+}
+
 fn detect_cosmetic_message(subject: &str) -> bool {
     let lower = subject.trim().to_ascii_lowercase();
+    if is_exempt_conventional_prefix(&lower) {
+        return false;
+    }
     let prefixes = [
         "style:",
         "style(",
@@ -351,5 +364,31 @@ mod tests {
         assert!(classify_commit(&fmt_meta, DiffBreadth::default()).is_likely_cosmetic_msg);
         assert!(!classify_commit(&bug_meta, DiffBreadth::default()).is_likely_cosmetic_msg);
         Ok(())
+    }
+
+    #[test]
+    fn fix_subjects_are_never_classified_cosmetic() {
+        for subject in [
+            "fix: preserve whitespace in lexer",
+            "fix(parser): handle whitespace tokens",
+            "fix!: stop reformatting user input",
+            "feat: whitespace-aware diff viewer",
+            "bugfix: rustfmt output mismatch",
+            "revert: reformat sweep",
+        ] {
+            assert!(
+                !detect_cosmetic_message(subject),
+                "false positive on {subject:?}"
+            );
+        }
+        for subject in [
+            "style: run rustfmt",
+            "chore(fmt): prettier sweep",
+            "reformat all files",
+            "fix whitespace",
+            "chore: gofmt",
+        ] {
+            assert!(detect_cosmetic_message(subject), "missed {subject:?}");
+        }
     }
 }

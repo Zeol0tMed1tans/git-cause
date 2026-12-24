@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::diff::{FileDiff, FileStatus, Hunk};
 use crate::error::Result;
 use crate::git::GitRepo;
-use crate::symbols::{enclosing_symbol, is_line_cosmetic_only};
+use crate::symbols::{common_enclosing_symbol, enclosing_symbol, is_line_cosmetic_only};
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
 /// Whether a seed originated in production code or a test file.
@@ -219,6 +219,7 @@ fn seed_from_hunk(
         let substantive = hunk
             .deleted
             .iter()
+            .chain(hunk.added.iter())
             .any(|line| !is_line_cosmetic_only(&line.content, lang));
         let sym = if let Some(l) = lang {
             find_symbol_for_range(blob, l, range)?
@@ -300,16 +301,14 @@ fn choose_pure_add_symbol(
         enclosing_symbol(blob, lang, line_after)?
     };
     Ok(match (before, after) {
-        (Some(b), Some(a)) => {
-            if a.kind.is_callable() && !b.kind.is_callable() {
-                Some(a)
-            } else {
-                Some(b)
-            }
-        }
-        (Some(b), None) => Some(b),
-        (None, Some(a)) => Some(a),
-        (None, None) => None,
+        // Insertion strictly inside one symbol.
+        (Some(b), Some(a)) if b == a => Some(b),
+        // Insertion between two sibling symbols: attribute to their common container
+        // (e.g. an `impl` block or class), or to nothing at top level.
+        (Some(b), Some(a)) => common_enclosing_symbol(blob, lang, &b, &a)?,
+        // Insertion at a file edge or directly adjacent to a symbol boundary is not
+        // enclosed by any symbol; the caller falls back to a context anchor.
+        _ => None,
     })
 }
 
@@ -512,5 +511,112 @@ mod tests {
         assert_eq!(count_lines(b""), None);
         assert_eq!(count_lines(b"one\ntwo\n").map(NonZeroU32::get), Some(2));
         assert_eq!(count_lines(b"one\ntwo").map(NonZeroU32::get), Some(2));
+    }
+
+    #[test]
+    fn comment_only_hunk_is_not_substantive_but_comment_to_code_is() -> Result<()> {
+        let blob = b"pub fn f() -> i32 {\n    // guard missing\n    1\n}\n";
+        let line_count = count_lines(blob).ok_or_else(|| crate::error::CauseError::ParseError {
+            context: "test",
+            detail: "blob has no lines".to_owned(),
+        })?;
+        let path = RepoPath::parse("src/lib.rs")?;
+
+        let comment_hunk = Hunk {
+            old_start: 2,
+            old_count: 1,
+            new_start: 2,
+            new_count: 1,
+            deleted: vec![DiffLine {
+                line_number: LineNumber::new(2)?,
+                kind: DiffLineKind::Deleted,
+                content: "    // guard missing".to_owned(),
+            }],
+            added: vec![DiffLine {
+                line_number: LineNumber::new(2)?,
+                kind: DiffLineKind::Added,
+                content: "    // guard handled elsewhere".to_owned(),
+            }],
+        };
+        let comment_seed = seed_from_hunk(
+            &path,
+            blob,
+            line_count,
+            Some(Language::Rust),
+            SeedOrigin::Production,
+            &comment_hunk,
+        )?;
+        assert!(matches!(
+            comment_seed,
+            Some(Seed::DeletedLines {
+                substantive: false,
+                ..
+            })
+        ));
+
+        let code_hunk = Hunk {
+            old_start: 2,
+            old_count: 1,
+            new_start: 2,
+            new_count: 1,
+            deleted: vec![DiffLine {
+                line_number: LineNumber::new(2)?,
+                kind: DiffLineKind::Deleted,
+                content: "    // guard missing".to_owned(),
+            }],
+            added: vec![DiffLine {
+                line_number: LineNumber::new(2)?,
+                kind: DiffLineKind::Added,
+                content: "    if raw.is_empty() { return 0; }".to_owned(),
+            }],
+        };
+        let code_seed = seed_from_hunk(
+            &path,
+            blob,
+            line_count,
+            Some(Language::Rust),
+            SeedOrigin::Production,
+            &code_hunk,
+        )?;
+        assert!(matches!(
+            code_seed,
+            Some(Seed::DeletedLines {
+                substantive: true,
+                ..
+            })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn pure_addition_at_symbol_boundaries_is_not_misattributed() -> Result<()> {
+        let blob = b"pub fn first() -> i32 {\n    1\n}\n\npub fn second() -> i32 {\n    2\n}\n";
+        let l2 = LineNumber::new(2)?;
+        let l3 = LineNumber::new(3)?;
+        let l5 = LineNumber::new(5)?;
+        let l7 = LineNumber::new(7)?;
+
+        let inside = choose_pure_add_symbol(blob, Language::Rust, l2, l3)?;
+        assert_eq!(inside.map(|s| s.qualified_name), Some("first".to_owned()));
+
+        let between = choose_pure_add_symbol(blob, Language::Rust, l3, l5)?;
+        assert_eq!(between, None);
+
+        let after_eof = choose_pure_add_symbol(blob, Language::Rust, l7, l7)?;
+        assert_eq!(after_eof, None);
+
+        let at_top = choose_pure_add_symbol(blob, Language::Rust, LineNumber::new(1)?, l2)?;
+        assert_eq!(at_top.map(|s| s.qualified_name), Some("first".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn pure_addition_between_methods_uses_common_container() -> Result<()> {
+        let blob = b"impl Ring {\n    pub fn push(&self) {\n        1;\n    }\n\n    pub fn pop(&self) {\n        2;\n    }\n}\n";
+        let after_push = LineNumber::new(4)?;
+        let at_pop = LineNumber::new(6)?;
+        let sym = choose_pure_add_symbol(blob, Language::Rust, after_push, at_pop)?;
+        assert_eq!(sym.map(|s| s.qualified_name), Some("Ring".to_owned()));
+        Ok(())
     }
 }

@@ -223,6 +223,7 @@ struct EvidenceScores {
     pickaxe: SeedTermMap,
     explained_seeds: BTreeSet<usize>,
     primary_symbol: Option<String>,
+    primary_symbol_is_production: bool,
 }
 
 impl EvidenceScores {
@@ -235,6 +236,19 @@ impl EvidenceScores {
             pickaxe: BTreeMap::new(),
             explained_seeds: BTreeSet::new(),
             primary_symbol: None,
+            primary_symbol_is_production: false,
+        }
+    }
+
+    /// Sets the reported primary symbol, preferring production-code symbols
+    /// over test-code ones once both are present.
+    fn consider_primary_symbol(&mut self, symbol: &str, origin: SeedOrigin) {
+        let incoming_is_production = origin == SeedOrigin::Production;
+        let replace = self.primary_symbol.is_none()
+            || (incoming_is_production && !self.primary_symbol_is_production);
+        if replace {
+            self.primary_symbol = Some(symbol.to_owned());
+            self.primary_symbol_is_production = incoming_is_production;
         }
     }
 
@@ -286,9 +300,7 @@ impl EvidenceScores {
                     symbol,
                     hunk_distance,
                 } => {
-                    if self.primary_symbol.is_none() || item.origin == SeedOrigin::Production {
-                        self.primary_symbol = Some(symbol.clone());
-                    }
+                    self.consider_primary_symbol(symbol, item.origin);
                     let base = if item.from_pure_addition { 0.45 } else { 0.35 };
                     let clamped_dist = f64::from((*hunk_distance).min(15));
                     let proximity = 0.15 * (1.0 - clamped_dist / 15.0);
@@ -302,9 +314,7 @@ impl EvidenceScores {
                     );
                 }
                 EvidenceKind::SymbolIntroduced { path, symbol } => {
-                    if self.primary_symbol.is_none() {
-                        self.primary_symbol = Some(symbol.clone());
-                    }
+                    self.consider_primary_symbol(symbol, item.origin);
                     let base = if item.from_pure_addition
                         && !seeds_with_body_mod.contains(&item.seed_index)
                     {

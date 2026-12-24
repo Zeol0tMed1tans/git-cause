@@ -579,4 +579,47 @@ deleted file mode 100644
         assert_eq!(deleted.new_path, None);
         Ok(())
     }
+
+    #[test]
+    fn parses_context_lines_emitted_by_git_log_l() -> Result<()> {
+        // `git log -L` ignores `--unified=0` and emits 3 lines of context,
+        // with blank context lines rendered as a single leading space.
+        let diff = concat!(
+            "diff --git a/f.rs b/f.rs\n",
+            "index c027772..fbe1c9d 100644\n",
+            "--- a/f.rs\n",
+            "+++ b/f.rs\n",
+            "@@ -1,8 +1,8 @@\n",
+            " pub fn f() {\n",
+            "     let a = 1;\n",
+            " \n",
+            "     let b = 2;\n",
+            " \n",
+            "-    let c = 3;\n",
+            "+    let c = 30;\n",
+            "     a + b + c\n",
+            " }\n",
+        );
+        let files = parse_unified_diff(diff)?;
+        let file = files.first().ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing file".to_owned(),
+        })?;
+        let hunk = file.hunks.first().ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing hunk".to_owned(),
+        })?;
+        assert_eq!(hunk.deleted.len(), 1);
+        assert_eq!(hunk.added.len(), 1);
+        assert_eq!(
+            hunk.deleted.first().map(|l| l.line_number),
+            Some(LineNumber::new(6)?)
+        );
+        assert_eq!(
+            hunk.added.first().map(|l| l.line_number),
+            Some(LineNumber::new(6)?)
+        );
+        assert!(!hunk.is_pure_addition());
+        Ok(())
+    }
 }

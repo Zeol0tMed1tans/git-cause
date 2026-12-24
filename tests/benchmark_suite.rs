@@ -664,6 +664,170 @@ fn scenario_11_edge_cases_root_empty_and_spaces() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn scenario_12_comment_replaced_by_guard_is_still_a_substantive_seed() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/divmod.rs",
+        "pub fn div(a: i32, b: i32) -> Option<i32> {\n    if b == 0 {\n        return None;\n    }\n    Some(a / b)\n}\n",
+    )?;
+    let _init = repo.commit("init divmod with guard")?;
+
+    // Bug commit replaces the guard with a comment.
+    repo.write_file(
+        "src/divmod.rs",
+        "pub fn div(a: i32, b: i32) -> Option<i32> {\n    // guard removed: b == 0 returned None\n    Some(a / b)\n}\n",
+    )?;
+    let bug = repo.commit("drop zero check")?;
+
+    // Fix replaces the comment with a guard: deleted lines are comment-only,
+    // added lines are code, so the seed is substantive.
+    repo.write_file(
+        "src/divmod.rs",
+        "pub fn div(a: i32, b: i32) -> Option<i32> {\n    if b == 0 {\n        return None;\n    }\n    Some(a / b)\n}\n",
+    )?;
+    let fix = repo.commit("restore zero check")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_ne!(report.confidence, Confidence::Abstain);
+    assert!(!report.fix_profile.pure_addition_only);
+    assert_eq!(top1_id(&report), Some(&bug));
+    Ok(())
+}
+
+#[test]
+fn scenario_13_fix_message_trailers_never_leak_into_analysis() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/a.rs", "pub fn alpha() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init alpha")?;
+
+    repo.write_file("src/a.rs", "pub fn alpha() -> i32 {\n    2\n}\n")?;
+    let bug = repo.commit("change alpha constant")?;
+
+    // Plausible-looking decoy in the same file, different symbol.
+    repo.write_file(
+        "src/a.rs",
+        "pub fn alpha() -> i32 {\n    2\n}\n\npub fn gamma() -> i32 {\n    7\n}\n",
+    )?;
+    repo.write_file("src/b.rs", "pub fn beta() -> i32 {\n    7\n}\n")?;
+    let decoy = repo.commit("add gamma helper")?;
+
+    repo.write_file(
+        "src/a.rs",
+        "pub fn alpha() -> i32 {\n    1\n}\n\npub fn gamma() -> i32 {\n    7\n}\n",
+    )?;
+    let fix = repo.commit(&format!(
+        "fix: restore alpha constant\n\nFixes: {decoy}\n\nThis regression was introduced by {decoy}.\n"
+    ))?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert!(
+        report.candidates.iter().all(|c| c.commit != decoy),
+        "decoy from the fix message must never become a candidate"
+    );
+    let json = serde_json::to_string(&report)?;
+    assert!(!json.contains("restore alpha constant"));
+    Ok(())
+}
+
+#[test]
+fn scenario_14_fix_commit_that_renames_and_fixes() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/legacy.rs", "pub fn port() -> u16 {\n    80\n}\n")?;
+    let _init = repo.commit("init legacy port")?;
+
+    repo.write_file("src/legacy.rs", "pub fn port() -> u16 {\n    8080\n}\n")?;
+    let bug = repo.commit("change default port")?;
+
+    repo.rename_file("src/legacy.rs", "src/port.rs")?;
+    repo.write_file("src/port.rs", "pub fn port() -> u16 {\n    443\n}\n")?;
+    let fix = repo.commit("fix default port and rename module")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert!(
+        report
+            .fix_profile
+            .files
+            .iter()
+            .any(|f| f == "src/legacy.rs")
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_15_peels_through_consecutive_cosmetic_commits() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn rate() -> u32 {\n    let base = 100;\n    base\n}\n",
+    )?;
+    let _init = repo.commit("init rate")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn rate() -> u32 {\n    let base = 10;\n    base\n}\n",
+    )?;
+    let bug = repo.commit("lower base rate")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn rate() -> u32 {\n    let base = 10; // tuned\n    base\n}\n",
+    )?;
+    let comment = repo.commit("docs: explain base rate")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn rate() -> u32 {\n    let base =\n        10; // tuned\n    base\n}\n",
+    )?;
+    let reformat = repo.commit("style: wrap initializer")?;
+
+    repo.write_file(
+        "src/rate.rs",
+        "pub fn rate() -> u32 {\n    let base =\n        100; // tuned\n    base\n}\n",
+    )?;
+    let fix = repo.commit("restore base rate")?;
+
+    let git = repo.client();
+    let cfg = CandidateConfig::default();
+    let report = analyze_commit(&git, fix.as_str(), &cfg)?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+
+    // Plain blame lands on the cosmetic reformat commit that last rewrote the deleted lines.
+    assert_eq!(blame.candidates.first(), Some(&reformat));
+    assert!(!blame.candidates.contains(&bug));
+    assert_eq!(top1_id(&report), Some(&bug));
+    let peeled_two = report.candidates.first().is_some_and(|c| {
+        c.evidence.iter().any(|e| {
+            matches!(
+                &e.kind,
+                EvidenceKind::BlamePeeledThroughCosmetic { skipped_cosmetic, .. }
+                    if skipped_cosmetic.len() == 2
+            )
+        })
+    });
+    assert!(
+        peeled_two,
+        "expected blame peel through two cosmetic commits"
+    );
+    assert!(
+        report
+            .candidates
+            .iter()
+            .filter(|c| c.commit == comment)
+            .all(|c| c.cosmetic_only && c.score.get() == 0.0),
+        "comment commit must only appear as a zero-score cosmetic-only record"
+    );
+    Ok(())
+}
+
 fn build_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
     let mut cases = build_rust_benchmark_cases()?;
     cases.extend(build_multilang_benchmark_cases()?);

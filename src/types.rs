@@ -291,7 +291,10 @@ impl LineRange {
     /// Number of lines covered by this range.
     #[must_use]
     pub const fn len(self) -> u32 {
-        self.end.get() - self.start.get() + 1
+        self.end
+            .get()
+            .saturating_sub(self.start.get())
+            .saturating_add(1)
     }
 
     /// Always `false` since a valid `LineRange` covers at least one line.
