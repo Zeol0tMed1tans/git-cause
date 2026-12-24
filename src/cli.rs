@@ -22,8 +22,8 @@ use crate::output::{
 use crate::query::{blame_line_cause, file_causal_history};
 use crate::ranking::{analyze_commit, apply_adjudication, apply_verification};
 use crate::schema::{capabilities_document, schema_document};
-use crate::symbols::extract_symbols;
-use crate::types::{Confidence, Language, RepoPath};
+use crate::symbols::{extract_symbols, resolve_language};
+use crate::types::{Confidence, RepoPath};
 use crate::verify::{VerifyConfig, verify_for_fix, verify_standalone};
 use crate::worktree::ShellReproRunner;
 
@@ -513,10 +513,6 @@ fn run_symbols_cmd(
     let git = CliGit::discover(repo)?;
     let commit = git.resolve_commit(rev)?;
     let path = RepoPath::parse(file)?;
-    let lang = Language::from_path(&path).ok_or_else(|| CauseError::ParseError {
-        context: "symbols",
-        detail: format!("unsupported language for path '{}'", path.as_str()),
-    })?;
     let blob = git
         .read_blob(&commit, &path)?
         .ok_or_else(|| CauseError::ParseError {
@@ -527,6 +523,10 @@ fn run_symbols_cmd(
                 commit.short()
             ),
         })?;
+    let lang = resolve_language(&path, &blob).ok_or_else(|| CauseError::ParseError {
+        context: "symbols",
+        detail: format!("unsupported language for path '{}'", path.as_str()),
+    })?;
     let symbols = extract_symbols(&blob, lang)?;
     write_symbols(out, &symbols, json)?;
     Ok(0)

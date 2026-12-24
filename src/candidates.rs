@@ -12,6 +12,7 @@ use crate::metadata::{CommitClassification, CommitMeta, classify_commit};
 use crate::seed::{Seed, SeedOrigin, SeedSet};
 use crate::symbols::{
     is_ast_cosmetic_equivalent, is_symbol_cosmetic_equivalent, map_cosmetic_line_range,
+    resolve_language,
 };
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
@@ -563,7 +564,7 @@ fn assess_file_change_in_commit(
 
     let assessment = if before == after {
         FileChangeAssessment::CosmeticVerified
-    } else if let Some(lang) = Language::from_path(path_in_commit) {
+    } else if let Some(lang) = resolve_language(path_in_commit, after) {
         if is_ast_cosmetic_equivalent(before, after, lang)? {
             FileChangeAssessment::CosmeticVerified
         } else {
@@ -854,8 +855,13 @@ fn evaluate_symbol_commit(
 
     let after_blob = repo.read_blob(&entry.commit, file_path)?;
     let before_blob = repo.read_blob(first_parent, old_file_path)?;
+    let effective_lang = match (lang, after_blob.as_ref()) {
+        (Some(Language::C), Some(after)) => resolve_language(file_path, after).or(lang),
+        _ => lang,
+    };
 
-    if let (Some(before), Some(after), Some(l)) = (before_blob.as_ref(), after_blob.as_ref(), lang)
+    if let (Some(before), Some(after), Some(l)) =
+        (before_blob.as_ref(), after_blob.as_ref(), effective_lang)
     {
         if is_ast_cosmetic_equivalent(before, after, l)?
             || is_symbol_cosmetic_equivalent(before, after, l, symbol)?
@@ -873,7 +879,7 @@ fn evaluate_symbol_commit(
         return Ok(SymbolCommitOutcome::Introduced);
     }
 
-    let ast_verified = lang.is_some() && before_blob.is_some() && after_blob.is_some();
+    let ast_verified = effective_lang.is_some() && before_blob.is_some() && after_blob.is_some();
     Ok(SymbolCommitOutcome::Modified { ast_verified })
 }
 
@@ -968,11 +974,9 @@ fn map_range_for_peel(
     path: &RepoPath,
     after_range: LineRange,
 ) -> Result<Option<LineRange>> {
-    if let (Some(before), Some(after), Some(lang)) = (
-        info.before_blob.as_deref(),
-        info.after_blob.as_deref(),
-        Language::from_path(path),
-    ) {
+    if let (Some(before), Some(after)) = (info.before_blob.as_deref(), info.after_blob.as_deref())
+        && let Some(lang) = resolve_language(path, after)
+    {
         if before == after {
             return Ok(Some(after_range));
         }

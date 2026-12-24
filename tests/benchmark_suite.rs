@@ -1043,6 +1043,104 @@ fn scenario_18_js_async_test_callback_symbol_lineage() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn scenario_19_multilanguage_cpp_java_csharp() -> Result<()> {
+    let cfg = CandidateConfig::default();
+
+    // C++: clang-format peel-through on out-of-line method definition.
+    let mut cpp_repo = TestRepo::new()?;
+    cpp_repo.write_file(
+        "src/cache.cpp",
+        "class Cache {\npublic:\n    int ttl();\n};\nint Cache::ttl() { return 60; }\n",
+    )?;
+    let _cpp_init = cpp_repo.commit("init cpp cache")?;
+    cpp_repo.write_file(
+        "src/cache.cpp",
+        "class Cache {\npublic:\n    int ttl();\n};\nint Cache::ttl() { return 0; }\n",
+    )?;
+    let cpp_bug = cpp_repo.commit("zero cpp cache ttl")?;
+    cpp_repo.write_file(
+        "src/cache.cpp",
+        "class Cache {\npublic:\n    int ttl();\n};\n\nint Cache::ttl() {\n    return 0; // clang-format\n}\n",
+    )?;
+    let cpp_fmt = cpp_repo.commit("style: clang-format")?;
+    cpp_repo.write_file(
+        "src/cache.cpp",
+        "class Cache {\npublic:\n    int ttl();\n};\n\nint Cache::ttl() {\n    return 300; // clang-format\n}\n",
+    )?;
+    let cpp_fix = cpp_repo.commit("restore cpp cache ttl")?;
+    let cpp_git = cpp_repo.client();
+    let cpp_report = analyze_commit(&cpp_git, cpp_fix.as_str(), &cfg)?;
+    let cpp_blame = baseline_blame(&cpp_git, cpp_fix.as_str())?;
+    assert_eq!(cpp_blame.candidates.first(), Some(&cpp_fmt));
+    assert_eq!(top1_id(&cpp_report), Some(&cpp_bug));
+    assert!(
+        cpp_report
+            .fix_profile
+            .symbols
+            .iter()
+            .any(|s| s == "Cache::ttl")
+    );
+
+    // Java: pure-addition null guard in method.
+    let mut java_repo = TestRepo::new()?;
+    java_repo.write_file(
+        "src/Parser.java",
+        "public class Parser {\n    public int length(String raw) {\n        return raw.length();\n    }\n}\n",
+    )?;
+    let java_bug = java_repo.commit("add Parser.length")?;
+    java_repo.write_file(
+        "src/Parser.java",
+        "public class Parser {\n    public int length(String raw) {\n        if (raw == null) {\n            return 0;\n        }\n        return raw.length();\n    }\n}\n",
+    )?;
+    let java_fix = java_repo.commit("guard null raw in Parser.length")?;
+    let java_report = analyze_commit(&java_repo.client(), java_fix.as_str(), &cfg)?;
+    assert_eq!(top1_id(&java_report), Some(&java_bug));
+    assert!(
+        java_report
+            .fix_profile
+            .symbols
+            .iter()
+            .any(|s| s == "Parser.length")
+    );
+
+    // C#: formatting peel-through inside file-scoped namespace.
+    let mut cs_repo = TestRepo::new()?;
+    cs_repo.write_file(
+        "src/Billing.cs",
+        "namespace App.Billing;\npublic class Calc {\n    public int Total(int a, int b) { return a + b; }\n}\n",
+    )?;
+    let _cs_init = cs_repo.commit("init cs billing")?;
+    cs_repo.write_file(
+        "src/Billing.cs",
+        "namespace App.Billing;\npublic class Calc {\n    public int Total(int a, int b) { return a - b; }\n}\n",
+    )?;
+    let cs_bug = cs_repo.commit("change billing operator")?;
+    cs_repo.write_file(
+        "src/Billing.cs",
+        "namespace App.Billing;\n\npublic class Calc {\n    public int Total(int a, int b)\n    {\n        return a - b; // formatted\n    }\n}\n",
+    )?;
+    let cs_fmt = cs_repo.commit("style: dotnet format")?;
+    cs_repo.write_file(
+        "src/Billing.cs",
+        "namespace App.Billing;\n\npublic class Calc {\n    public int Total(int a, int b)\n    {\n        return a + b; // formatted\n    }\n}\n",
+    )?;
+    let cs_fix = cs_repo.commit("fix billing operator")?;
+    let cs_git = cs_repo.client();
+    let cs_report = analyze_commit(&cs_git, cs_fix.as_str(), &cfg)?;
+    let cs_blame = baseline_blame(&cs_git, cs_fix.as_str())?;
+    assert_eq!(cs_blame.candidates.first(), Some(&cs_fmt));
+    assert_eq!(top1_id(&cs_report), Some(&cs_bug));
+    assert!(
+        cs_report
+            .fix_profile
+            .symbols
+            .iter()
+            .any(|s| s == "App.Billing.Calc.Total")
+    );
+    Ok(())
+}
+
 fn build_benchmark_cases() -> Result<Vec<(&'static str, TestRepo, CommitId, CommitId)>> {
     let mut cases = build_rust_benchmark_cases()?;
     cases.extend(build_multilang_benchmark_cases()?);

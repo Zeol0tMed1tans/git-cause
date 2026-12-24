@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::types::{Language, REPORT_SCHEMA_VERSION, report_schema_version};
 
-const LANGUAGES: [Language; 7] = [
+const LANGUAGES: [Language; 10] = [
     Language::Rust,
     Language::Python,
     Language::TypeScript,
@@ -14,6 +14,9 @@ const LANGUAGES: [Language; 7] = [
     Language::JavaScript,
     Language::Go,
     Language::C,
+    Language::Cpp,
+    Language::Java,
+    Language::CSharp,
 ];
 
 /// Returns the static JSON/schema contract document describing every subcommand,

@@ -12,6 +12,7 @@ use crate::error::Result;
 use crate::git::GitRepo;
 use crate::symbols::{
     common_enclosing_symbol_in, enclosing_symbol_in, extract_symbols, is_line_cosmetic_only,
+    resolve_language,
 };
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
@@ -178,7 +179,7 @@ pub fn extract_seeds(
         if is_minified_or_oversized_blob(&blob, line_count) {
             continue;
         }
-        let lang = Language::from_path(old_path);
+        let lang = resolve_language(old_path, &blob);
         let file_symbols = match lang {
             Some(l) => extract_symbols(&blob, l)?,
             None => Vec::new(),

@@ -9,8 +9,10 @@ use crate::error::{CauseError, Result};
 use crate::git::GitRepo;
 use crate::notes::{NoteResolution, load_reconciled_graph};
 use crate::ranking::analyze_commit;
-use crate::symbols::{enclosing_symbol, is_ast_cosmetic_equivalent, map_cosmetic_line_range};
-use crate::types::{CommitId, Confidence, Language, LineNumber, LineRange, RepoPath};
+use crate::symbols::{
+    enclosing_symbol, is_ast_cosmetic_equivalent, map_cosmetic_line_range, resolve_language,
+};
+use crate::types::{CommitId, Confidence, LineNumber, LineRange, RepoPath};
 
 const DEFAULT_GRAPH_SCAN: usize = 500;
 const MAX_PEEL_DEPTH: usize = 5;
@@ -173,10 +175,9 @@ pub fn blame_line_cause(
     let line_commit = first.commit.clone();
     let line_meta = repo.commit_meta(&line_commit)?;
 
-    let enclosing = if let (Some(lang), Some(blob)) = (
-        Language::from_path(&path),
-        repo.read_blob(&resolved_rev, &path)?,
-    ) {
+    let enclosing = if let Some(blob) = repo.read_blob(&resolved_rev, &path)?
+        && let Some(lang) = resolve_language(&path, &blob)
+    {
         enclosing_symbol(&blob, lang, line)?.map(|s| s.qualified_name)
     } else {
         None
@@ -469,9 +470,6 @@ fn peel_single_line(
     let mut skipped = Vec::new();
 
     for _ in 0..MAX_PEEL_DEPTH {
-        let Some(lang) = Language::from_path(&path) else {
-            break;
-        };
         let meta = repo.commit_meta(&commit)?;
         let Some(parent) = meta.parents.first() else {
             break;
@@ -480,6 +478,9 @@ fn peel_single_line(
             repo.read_blob(parent, &path)?,
             repo.read_blob(&commit, &path)?,
         ) else {
+            break;
+        };
+        let Some(lang) = resolve_language(&path, &after) else {
             break;
         };
         if !is_ast_cosmetic_equivalent(&before, &after, lang)? {

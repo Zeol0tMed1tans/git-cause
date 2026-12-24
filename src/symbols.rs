@@ -3,7 +3,28 @@
 use tree_sitter::{Node, Parser, Tree};
 
 use crate::error::{CauseError, Result};
-use crate::types::{Language, LineNumber, LineRange, SymbolInfo, SymbolKind};
+use crate::types::{Language, LineNumber, LineRange, RepoPath, SymbolInfo, SymbolKind};
+
+/// Resolves the tree-sitter [`Language`] for `path`, disambiguating `.h` headers
+/// by trying C first and switching to C++ only when C has syntax errors and C++ parses cleanly.
+#[must_use]
+pub fn resolve_language(path: &RepoPath, source: &[u8]) -> Option<Language> {
+    let base = Language::from_path(path)?;
+    if base == Language::C
+        && path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("h"))
+    {
+        let c_has_error =
+            parse_source(source, Language::C).is_ok_and(|t| t.root_node().has_error());
+        if c_has_error
+            && parse_source(source, Language::Cpp).is_ok_and(|t| !t.root_node().has_error())
+        {
+            return Some(Language::Cpp);
+        }
+    }
+    Some(base)
+}
 
 /// Extracts structural symbols from `source` sorted by `(span.start asc, span.end desc)`.
 ///
@@ -283,7 +304,10 @@ pub fn is_line_cosmetic_only(line: &str, lang: Option<Language>) -> bool {
             | Language::Tsx
             | Language::JavaScript
             | Language::Go
-            | Language::C,
+            | Language::C
+            | Language::Cpp
+            | Language::Java
+            | Language::CSharp,
         ) => is_c_style_comment_line(trimmed),
         None => {
             trimmed.starts_with("//")
@@ -314,6 +338,9 @@ fn parse_source(source: &[u8], lang: Language) -> Result<Tree> {
         Language::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
         Language::Go => tree_sitter_go::LANGUAGE.into(),
         Language::C => tree_sitter_c::LANGUAGE.into(),
+        Language::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+        Language::Java => tree_sitter_java::LANGUAGE.into(),
+        Language::CSharp => tree_sitter_c_sharp::LANGUAGE.into(),
     };
     parser
         .set_language(&ts_lang)
@@ -338,7 +365,7 @@ fn collect_symbols(
 ) {
     let classified = classify_node(node, source, lang, scope);
     let pushed_scope = if let Some((kind, name, qualified_name, push_to_scope)) = classified {
-        if let Some(span) = node_line_range(node) {
+        if let Some(span) = symbol_line_range(node, lang) {
             out.push(SymbolInfo {
                 kind,
                 name: name.clone(),
@@ -356,14 +383,45 @@ fn collect_symbols(
         false
     };
 
+    let scope_len_before = scope.len();
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
+        if lang == Language::CSharp
+            && node.kind() == "compilation_unit"
+            && child.kind() == "file_scoped_namespace_declaration"
+            && let Some(ns_name) = csharp_namespace_name(child, source)
+        {
+            if let Some(span) = node_line_range(child) {
+                let qualified = qualify(scope, &ns_name, lang);
+                out.push(SymbolInfo {
+                    kind: SymbolKind::Module,
+                    name: ns_name.clone(),
+                    qualified_name: qualified,
+                    span,
+                });
+            }
+            scope.push(ns_name);
+            continue;
+        }
         collect_symbols(child, source, lang, scope, out);
     }
+    scope.truncate(scope_len_before);
 
     if pushed_scope {
         let _ = scope.pop();
     }
+}
+
+fn symbol_line_range(node: Node<'_>, lang: Language) -> Option<LineRange> {
+    let base = node_line_range(node)?;
+    if lang == Language::Cpp
+        && let Some(parent) = node.parent()
+        && parent.kind() == "template_declaration"
+        && let Some(tpl_span) = node_line_range(parent)
+    {
+        return LineRange::new(tpl_span.start().min(base.start()), base.end()).ok();
+    }
+    Some(base)
 }
 
 fn find_symbol_node<'a>(
@@ -430,8 +488,29 @@ fn search_symbol_node<'a>(
         false
     };
 
+    let scope_len_before = scope.len();
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
+        if lang == Language::CSharp
+            && node.kind() == "compilation_unit"
+            && child.kind() == "file_scoped_namespace_declaration"
+            && let Some(ns_name) = csharp_namespace_name(child, source)
+        {
+            let ns_qualified = qualify(scope, &ns_name, lang);
+            if ns_qualified == target_qualified {
+                *exact = Some(child);
+                scope.truncate(scope_len_before);
+                if pushed {
+                    let _ = scope.pop();
+                }
+                return;
+            }
+            if ns_name == target_name {
+                name_matches.push(child);
+            }
+            scope.push(ns_name);
+            continue;
+        }
         search_symbol_node(
             child,
             source,
@@ -446,6 +525,7 @@ fn search_symbol_node<'a>(
             break;
         }
     }
+    scope.truncate(scope_len_before);
 
     if pushed {
         let _ = scope.pop();
@@ -454,13 +534,15 @@ fn search_symbol_node<'a>(
 
 const fn scope_separator(lang: Language) -> &'static str {
     match lang {
-        Language::Rust => "::",
+        Language::Rust | Language::Cpp => "::",
         Language::Python
         | Language::TypeScript
         | Language::Tsx
         | Language::JavaScript
         | Language::Go
-        | Language::C => ".",
+        | Language::C
+        | Language::Java
+        | Language::CSharp => ".",
     }
 }
 
@@ -493,6 +575,9 @@ fn classify_node(
         }
         Language::Go => classify_go(node, kind, source, scope),
         Language::C => classify_c(node, kind, source, scope),
+        Language::Cpp => classify_cpp(node, kind, source, scope),
+        Language::Java => classify_java(node, kind, source, scope),
+        Language::CSharp => classify_csharp(node, kind, source, scope),
     }
 }
 
@@ -788,6 +873,169 @@ fn classify_c(
         }
         _ => None,
     }
+}
+
+fn classify_cpp(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "namespace_definition" => {
+            let raw = field_text(node, "name", source).or_else(|| {
+                let mut cursor = node.walk();
+                node.children(&mut cursor)
+                    .find(|c| {
+                        matches!(
+                            c.kind(),
+                            "namespace_identifier" | "nested_namespace_specifier"
+                        )
+                    })
+                    .and_then(|c| node_text(c, source).map(str::to_owned))
+            })?;
+            let name = raw.trim().to_owned();
+            if name.is_empty() {
+                return None;
+            }
+            let qualified = qualify(scope, &name, Language::Cpp);
+            Some((SymbolKind::Module, name, qualified, true))
+        }
+        "class_specifier" | "struct_specifier" => {
+            let _body = node.child_by_field_name("body")?;
+            let raw = field_text(node, "name", source)?;
+            let name = simplify_cpp_qualified_name(&raw);
+            let sym_kind = if kind == "class_specifier" {
+                SymbolKind::Class
+            } else {
+                SymbolKind::Struct
+            };
+            let qualified = qualify(scope, &name, Language::Cpp);
+            Some((sym_kind, name, qualified, true))
+        }
+        "enum_specifier" => {
+            let _body = node.child_by_field_name("body")?;
+            let raw = field_text(node, "name", source)?;
+            let name = simplify_cpp_qualified_name(&raw);
+            let qualified = qualify(scope, &name, Language::Cpp);
+            Some((SymbolKind::Enum, name, qualified, false))
+        }
+        "function_definition" => {
+            let decl = node.child_by_field_name("declarator")?;
+            let (raw_name, is_qualified) = cpp_declarator_name(decl, source)?;
+            let clean = simplify_cpp_qualified_name(&raw_name);
+            let short_name = clean.rsplit("::").next().unwrap_or(&clean).to_owned();
+            let sym_kind = if is_qualified || !scope.is_empty() {
+                SymbolKind::Method
+            } else {
+                SymbolKind::Function
+            };
+            let qualified = qualify(scope, &clean, Language::Cpp);
+            Some((sym_kind, short_name, qualified, false))
+        }
+        _ => None,
+    }
+}
+
+fn cpp_declarator_name(node: Node<'_>, source: &[u8]) -> Option<(String, bool)> {
+    match node.kind() {
+        "qualified_identifier" => node_text(node, source).map(|t| (t.trim().to_owned(), true)),
+        "identifier" | "field_identifier" | "destructor_name" | "operator_name" => {
+            node_text(node, source).map(|t| (t.trim().to_owned(), false))
+        }
+        _ => {
+            if let Some(inner) = node.child_by_field_name("declarator") {
+                return cpp_declarator_name(inner, source);
+            }
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                if let Some(found) = cpp_declarator_name(child, source) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+    }
+}
+
+fn simplify_cpp_qualified_name(raw: &str) -> String {
+    raw.split("::")
+        .map(simplify_type_name)
+        .filter(|seg| !seg.is_empty())
+        .collect::<Vec<_>>()
+        .join("::")
+}
+
+fn classify_java(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    let (sym_kind, push_to_scope) = match kind {
+        "class_declaration" | "record_declaration" => (SymbolKind::Class, true),
+        "interface_declaration" | "annotation_type_declaration" => (SymbolKind::Interface, true),
+        "enum_declaration" => (SymbolKind::Enum, true),
+        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
+            (SymbolKind::Method, false)
+        }
+        _ => return None,
+    };
+    let name = field_text(node, "name", source)?;
+    let qualified = qualify(scope, &name, Language::Java);
+    Some((sym_kind, name, qualified, push_to_scope))
+}
+
+fn classify_csharp(
+    node: Node<'_>,
+    kind: &str,
+    source: &[u8],
+    scope: &[String],
+) -> Option<(SymbolKind, String, String, bool)> {
+    match kind {
+        "namespace_declaration" => {
+            let name = csharp_namespace_name(node, source)?;
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((SymbolKind::Module, name, qualified, true))
+        }
+        "class_declaration" | "record_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((SymbolKind::Class, name, qualified, true))
+        }
+        "struct_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((SymbolKind::Struct, name, qualified, true))
+        }
+        "interface_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((SymbolKind::Interface, name, qualified, true))
+        }
+        "enum_declaration" => {
+            let name = field_text(node, "name", source)?;
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((SymbolKind::Enum, name, qualified, false))
+        }
+        "method_declaration" | "constructor_declaration" | "local_function_statement" => {
+            let name = field_text(node, "name", source)?;
+            let sym_kind = if scope.is_empty() {
+                SymbolKind::Function
+            } else {
+                SymbolKind::Method
+            };
+            let qualified = qualify(scope, &name, Language::CSharp);
+            Some((sym_kind, name, qualified, false))
+        }
+        _ => None,
+    }
+}
+
+fn csharp_namespace_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+    field_text(node, "name", source)
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
 }
 
 fn c_declarator_name(node: Node<'_>, source: &[u8]) -> Option<String> {
@@ -1112,6 +1360,84 @@ impl Router {
         assert_eq!(
             c_enc.as_ref().map(|s| s.qualified_name.as_str()),
             Some("compute")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn extracts_cpp_java_csharp_and_disambiguates_dot_h() -> Result<()> {
+        let cpp = b"\
+namespace net {
+template <typename T>
+class Cache {
+public:
+    T get(int key);
+};
+template <typename T>
+T Cache<T>::get(int key) {
+    return T{};
+}
+}
+";
+        let cpp_syms = extract_symbols(cpp, Language::Cpp)?;
+        assert!(cpp_syms.iter().any(|s| s.qualified_name == "net::Cache"));
+        let get_sym = cpp_syms
+            .iter()
+            .find(|s| s.qualified_name == "net::Cache::get")
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing net::Cache::get".to_owned(),
+            })?;
+        // Template declaration line (line 7) is included in span.
+        assert_eq!(get_sym.span.start().get(), 7);
+
+        let cpp_header = RepoPath::parse("include/cache.h")?;
+        let c_header = RepoPath::parse("include/ring.h")?;
+        assert_eq!(resolve_language(&cpp_header, cpp), Some(Language::Cpp));
+        assert_eq!(
+            resolve_language(&c_header, b"struct ring { int n; };\n"),
+            Some(Language::C)
+        );
+
+        let java = b"\
+public class Billing {
+    public record Invoice(int total) {
+        public Invoice {
+            if (total < 0) throw new IllegalArgumentException();
+        }
+    }
+    public int sum(int a, int b) {
+        return a + b;
+    }
+}
+";
+        let java_syms = extract_symbols(java, Language::Java)?;
+        assert!(java_syms.iter().any(|s| s.qualified_name == "Billing.sum"));
+        assert!(
+            java_syms
+                .iter()
+                .any(|s| s.qualified_name == "Billing.Invoice")
+        );
+
+        let cs = b"\
+namespace App.Core;
+
+public class Router {
+    public int Resolve(string path) {
+        return path.Length;
+    }
+}
+";
+        let cs_syms = extract_symbols(cs, Language::CSharp)?;
+        assert!(
+            cs_syms
+                .iter()
+                .any(|s| s.qualified_name == "App.Core.Router.Resolve"),
+            "got {:?}",
+            cs_syms
+                .iter()
+                .map(|s| &s.qualified_name)
+                .collect::<Vec<_>>()
         );
         Ok(())
     }

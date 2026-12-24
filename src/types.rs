@@ -556,6 +556,12 @@ pub enum Language {
     Go,
     /// C (`.c`, `.h`).
     C,
+    /// C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, and C++ `.h` headers).
+    Cpp,
+    /// Java (`.java`).
+    Java,
+    /// C# (`.cs`).
+    CSharp,
 }
 
 impl Language {
@@ -571,6 +577,9 @@ impl Language {
             "js" | "mjs" | "cjs" | "jsx" => Some(Self::JavaScript),
             "go" => Some(Self::Go),
             "c" | "h" => Some(Self::C),
+            "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" | "ipp" => Some(Self::Cpp),
+            "java" => Some(Self::Java),
+            "cs" => Some(Self::CSharp),
             _ => None,
         }
     }
@@ -586,6 +595,9 @@ impl Language {
             Self::JavaScript => "javascript",
             Self::Go => "go",
             Self::C => "c",
+            Self::Cpp => "cpp",
+            Self::Java => "java",
+            Self::CSharp => "csharp",
         }
     }
 }
