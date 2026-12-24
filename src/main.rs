@@ -60,6 +60,9 @@ fn handle_clap_error(err: &clap::Error, stdout_is_tty: bool) -> ExitCode {
 fn json_mode_from_raw_env(stdout_is_tty: bool) -> bool {
     let mut has_json_or_agent = false;
     for arg in std::env::args_os().skip(1) {
+        if arg == "--" {
+            break;
+        }
         if arg == "--text" {
             return false;
         }

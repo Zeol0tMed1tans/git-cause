@@ -406,13 +406,19 @@ impl GitRepo for CliGit {
     }
 
     fn commit_numstat(&self, commit: &CommitId) -> Result<DiffBreadth> {
+        let meta = self.commit_meta(commit)?;
+        // `diff-tree --first-parent <merge>` emits nothing for a merge commit, and
+        // `-m --first-parent` emits one diff per parent. Diff explicitly against
+        // the first parent instead so merge commits report their first-parent delta.
+        if let Some(first_parent) = meta.parents.first() {
+            return self.diff_numstat(first_parent, commit);
+        }
         let out = self.run_utf8(&[
             "diff-tree".to_owned(),
             "--numstat".to_owned(),
             "--root".to_owned(),
             "-r".to_owned(),
             "--no-commit-id".to_owned(),
-            "--first-parent".to_owned(),
             "-M".to_owned(),
             "--no-ext-diff".to_owned(),
             "--no-textconv".to_owned(),
@@ -1481,6 +1487,16 @@ filename src/new.rs
         run(&["commit", "-q", "-m", "child"])?;
         let child = CommitId::parse(&run(&["rev-parse", "HEAD"])?)?;
 
+        // Merge commit: feature branch edits only b.rs; merge brings 1 line in/out
+        // relative to the first parent (child on main).
+        run(&["checkout", "-q", "-b", "feature"])?;
+        std::fs::write(dir.path().join("b.rs"), "fn c() { 42; }\n")?;
+        run(&["add", "-A"])?;
+        run(&["commit", "-q", "-m", "feature"])?;
+        run(&["checkout", "-q", "main"])?;
+        run(&["merge", "-q", "--no-ff", "-m", "merge feature", "feature"])?;
+        let merge = CommitId::parse(&run(&["rev-parse", "HEAD"])?)?;
+
         let repo = CachingGit::new(CliGit::new(dir.path()));
         let root_breadth = repo.commit_numstat(&root)?;
         assert_eq!(
@@ -1494,6 +1510,15 @@ filename src/new.rs
         let child_breadth = repo.commit_numstat(&child)?;
         assert_eq!(
             child_breadth,
+            DiffBreadth {
+                files_changed: 1,
+                insertions: 1,
+                deletions: 1,
+            }
+        );
+        let merge_breadth = repo.commit_numstat(&merge)?;
+        assert_eq!(
+            merge_breadth,
             DiffBreadth {
                 files_changed: 1,
                 insertions: 1,

@@ -510,5 +510,19 @@ fn usage_errors_emit_exit_2_and_json_envelope_when_requested() -> Result<()> {
         .output()?;
     assert_eq!(bad_text.status.code(), Some(2));
     assert!(serde_json::from_slice::<Value>(&bad_text.stderr).is_err());
+
+    // Flags after `--` are positional values, not format switches.
+    let after_double_dash = Command::new(bin())
+        .args(["analyze", "--not-a-flag", "--agent", "--", "--text"])
+        .output()?;
+    assert_eq!(after_double_dash.status.code(), Some(2));
+    let dd_envelope: Value = serde_json::from_slice(&after_double_dash.stderr)?;
+    assert_eq!(
+        dd_envelope
+            .get("error")
+            .and_then(|e| e.get("code"))
+            .and_then(Value::as_str),
+        Some("usage_error")
+    );
     Ok(())
 }

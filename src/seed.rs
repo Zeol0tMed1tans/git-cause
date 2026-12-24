@@ -157,15 +157,7 @@ pub fn extract_seeds(
     diffs: &[FileDiff],
 ) -> Result<SeedSet> {
     let mut seeds = Vec::new();
-    let has_primary_source_files = diffs.iter().any(|file| {
-        !file.is_binary
-            && !matches!(file.status, FileStatus::Added)
-            && !file.hunks.is_empty()
-            && file
-                .old_path
-                .as_ref()
-                .is_some_and(|p| !p.is_generated_path())
-    });
+    let has_primary_source_files = diffs.iter().any(is_primary_source_change);
 
     for file in diffs {
         if file.is_binary || matches!(file.status, FileStatus::Added) || file.hunks.is_empty() {
@@ -223,6 +215,18 @@ pub fn extract_seeds(
         has_production_seeds,
         has_pure_addition_only,
     })
+}
+
+fn is_primary_source_change(file: &FileDiff) -> bool {
+    if file.is_binary || file.hunks.is_empty() {
+        return false;
+    }
+    let primary_path = if matches!(file.status, FileStatus::Added) {
+        file.new_path.as_ref()
+    } else {
+        file.old_path.as_ref()
+    };
+    primary_path.is_some_and(|p| !p.is_generated_path())
 }
 
 const fn is_minified_or_oversized_blob(blob: &[u8], line_count: NonZeroU32) -> bool {
@@ -668,6 +672,53 @@ mod tests {
         let at_pop = LineNumber::new(6)?;
         let sym = choose_pure_add_symbol(&file_symbols, after_push, at_pop);
         assert_eq!(sym.map(|s| s.qualified_name), Some("Ring".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn primary_source_change_counts_added_source_but_not_generated_only() -> Result<()> {
+        let hunk = Hunk {
+            old_start: 1,
+            old_count: 1,
+            new_start: 1,
+            new_count: 1,
+            deleted: Vec::new(),
+            added: Vec::new(),
+        };
+        let make = |old: Option<&str>, new: Option<&str>, status: FileStatus| -> Result<FileDiff> {
+            Ok(FileDiff {
+                old_path: old.map(RepoPath::parse).transpose()?,
+                new_path: new.map(RepoPath::parse).transpose()?,
+                status,
+                is_binary: false,
+                hunks: vec![hunk.clone()],
+            })
+        };
+
+        let added_source = make(None, Some("src/fix.js"), FileStatus::Added)?;
+        assert!(is_primary_source_change(&added_source));
+
+        let added_generated = make(None, Some("dist/bundle.js"), FileStatus::Added)?;
+        assert!(!is_primary_source_change(&added_generated));
+
+        let added_lockfile = make(None, Some("Cargo.lock"), FileStatus::Added)?;
+        assert!(!is_primary_source_change(&added_lockfile));
+
+        let modified_generated = make(
+            Some("app/dist/bundle.js"),
+            Some("app/dist/bundle.js"),
+            FileStatus::Modified,
+        )?;
+        assert!(!is_primary_source_change(&modified_generated));
+
+        let mut binary_source = make(None, Some("src/lib.rs"), FileStatus::Added)?;
+        binary_source.is_binary = true;
+        assert!(!is_primary_source_change(&binary_source));
+
+        let mut hunkless_source =
+            make(Some("src/lib.rs"), Some("src/lib.rs"), FileStatus::Modified)?;
+        hunkless_source.hunks.clear();
+        assert!(!is_primary_source_change(&hunkless_source));
         Ok(())
     }
 }
