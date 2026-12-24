@@ -163,12 +163,18 @@ impl BisectGraph {
             return None;
         }
 
+        // For large search spaces, compute every candidate's ancestor count in a single
+        // topological bitset pass instead of one BFS per candidate (O(V^2/64) vs O(V^2)).
+        let accelerated = self.bitset_ancestor_counts();
         let mut best: Option<(usize, CommitId)> = None;
-        for candidate in &self.remaining {
+        for (idx, candidate) in self.remaining.iter().enumerate() {
             if self.tested.contains_key(candidate) || self.skipped.contains(candidate) {
                 continue;
             }
-            let anc_count = self.ancestors_in_remaining(candidate).len();
+            let anc_count = accelerated.as_ref().map_or_else(
+                || self.ancestors_in_remaining(candidate).len(),
+                |counts| counts.get(idx).copied().unwrap_or(1),
+            );
             let balance = anc_count.min(total.saturating_sub(anc_count));
             let replace = match &best {
                 None => true,
@@ -182,6 +188,70 @@ impl BisectGraph {
         }
 
         best.map(|(_, id)| id)
+    }
+
+    /// Computes `ancestors_in_remaining` sizes for every remaining commit, aligned with
+    /// `self.remaining` iteration order, via a topological bitset DP.
+    ///
+    /// Returns `None` when the search space exceeds [`MAX_BITSET_NODES`] (memory guard)
+    /// or the graph unexpectedly contains a cycle, in which case the caller falls back
+    /// to per-candidate BFS. Results are identical to BFS counts.
+    fn bitset_ancestor_counts(&self) -> Option<Vec<usize>> {
+        let total = self.remaining.len();
+        if total == 0 || total > MAX_BITSET_NODES {
+            return None;
+        }
+        let index: BTreeMap<&CommitId, usize> = self
+            .remaining
+            .iter()
+            .enumerate()
+            .map(|(idx, commit)| (commit, idx))
+            .collect();
+
+        let mut children: Vec<Vec<usize>> = vec![Vec::new(); total];
+        let mut pending_parents: Vec<usize> = vec![0; total];
+        for (child_idx, commit) in self.remaining.iter().enumerate() {
+            if let Some(parents) = self.parents.get(commit) {
+                for parent in parents {
+                    if let Some(&parent_idx) = index.get(parent) {
+                        children.get_mut(parent_idx)?.push(child_idx);
+                        *pending_parents.get_mut(child_idx)? += 1;
+                    }
+                }
+            }
+        }
+
+        let words = total.div_ceil(64);
+        let mut sets: Vec<Vec<u64>> = vec![vec![0u64; words]; total];
+        let mut ready: Vec<usize> = (0..total)
+            .filter(|&idx| pending_parents.get(idx) == Some(&0))
+            .collect();
+        let mut processed = 0usize;
+
+        while let Some(node) = ready.pop() {
+            processed += 1;
+            let node_bits = sets.get_mut(node)?;
+            set_bit(node_bits, node)?;
+            let node_bits = std::mem::take(node_bits);
+            for &child in children.get(node)? {
+                let child_bits = sets.get_mut(child)?;
+                or_into(child_bits, &node_bits);
+                let pending = pending_parents.get_mut(child)?;
+                *pending = pending.saturating_sub(1);
+                if *pending == 0 {
+                    ready.push(child);
+                }
+            }
+            if let Some(slot) = sets.get_mut(node) {
+                *slot = node_bits;
+            }
+        }
+        if processed != total {
+            // Cycle (impossible for a commit graph) — fall back to BFS.
+            return None;
+        }
+
+        Some(sets.iter().map(|bits| bitset_count(bits)).collect())
     }
 
     /// Applies an observed repro outcome for `commit` and shrinks the search space.
@@ -221,6 +291,30 @@ impl BisectGraph {
             candidates: self.remaining.iter().cloned().collect(),
         }
     }
+}
+
+/// Upper bound on `remaining` size for the bitset ancestor-count accelerator
+/// (about 50 MiB at the cap: `total^2 / 8` bytes).
+const MAX_BITSET_NODES: usize = 20_000;
+
+fn set_bit(bits: &mut [u64], idx: usize) -> Option<()> {
+    let word = bits.get_mut(idx / 64)?;
+    *word |= 1u64 << (idx % 64);
+    Some(())
+}
+
+fn or_into(dst: &mut [u64], src: &[u64]) {
+    for (dst_word, src_word) in dst.iter_mut().zip(src.iter()) {
+        *dst_word |= *src_word;
+    }
+}
+
+fn bitset_count(bits: &[u64]) -> usize {
+    let mut count = 0usize;
+    for word in bits {
+        count += usize::try_from(word.count_ones()).unwrap_or(0);
+    }
+    count
 }
 
 /// Drives `graph` to completion using the supplied `probe` closure.
@@ -374,6 +468,54 @@ mod tests {
         let mut graph = BisectGraph::new(id(1)?, vec![]);
         let outcome = run_bisect(&mut graph, |_| Ok(ReproOutcome::Pass))?;
         assert_eq!(outcome, BisectOutcome::EmptyRange);
+        Ok(())
+    }
+
+    #[test]
+    fn bitset_ancestor_counts_match_bfs() -> Result<()> {
+        let edges = vec![
+            (id(1)?, vec![]),
+            (id(2)?, vec![id(1)?]),
+            (id(3)?, vec![id(1)?]),
+            (id(4)?, vec![id(2)?, id(3)?]),
+            (id(5)?, vec![id(4)?]),
+        ];
+        let graph = BisectGraph::new(id(5)?, edges);
+        let counts = graph.bitset_ancestor_counts().ok_or_else(|| {
+            crate::error::CauseError::BisectError {
+                detail: "missing bitset counts".to_owned(),
+            }
+        })?;
+        assert_eq!(counts.len(), graph.remaining.len());
+        for (idx, commit) in graph.remaining.iter().enumerate() {
+            let expected = graph.ancestors_in_remaining(commit).len();
+            assert_eq!(counts.get(idx).copied(), Some(expected));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn large_linear_chain_bisects_in_log_steps() -> Result<()> {
+        let (bad, edges) = linear_edges(4000)?;
+        let first_bad = 1337_u32;
+        let mut graph = BisectGraph::new(bad, edges);
+        let mut probes = 0usize;
+        let outcome = run_bisect(&mut graph, |commit| {
+            probes += 1;
+            let idx = u32::from_str_radix(commit.as_str().trim_start_matches('0'), 16).unwrap_or(0);
+            if idx >= first_bad {
+                Ok(ReproOutcome::Fail { exit_code: Some(1) })
+            } else {
+                Ok(ReproOutcome::Pass)
+            }
+        })?;
+        assert_eq!(
+            outcome,
+            BisectOutcome::ExactFirstBad {
+                commit: id(first_bad)?
+            }
+        );
+        assert!(probes <= 14, "expected <= 14 probes, took {probes}");
         Ok(())
     }
 }

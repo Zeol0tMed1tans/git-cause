@@ -740,10 +740,13 @@ fn calibrate_confidence(
                 .join(", ");
             format!(" (PR {joined})")
         };
-        warnings.push(format!(
+        let warning = format!(
             "top candidate {} is a squashed merge{pr_hint}; attribution is coarse",
             top.commit.short()
-        ));
+        );
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
     }
 
     let confidence = if top.score.get() >= 0.60 && margin >= 0.12 && !top.is_coarse_squash {

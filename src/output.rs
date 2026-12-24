@@ -379,6 +379,7 @@ const fn format_candidate_verification(v: &CandidateVerification) -> &'static st
         revert_conflict,
     ) {
         (true, true, _, _) => " [verified: bisect+revert]",
+        (true, false, true, _) => " [verified: bisect; revert did not fix]",
         (true, false, false, true) => " [verified: bisect; revert conflict]",
         (true, false, _, _) => " [verified: bisect]",
         (false, true, _, _) => " [verified: revert-confirmed]",

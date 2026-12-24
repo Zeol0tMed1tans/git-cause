@@ -83,18 +83,26 @@ impl ReproRunner for ShellReproRunner {
         let err_file = out_file.try_clone()?;
 
         let start = Instant::now();
-        let mut child = Command::new("sh")
-            .arg("-c")
+        let mut cmd = Command::new("sh");
+        cmd.arg("-c")
             .arg(&self.command)
             .current_dir(worktree_path)
             .stdin(Stdio::null())
             .stdout(Stdio::from(out_file.try_clone()?))
-            .stderr(Stdio::from(err_file))
-            .spawn()
-            .map_err(|err| CauseError::ReproError {
-                command: self.command.clone(),
-                detail: err.to_string(),
-            })?;
+            .stderr(Stdio::from(err_file));
+        // On Unix, place the repro in its own process group so a timeout can kill the
+        // whole process tree (e.g. `cargo test` children), not just the `sh` wrapper —
+        // orphaned grandchildren would otherwise keep running and interfere with the
+        // next probe's checkout in the throwaway worktree.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
+        let mut child = cmd.spawn().map_err(|err| CauseError::ReproError {
+            command: self.command.clone(),
+            detail: err.to_string(),
+        })?;
 
         let status = loop {
             if let Some(exit) = child.try_wait().map_err(|err| CauseError::ReproError {
@@ -104,8 +112,7 @@ impl ReproRunner for ShellReproRunner {
                 break Some(exit);
             }
             if start.elapsed() >= self.timeout {
-                let _ = child.kill();
-                let _ = child.wait();
+                kill_process_tree(&mut child);
                 break None;
             }
             thread::sleep(POLL_INTERVAL);
@@ -125,6 +132,32 @@ impl ReproRunner for ShellReproRunner {
             output_tail,
         })
     }
+}
+
+/// Kills the entire process group led by `child` (when isolated) and reaps the child.
+///
+/// On Unix the repro is spawned with `process_group(0)`, so its pid is also its process
+/// group id. We signal the group using the shell's `kill` builtin (no `unsafe`, no libc):
+/// the group id is passed as `$1` so the leading `-` is never parsed as an option.
+#[cfg(unix)]
+fn kill_process_tree(child: &mut std::process::Child) {
+    let _ = Command::new("sh")
+        .arg("-c")
+        .args(["kill -s KILL -- \"-$1\" 2>/dev/null", "sh"])
+        .arg(child.id().to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    // Fallback in case the group signal did not reach the direct child.
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(not(unix))]
+fn kill_process_tree(child: &mut std::process::Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// RAII wrapper around a detached throwaway `git worktree`.
@@ -379,6 +412,41 @@ mod tests {
         .run(dir.path())?;
         assert_eq!(large.outcome, ReproOutcome::Pass);
         assert!(large.output_tail.len() <= 2048);
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn timeout_kills_grandchild_processes() -> Result<()> {
+        let dir = TempDir::new()?;
+        let pid_file = dir.path().join("child.pid");
+        // The shell records its background child's pid and then waits on it.
+        let command = format!(
+            "sh -c 'sleep 30 & echo $! > \"{}\"; wait'",
+            pid_file.display()
+        );
+        let runner = ShellReproRunner::new(command, Duration::from_millis(300));
+        let exec = runner.run(dir.path())?;
+        assert_eq!(exec.outcome, ReproOutcome::TimedOut);
+
+        let pid = std::fs::read_to_string(&pid_file)?.trim().to_owned();
+        assert!(!pid.is_empty(), "pid file should have been written");
+        // Give the kernel a moment to reap the killed grandchild.
+        let mut alive = true;
+        for _ in 0..50 {
+            let status = Command::new("kill")
+                .args(["-0", &pid])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()?;
+            if !status.success() {
+                alive = false;
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!alive, "grandchild process {pid} survived the timeout");
         Ok(())
     }
 }
