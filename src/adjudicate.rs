@@ -5,7 +5,8 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use clap::ValueEnum;
@@ -484,6 +485,233 @@ pub fn find_claude_binary() -> Option<PathBuf> {
     None
 }
 
+fn claude_bin_override_active() -> bool {
+    std::env::var("GIT_CAUSE_CLAUDE_BIN").is_ok_and(|raw| {
+        let trimmed = raw.trim();
+        !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("none")
+    })
+}
+
+#[cfg(unix)]
+fn configure_process_group(command: &mut Command) {
+    use std::os::unix::process::CommandExt as _;
+    command.process_group(0);
+}
+
+#[cfg(not(unix))]
+fn configure_process_group(_command: &mut Command) {}
+
+/// Kills the direct child and, on Unix, every process in its process group so
+/// background helpers holding stdout/stderr pipes cannot outlive a timeout.
+#[cfg(unix)]
+fn terminate_child(child: &mut Child) {
+    let pid = child.id();
+    let _ = Command::new("kill")
+        .arg("-KILL")
+        .arg(format!("-{pid}"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = child.kill();
+}
+
+#[cfg(not(unix))]
+fn terminate_child(child: &mut Child) {
+    let _ = child.kill();
+}
+
+struct CapturedChild {
+    exit_status: Option<std::process::ExitStatus>,
+    wait_error: Option<std::io::Error>,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+    timed_out: bool,
+}
+
+fn spawn_reader<R>(mut reader: R, sink: Arc<Mutex<Vec<u8>>>) -> std::thread::JoinHandle<()>
+where
+    R: Read + Send + 'static,
+{
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 8192];
+        loop {
+            match reader.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if let Some(slice) = chunk.get(..n)
+                        && let Ok(mut guard) = sink.lock()
+                    {
+                        guard.extend_from_slice(slice);
+                    }
+                }
+            }
+        }
+    })
+}
+
+fn snapshot(bytes: &Arc<Mutex<Vec<u8>>>) -> Vec<u8> {
+    bytes.lock().map_or_else(
+        |poisoned| poisoned.into_inner().clone(),
+        |guard| guard.clone(),
+    )
+}
+
+/// Waits for `child` up to `timeout`, capturing stdout/stderr with bounded draining.
+///
+/// Unlike a plain `thread::scope` join, a descendant that inherits the stdout/stderr pipes
+/// cannot hang the caller: the timeout kills the whole process group and the drain waits
+/// at most a fixed grace period before returning whatever was captured so far.
+fn collect_child(
+    mut child: Child,
+    stdin_bytes: Option<Vec<u8>>,
+    timeout: Duration,
+) -> CapturedChild {
+    let stdin_opt = child.stdin.take();
+    let stdout_opt = child.stdout.take();
+    let stderr_opt = child.stderr.take();
+    let stdout_sink = Arc::new(Mutex::new(Vec::new()));
+    let stderr_sink = Arc::new(Mutex::new(Vec::new()));
+
+    let writer = std::thread::spawn(move || {
+        if let (Some(mut stdin), Some(bytes)) = (stdin_opt, stdin_bytes) {
+            let _ = stdin.write_all(&bytes);
+        }
+    });
+    let out_thread = stdout_opt.map(|out| spawn_reader(out, Arc::clone(&stdout_sink)));
+    let err_thread = stderr_opt.map(|err| spawn_reader(err, Arc::clone(&stderr_sink)));
+
+    let deadline = Instant::now() + timeout;
+    let mut timed_out = false;
+    let mut exit_status = None;
+    let mut wait_error = None;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                exit_status = Some(status);
+                break;
+            }
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    timed_out = true;
+                    terminate_child(&mut child);
+                    match child.wait() {
+                        Ok(status) => exit_status = Some(status),
+                        Err(err) => wait_error = Some(err),
+                    }
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(err) => {
+                wait_error = Some(err);
+                terminate_child(&mut child);
+                let _ = child.wait();
+                break;
+            }
+        }
+    }
+
+    let grace = if timed_out {
+        Duration::from_secs(1)
+    } else {
+        Duration::from_secs(2)
+    };
+    let drain_deadline = Instant::now() + grace;
+    let readers: Vec<_> = out_thread.into_iter().chain(err_thread).collect();
+    while Instant::now() < drain_deadline
+        && (readers.iter().any(|thread| !thread.is_finished()) || !writer.is_finished())
+    {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    for thread in readers {
+        if thread.is_finished() {
+            let _ = thread.join();
+        }
+    }
+    if writer.is_finished() {
+        let _ = writer.join();
+    }
+
+    CapturedChild {
+        exit_status,
+        wait_error,
+        stdout: snapshot(&stdout_sink),
+        stderr: snapshot(&stderr_sink),
+        timed_out,
+    }
+}
+
+/// Asks the local Claude CLI whether it has usable credentials.
+///
+/// Returns `Some(false)` only when the CLI explicitly reports `loggedIn: false` with
+/// first-party auth and no configured auth method (i.e. the user is genuinely logged out).
+/// Returns `None` when the answer is unknown (probe failed, timed out, or a non-first-party
+/// provider such as Bedrock/Vertex is configured where `loggedIn` is not meaningful).
+fn probe_claude_cli_auth(claude_bin: &Path) -> Option<bool> {
+    let mut command = Command::new(claude_bin);
+    command
+        .args(["auth", "status"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    configure_process_group(&mut command);
+    let child = command.spawn().ok()?;
+    let captured = collect_child(child, None, Duration::from_secs(5));
+    if captured.timed_out || !captured.exit_status.is_some_and(|status| status.success()) {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&captured.stdout);
+    let start = text.find('{')?;
+    let end = text.rfind('}')?;
+    let value: serde_json::Value = serde_json::from_str(text.get(start..=end)?).ok()?;
+    let logged_in = value.get("loggedIn").and_then(serde_json::Value::as_bool)?;
+    if logged_in {
+        return Some(true);
+    }
+    let provider = value
+        .get("apiProvider")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("firstParty");
+    let method = value
+        .get("authMethod")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("none");
+    if provider.eq_ignore_ascii_case("firstParty") && method.eq_ignore_ascii_case("none") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Returns whether the local `claude` CLI is present and usable for adjudication.
+///
+/// A binary that is installed but logged out (`claude auth status` reports
+/// `loggedIn: false` with first-party auth) is reported as unavailable so callers do not
+/// select a provider that is guaranteed to fail. An explicit `GIT_CAUSE_CLAUDE_BIN`
+/// override is trusted without probing.
+#[must_use]
+pub fn claude_cli_available() -> bool {
+    let Some(bin) = find_claude_binary() else {
+        return false;
+    };
+    if claude_bin_override_active() {
+        return true;
+    }
+    probe_claude_cli_auth(&bin) != Some(false)
+}
+
+/// Reports the local Claude CLI login state: `Some(true)` signed in, `Some(false)` definitely
+/// logged out, or `None` when unknown (no binary, override active, or probe inconclusive).
+#[must_use]
+pub fn claude_cli_logged_in() -> Option<bool> {
+    if claude_bin_override_active() {
+        return None;
+    }
+    let bin = find_claude_binary()?;
+    probe_claude_cli_auth(&bin)
+}
+
 /// Resolves the LLM provider and optional API key from config and environment variables.
 ///
 /// # Errors
@@ -503,7 +731,7 @@ pub fn resolve_provider_and_key(
             .map(|v| v.trim().to_owned())
             .filter(|v| !v.is_empty())
     };
-    let claude_available = find_claude_binary().is_some();
+    let claude_available = claude_cli_available();
     resolve_provider_with_lookup(config, get_key, claude_available)
 }
 
@@ -533,7 +761,7 @@ where
                 return Ok((ResolvedProvider::ClaudeCli, None));
             }
             Err(CauseError::LlmConfigError {
-                detail: "no API key found and claude CLI unavailable; set ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, install claude, or pass --api-base for a local server".to_owned(),
+                detail: "no API key found and claude CLI unavailable or not logged in; set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY, install and sign in to claude, or pass --api-base for a local server".to_owned(),
             })
         }
         LlmProvider::Anthropic => {
@@ -562,7 +790,7 @@ where
         LlmProvider::ClaudeCli => {
             if !claude_available {
                 return Err(CauseError::LlmConfigError {
-                    detail: "claude CLI not found on PATH or ~/.local/bin/claude".to_owned(),
+                    detail: "claude CLI unavailable or not logged in (not found on PATH or ~/.local/bin/claude, or `claude auth status` reports logged out)".to_owned(),
                 });
             }
             Ok((ResolvedProvider::ClaudeCli, None))
@@ -577,7 +805,8 @@ fn run_claude_cli(
     user_prompt: &str,
     timeout: Duration,
 ) -> Result<String> {
-    let mut child = Command::new(claude_bin)
+    let mut command = Command::new(claude_bin);
+    command
         .current_dir(std::env::temp_dir())
         .args([
             "-p",
@@ -594,74 +823,41 @@ fn run_claude_cli(
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    configure_process_group(&mut command);
+    let child = command
         .spawn()
         .map_err(|err| CauseError::LlmTransportError {
             status: None,
             detail: format!("failed to spawn claude CLI: {err}"),
         })?;
 
-    let stdin_opt = child.stdin.take();
-    let stdout_opt = child.stdout.take();
-    let stderr_opt = child.stderr.take();
-    let deadline = Instant::now() + timeout;
-
-    let (status, stdout_buf, stderr_buf, timed_out) = std::thread::scope(|scope| {
-        let writer = scope.spawn(move || {
-            if let Some(mut stdin) = stdin_opt {
-                let _ = stdin.write_all(user_prompt.as_bytes());
-            }
-        });
-        let out_reader = scope.spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut stdout) = stdout_opt {
-                let _ = stdout.read_to_end(&mut buf);
-            }
-            buf
-        });
-        let err_reader = scope.spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut stderr) = stderr_opt {
-                let _ = stderr.read_to_end(&mut buf);
-            }
-            buf
-        });
-
-        let mut timed_out = false;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(st)) => break Ok(st),
-                Ok(None) => {
-                    if Instant::now() >= deadline {
-                        timed_out = true;
-                        let _ = child.kill();
-                        break child.wait();
-                    }
-                    std::thread::sleep(Duration::from_millis(25));
-                }
-                Err(err) => break Err(err),
-            }
-        };
-        let _ = writer.join();
-        let stdout_buf = out_reader.join().unwrap_or_default();
-        let stderr_buf = err_reader.join().unwrap_or_default();
-        (status, stdout_buf, stderr_buf, timed_out)
-    });
-
-    if timed_out {
+    let captured = collect_child(child, Some(user_prompt.as_bytes().to_vec()), timeout);
+    if captured.timed_out {
         return Err(CauseError::LlmTransportError {
             status: None,
             detail: format!("claude CLI timed out after {}s", timeout.as_secs()),
         });
     }
-    let exit_status = status.map_err(|err| CauseError::LlmTransportError {
-        status: None,
-        detail: format!("failed waiting for claude CLI: {err}"),
-    })?;
+    let exit_status = match (captured.exit_status, captured.wait_error) {
+        (Some(status), _) => status,
+        (None, Some(err)) => {
+            return Err(CauseError::LlmTransportError {
+                status: None,
+                detail: format!("failed waiting for claude CLI: {err}"),
+            });
+        }
+        (None, None) => {
+            return Err(CauseError::LlmTransportError {
+                status: None,
+                detail: "failed waiting for claude CLI: unknown error".to_owned(),
+            });
+        }
+    };
     if !exit_status.success() {
-        let stderr_text = String::from_utf8_lossy(&stderr_buf);
+        let stderr_text = String::from_utf8_lossy(&captured.stderr);
         let detail_src = if stderr_text.trim().is_empty() {
-            String::from_utf8_lossy(&stdout_buf).into_owned()
+            String::from_utf8_lossy(&captured.stdout).into_owned()
         } else {
             stderr_text.into_owned()
         };
@@ -674,7 +870,7 @@ fn run_claude_cli(
             ),
         });
     }
-    Ok(String::from_utf8_lossy(&stdout_buf).into_owned())
+    Ok(String::from_utf8_lossy(&captured.stdout).into_owned())
 }
 
 /// Builds a provider-specific JSON HTTP request.

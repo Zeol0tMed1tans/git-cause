@@ -112,7 +112,8 @@ pub fn capabilities_document() -> Value {
         "git_version": tool_version("git"),
         "curl_available": tool_available("curl"),
         "gh_available": tool_available("gh"),
-        "claude_cli_available": crate::adjudicate::find_claude_binary().is_some(),
+        "claude_cli_available": crate::adjudicate::claude_cli_available(),
+        "claude_cli_logged_in": crate::adjudicate::claude_cli_logged_in(),
         "llm_keys_set": {
             "ANTHROPIC_API_KEY": key_set("ANTHROPIC_API_KEY"),
             "OPENAI_API_KEY": key_set("OPENAI_API_KEY"),

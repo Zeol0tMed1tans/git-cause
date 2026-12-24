@@ -859,3 +859,206 @@ fn scenario_s14_claude_cli_provider_analyze_and_bench_zero_leakage() -> Result<(
     assert_eq!(eval_report.git_cause.top1_hits, 1);
     Ok(())
 }
+
+#[cfg(unix)]
+fn write_fake_claude(dir: &TempDir, body: &str) -> Result<std::path::PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.path().join("claude");
+    fs::write(&path, body)?;
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+    Ok(path)
+}
+
+#[cfg(unix)]
+fn path_with_prefix(dir: &Path) -> std::ffi::OsString {
+    let mut paths = vec![dir.to_path_buf()];
+    if let Some(existing) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&existing));
+    }
+    std::env::join_paths(paths).unwrap_or_default()
+}
+
+#[cfg(unix)]
+fn seed_fix_repo() -> Result<(TestRepo, CommitId, CommitId)> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init p")?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    77\n}\n")?;
+    let bug = repo.commit("set p to 77")?;
+    repo.write_file("src/p.rs", "pub fn p() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit(&format!("fix: restore p\n\nFixes: {}", bug.short()))?;
+    Ok((repo, bug, fix))
+}
+
+#[cfg(unix)]
+#[test]
+fn scenario_s15_claude_cli_logged_out_is_not_advertised_or_invoked() -> Result<()> {
+    let (repo, bug, fix) = seed_fix_repo()?;
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let fake_dir = TempDir::new()?;
+    write_fake_claude(
+        &fake_dir,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--version\" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi\n\
+         if [ \"$1\" = \"auth\" ] && [ \"$2\" = \"status\" ]; then\n\
+           printf '{\"loggedIn\":false,\"authMethod\":\"none\",\"apiProvider\":\"firstParty\"}\\n'\n\
+           exit 0\n\
+         fi\n\
+         echo 'unexpected invocation' >&2\n\
+         exit 9\n",
+    )?;
+    let path = path_with_prefix(fake_dir.path());
+
+    let caps_out = Command::new(bin)
+        .args(["capabilities", "--json"])
+        .env("PATH", &path)
+        .env_remove("GIT_CAUSE_CLAUDE_BIN")
+        .output()?;
+    assert!(
+        caps_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&caps_out.stderr)
+    );
+    let caps_json: serde_json::Value = serde_json::from_slice(&caps_out.stdout)?;
+    assert_eq!(
+        caps_json
+            .get("claude_cli_available")
+            .and_then(serde_json::Value::as_bool),
+        Some(false),
+        "capabilities: {caps_json}"
+    );
+    assert_eq!(
+        caps_json
+            .get("claude_cli_logged_in")
+            .and_then(serde_json::Value::as_bool),
+        Some(false),
+        "capabilities: {caps_json}"
+    );
+
+    let analyze_out = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .args(["--adjudicate", "--provider", "claude-cli", "--json"])
+        .env("PATH", &path)
+        .env_remove("GIT_CAUSE_CLAUDE_BIN")
+        .output()?;
+    assert!(
+        analyze_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&analyze_out.stderr)
+    );
+    let report: CauseReport = serde_json::from_slice(&analyze_out.stdout)?;
+    assert!(report.adjudication.is_none());
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("claude CLI") && w.contains("not logged in")),
+        "warnings: {:?}",
+        report.warnings
+    );
+
+    let manifest_dir = TempDir::new()?;
+    let manifest_path = manifest_dir.path().join("manifest.json");
+    let manifest_json = serde_json::json!([{
+        "id": "mock-case-1",
+        "fix_commit": fix.as_str(),
+        "expected_causes": [bug.as_str()]
+    }]);
+    fs::write(&manifest_path, serde_json::to_string(&manifest_json)?)?;
+    let bench_out = Command::new(bin)
+        .args(["bench", "--repo"])
+        .arg(repo.path())
+        .arg("--manifest")
+        .arg(&manifest_path)
+        .args(["--adjudicate", "--provider", "claude-cli", "--json"])
+        .env("PATH", &path)
+        .env_remove("GIT_CAUSE_CLAUDE_BIN")
+        .output()?;
+    assert!(!bench_out.status.success());
+    let bench_stderr = String::from_utf8_lossy(&bench_out.stderr);
+    assert!(
+        bench_stderr.contains("claude CLI"),
+        "stderr: {bench_stderr}"
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn scenario_s16_claude_cli_timeout_kills_process_group_and_returns_promptly() -> Result<()> {
+    use std::time::Instant;
+
+    let (repo, _bug, fix) = seed_fix_repo()?;
+    let bin = env!("CARGO_BIN_EXE_git-cause");
+    let fake_dir = TempDir::new()?;
+    let pid_file = fake_dir.path().join("bg.pid");
+    write_fake_claude(
+        &fake_dir,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--version\" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi\n\
+         if [ \"$1\" = \"auth\" ] && [ \"$2\" = \"status\" ]; then\n\
+           printf '{\"loggedIn\":true,\"authMethod\":\"oauth_token\",\"apiProvider\":\"firstParty\"}\\n'\n\
+           exit 0\n\
+         fi\n\
+         sleep 30 &\n\
+         echo $! > \"$MOCK_PID_FILE\"\n\
+         sleep 30\n",
+    )?;
+    let started = Instant::now();
+    let slow_out = Command::new(bin)
+        .args(["analyze", fix.as_str(), "--repo"])
+        .arg(repo.path())
+        .args([
+            "--adjudicate",
+            "--provider",
+            "claude-cli",
+            "--timeout",
+            "1",
+            "--json",
+        ])
+        .env("PATH", path_with_prefix(fake_dir.path()))
+        .env("MOCK_PID_FILE", &pid_file)
+        .env_remove("GIT_CAUSE_CLAUDE_BIN")
+        .output()?;
+    let elapsed = started.elapsed();
+    assert!(
+        slow_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&slow_out.stderr)
+    );
+    let slow_report: CauseReport = serde_json::from_slice(&slow_out.stdout)?;
+    assert!(slow_report.adjudication.is_none());
+    assert!(
+        slow_report.warnings.iter().any(|w| w.contains("timed out")),
+        "warnings: {:?}",
+        slow_report.warnings
+    );
+    assert!(
+        elapsed < Duration::from_secs(15),
+        "timeout handling took {elapsed:?}; a pipe-holding descendant likely survived"
+    );
+
+    let pid_text = fs::read_to_string(&pid_file)?;
+    let pid = pid_text.trim().to_owned();
+    assert!(
+        !pid.is_empty() && pid.chars().all(|c| c.is_ascii_digit()),
+        "bad background pid: {pid:?}"
+    );
+    let mut dead = false;
+    for _ in 0..40 {
+        let status = Command::new("kill")
+            .arg("-0")
+            .arg(&pid)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()?;
+        if !status.success() {
+            dead = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(dead, "background sleep process {pid} survived the timeout");
+    Ok(())
+}

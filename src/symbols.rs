@@ -546,21 +546,38 @@ pub fn is_line_cosmetic_only(line: &str, lang: Option<Language>) -> bool {
 
 /// Identifies C/autoconf preprocessor directives and shebang lines so they are
 /// never misclassified as `#` comments when language is unknown (e.g. `configure`).
+///
+/// A `#` followed by whitespace (e.g. `# shell comment`) is a shell/Makefile comment,
+/// not a preprocessor directive.
 fn is_preprocessor_or_shebang(trimmed: &str) -> bool {
-    trimmed.starts_with("#!")
-        || trimmed.starts_with("#define ")
-        || trimmed.starts_with("#define\t")
-        || trimmed.starts_with("#undef ")
-        || trimmed.starts_with("#undef\t")
-        || trimmed.starts_with("#include")
-        || trimmed.starts_with("#ifdef ")
-        || trimmed.starts_with("#ifdef\t")
-        || trimmed.starts_with("#ifndef ")
-        || trimmed.starts_with("#ifndef\t")
-        || trimmed.starts_with("#endif")
-        || trimmed.starts_with("#elif ")
-        || trimmed.starts_with("#elif\t")
-        || trimmed.starts_with("#pragma ")
+    if trimmed.starts_with("#!") {
+        return true;
+    }
+    let Some(rest) = trimmed.strip_prefix('#') else {
+        return false;
+    };
+    let directive = rest
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .next()
+        .unwrap_or("");
+    matches!(
+        directive,
+        "define"
+            | "undef"
+            | "include"
+            | "include_next"
+            | "import"
+            | "if"
+            | "ifdef"
+            | "ifndef"
+            | "elif"
+            | "else"
+            | "endif"
+            | "pragma"
+            | "error"
+            | "warning"
+            | "line"
+    )
 }
 
 /// Detects comment-only lines for C-style block/line comments without misclassifying
@@ -1418,6 +1435,38 @@ fn finalize_ast_events<'a>(events: &[(AstEvent<'a>, bool)]) -> Vec<AstEvent<'a>>
     out
 }
 
+/// Maps a Python `string_start` token (prefix + opening quote) to a canonical lowercase
+/// form so formatter-only changes (`f'x'` -> `f"x"`, `RF'{x}'` -> `fr"{x}"`,
+/// `rb'..'` -> `br".."`) compare equal while semantically distinct prefixes stay distinct.
+fn canonical_python_string_start(bytes: &[u8]) -> Option<&'static [u8]> {
+    const PREFIXES: &[(&[u8], &[u8])] = &[
+        (b"", b"\""),
+        (b"r", b"r\""),
+        (b"u", b"u\""),
+        (b"b", b"b\""),
+        (b"f", b"f\""),
+        (b"br", b"br\""),
+        (b"rb", b"br\""),
+        (b"fr", b"fr\""),
+        (b"rf", b"fr\""),
+        (b"t", b"t\""),
+        (b"tr", b"tr\""),
+        (b"rt", b"tr\""),
+    ];
+    let prefix = if let Some(rest) = bytes.strip_suffix(b"\"\"\"") {
+        rest
+    } else if let Some(rest) = bytes.strip_suffix(b"'''") {
+        rest
+    } else if let Some(rest) = bytes.strip_suffix(b"\"") {
+        rest
+    } else {
+        bytes.strip_suffix(b"'")?
+    };
+    PREFIXES
+        .iter()
+        .find_map(|&(raw, canonical)| prefix.eq_ignore_ascii_case(raw).then_some(canonical))
+}
+
 fn normalize_leaf_token<'a>(
     node: Node<'_>,
     kind: &'static str,
@@ -1426,15 +1475,9 @@ fn normalize_leaf_token<'a>(
 ) -> (&'static str, &'a [u8]) {
     match lang {
         Language::Python => {
-            if kind == "string_start" {
-                let norm: &'static [u8] = match bytes {
-                    b"'" | b"\"" | b"'''" | b"\"\"\"" => b"\"",
-                    b"f'" | b"f\"" | b"f'''" | b"f\"\"\"" => b"f\"",
-                    b"F'" | b"F\"" => b"F\"",
-                    b"b'" | b"b\"" | b"b'''" | b"b\"\"\"" => b"b\"",
-                    b"r'" | b"r\"" => b"r\"",
-                    _ => return (kind, bytes),
-                };
+            if kind == "string_start"
+                && let Some(norm) = canonical_python_string_start(bytes)
+            {
                 return ("string_start", norm);
             }
             if kind == "string_end" && matches!(bytes, b"'" | b"\"" | b"'''" | b"\"\"\"") {
@@ -2108,6 +2151,33 @@ describe('timer   lifecycle', () => {
             b"s = f\"val={x}\"\n",
             Language::Python
         )?);
+        // Prefix case and rb/rf ordering are normalized by black/ruff.
+        assert!(is_ast_cosmetic_equivalent(
+            b"s = RF'val={x}'\n",
+            b"s = rf\"val={x}\"\n",
+            Language::Python
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            b"s = R'raw'\n",
+            b"s = r\"raw\"\n",
+            Language::Python
+        )?);
+        assert!(is_ast_cosmetic_equivalent(
+            b"s = rb'raw'\n",
+            b"s = br\"raw\"\n",
+            Language::Python
+        )?);
+        // Different Python string prefixes stay semantic.
+        assert!(!is_ast_cosmetic_equivalent(
+            b"s = b'raw'\n",
+            b"s = 'raw'\n",
+            Language::Python
+        )?);
+        assert!(!is_ast_cosmetic_equivalent(
+            b"s = r'raw'\n",
+            b"s = 'raw'\n",
+            Language::Python
+        )?);
         // Real string content change stays non-cosmetic.
         assert!(!is_ast_cosmetic_equivalent(
             b"s = 'hello'\n",
@@ -2153,8 +2223,17 @@ describe('timer   lifecycle', () => {
         assert!(!is_line_cosmetic_only("#ifdef HAVE_FOO", None));
         assert!(!is_line_cosmetic_only("#ifndef BAR", None));
         assert!(!is_line_cosmetic_only("#endif", None));
+        assert!(!is_line_cosmetic_only("#if defined(FOO)", None));
+        assert!(!is_line_cosmetic_only("#if(x)", None));
+        assert!(!is_line_cosmetic_only("#else", None));
+        assert!(!is_line_cosmetic_only("#undef FOO", None));
+        assert!(!is_line_cosmetic_only("#error \"boom\"", None));
+        assert!(!is_line_cosmetic_only("#warning later", None));
+        assert!(!is_line_cosmetic_only("#line 42", None));
+        assert!(!is_line_cosmetic_only("#pragma once", None));
         assert!(!is_line_cosmetic_only("#!/bin/sh", None));
         assert!(is_line_cosmetic_only("# regular shell comment", None));
+        assert!(is_line_cosmetic_only("# if shell comment", None));
         assert!(is_line_cosmetic_only("   # indented comment", None));
     }
 
