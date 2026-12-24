@@ -308,6 +308,13 @@ fn format_evidence(item: &EvidenceItem) -> String {
         EvidenceKind::PickaxeTokenMatch { path, token } => {
             format!("pickaxe '{token}' in {path}")
         }
+        EvidenceKind::CrossFileTokenMatch {
+            seed_path,
+            matched_path,
+            token,
+        } => {
+            format!("cross-file pickaxe '{token}' ({seed_path} -> {matched_path})")
+        }
         EvidenceKind::ContextAnchorBlame { path, lines } => {
             format!("anchor blame {path}:{lines}")
         }
@@ -391,7 +398,7 @@ pub fn write_blame_cause_report(
             "cached causal note referencing this commit as cause"
         }
         BlameCauseSource::CosmeticPeelThrough => "AST cosmetic peel-through (no cached note)",
-        BlameCauseSource::LiveTrace => "live Stage 1 trace",
+        BlameCauseSource::LiveTrace => "live causal trace",
         BlameCauseSource::BlameOnly => "blame only (no cached note)",
     };
     writeln!(out, "Source     : {src}")?;

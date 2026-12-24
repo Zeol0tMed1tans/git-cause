@@ -76,7 +76,7 @@ impl ResolvedProvider {
     }
 }
 
-/// Configuration for Stage 3 LLM adjudication.
+/// Configuration for LLM adjudication.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdjudicateConfig {
     /// Provider selection (`Auto` inspects env vars or `--api-base`).
@@ -321,7 +321,7 @@ pub struct CandidatePacket {
     pub body: String,
     /// Candidate unified-zero diff (truncated safely).
     pub diff: String,
-    /// Deterministic evidence summaries produced by Stages 1 & 2.
+    /// Deterministic evidence summaries from causal analysis and worktree verification.
     pub deterministic_evidence: Vec<String>,
     /// Optional PR text from `gh`.
     pub pr_context: Option<String>,
@@ -397,9 +397,11 @@ pub fn build_adjudication_packet(
     config: &AdjudicateConfig,
     pr_provider: Option<&impl PrContextProvider>,
 ) -> Result<AdjudicationPacket> {
+    let fix_priority: std::collections::BTreeSet<String> =
+        report.fix_profile.files.iter().cloned().collect();
     let fix_diff = if let Some(ref parent) = report.parent_commit {
         let raw = repo.diff_unified_zero(parent, &report.fix_commit)?;
-        truncate_utf8(&raw, MAX_FIX_DIFF_BYTES).to_owned()
+        prioritize_diff_for_paths(&raw, &fix_priority, MAX_FIX_DIFF_BYTES)
     } else {
         String::new()
     };
@@ -415,7 +417,33 @@ pub fn build_adjudication_packet(
         let meta = repo.commit_meta(&cand.commit)?;
         let diff = if let Some(first_parent) = meta.parents.first() {
             let raw = repo.diff_unified_zero(first_parent, &cand.commit)?;
-            truncate_utf8(&raw, MAX_CANDIDATE_DIFF_BYTES).to_owned()
+            let mut prio = fix_priority.clone();
+            for item in &cand.evidence {
+                match &item.kind {
+                    crate::candidates::EvidenceKind::DirectLineBlame { path, .. }
+                    | crate::candidates::EvidenceKind::BlamePeeledThroughCosmetic {
+                        path, ..
+                    }
+                    | crate::candidates::EvidenceKind::SymbolIntroduced { path, .. }
+                    | crate::candidates::EvidenceKind::SymbolBodyModified { path, .. }
+                    | crate::candidates::EvidenceKind::PickaxeTokenMatch { path, .. }
+                    | crate::candidates::EvidenceKind::ContextAnchorBlame { path, .. } => {
+                        prio.insert(path.as_str().to_owned());
+                    }
+                    crate::candidates::EvidenceKind::CrossFileTokenMatch {
+                        seed_path,
+                        matched_path,
+                        ..
+                    } => {
+                        prio.insert(seed_path.as_str().to_owned());
+                        prio.insert(matched_path.as_str().to_owned());
+                    }
+                    crate::candidates::EvidenceKind::BisectFirstBad
+                    | crate::candidates::EvidenceKind::RevertConfirmedFix
+                    | crate::candidates::EvidenceKind::LlmAdjudicated { .. } => {}
+                }
+            }
+            prioritize_diff_for_paths(&raw, &prio, MAX_CANDIDATE_DIFF_BYTES)
         } else {
             "(root commit — no parent diff)".to_owned()
         };
@@ -1268,7 +1296,7 @@ fn parse_raw_adjudication(raw_text: &str) -> Result<RawAdjudication> {
     )
 }
 
-/// Runs end-to-end Stage 3 LLM adjudication using caller-supplied transport and PR fetcher.
+/// Runs end-to-end LLM adjudication using caller-supplied transport and PR fetcher.
 ///
 /// # Errors
 ///
@@ -1397,6 +1425,87 @@ fn braced_object(raw: &str) -> Option<&str> {
         return None;
     }
     raw.get(start..=end)
+}
+
+/// Reorders `diff --git` sections so files in `priority_paths` appear before unrelated files,
+/// then truncates cleanly on a UTF-8 boundary to `max_bytes`.
+#[must_use]
+pub fn prioritize_diff_for_paths(
+    raw_diff: &str,
+    priority_paths: &std::collections::BTreeSet<String>,
+    max_bytes: usize,
+) -> String {
+    if raw_diff.len() <= max_bytes || priority_paths.is_empty() {
+        return truncate_utf8(raw_diff, max_bytes).to_owned();
+    }
+    let mut sections: Vec<&str> = Vec::new();
+    let mut start = 0usize;
+    for (idx, _) in raw_diff.match_indices("\ndiff --git ") {
+        let end = idx + 1;
+        if let Some(chunk) = raw_diff.get(start..end)
+            && !chunk.is_empty()
+        {
+            sections.push(chunk);
+        }
+        start = end;
+    }
+    if let Some(tail) = raw_diff.get(start..)
+        && !tail.is_empty()
+    {
+        sections.push(tail);
+    }
+    if sections.len() <= 1 {
+        return truncate_utf8(raw_diff, max_bytes).to_owned();
+    }
+    let mut preferred = String::with_capacity(raw_diff.len().min(max_bytes + 256));
+    let mut others = Vec::new();
+    for sec in sections {
+        if section_matches_priority(sec, priority_paths) {
+            preferred.push_str(sec);
+        } else {
+            others.push(sec);
+        }
+    }
+    for sec in others {
+        if preferred.len() >= max_bytes {
+            break;
+        }
+        preferred.push_str(sec);
+    }
+    truncate_utf8(&preferred, max_bytes).to_owned()
+}
+
+fn section_matches_priority(
+    section: &str,
+    priority_paths: &std::collections::BTreeSet<String>,
+) -> bool {
+    for line in section.lines().take(6) {
+        if let Some(rest) = line.strip_prefix("diff --git ") {
+            let mut parts = rest.split_whitespace();
+            for p in parts.by_ref().take(2) {
+                let clean = p
+                    .strip_prefix("a/")
+                    .or_else(|| p.strip_prefix("b/"))
+                    .unwrap_or(p);
+                if priority_paths.contains(clean) {
+                    return true;
+                }
+            }
+        } else if let Some(rest) = line
+            .strip_prefix("--- ")
+            .or_else(|| line.strip_prefix("+++ "))
+        {
+            let trimmed = rest.trim();
+            let clean = trimmed
+                .strip_prefix("a/")
+                .or_else(|| trimmed.strip_prefix("b/"))
+                .unwrap_or(trimmed);
+            if priority_paths.contains(clean) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Truncates `text` to at most `max_bytes` without splitting a UTF-8 codepoint.

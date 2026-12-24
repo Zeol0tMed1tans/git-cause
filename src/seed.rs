@@ -161,6 +161,12 @@ pub struct SeedSet {
     /// `true` if at least one production seed is substantive.
     #[serde(default)]
     pub has_substantive_production_seeds: bool,
+    /// `true` if at least one substantive deleted-line seed exists.
+    #[serde(default)]
+    pub has_substantive_deleted_seeds: bool,
+    /// `true` if at least one substantive production deleted-line seed exists.
+    #[serde(default)]
+    pub has_substantive_production_deleted_seeds: bool,
 }
 
 /// Extracts causal seeds from `diffs` by inspecting pre-fix blobs at `parent`.
@@ -220,6 +226,25 @@ pub fn extract_seeds(
     let has_substantive_production_seeds = seeds
         .iter()
         .any(|s| s.origin() == SeedOrigin::Production && s.is_substantive());
+    let has_substantive_deleted_seeds = seeds.iter().any(|s| {
+        matches!(
+            s,
+            Seed::DeletedLines {
+                substantive: true,
+                ..
+            }
+        )
+    });
+    let has_substantive_production_deleted_seeds = seeds.iter().any(|s| {
+        matches!(
+            s,
+            Seed::DeletedLines {
+                substantive: true,
+                origin: SeedOrigin::Production,
+                ..
+            }
+        )
+    });
     let relevant: Vec<&Seed> = if has_production_seeds {
         seeds
             .iter()
@@ -237,6 +262,8 @@ pub fn extract_seeds(
         has_pure_addition_only,
         has_substantive_seeds,
         has_substantive_production_seeds,
+        has_substantive_deleted_seeds,
+        has_substantive_production_deleted_seeds,
     })
 }
 
@@ -423,10 +450,21 @@ fn extract_hunk_tokens(hunk: &Hunk) -> Vec<String> {
             }
         }
     }
-    // Sort longer (generally more specific) tokens first, preserving stable order on ties.
-    ranked.sort_by_key(|a| std::cmp::Reverse(a.len()));
+    // Prefer compound identifiers (`snake_case`, `camelCase`, `SCREAMING_SNAKE`) and longer names.
+    ranked.sort_by_key(|a| std::cmp::Reverse(token_specificity_key(a)));
     ranked.truncate(8);
     ranked
+}
+
+/// Scores identifier specificity: compound identifiers rank ahead of plain single words,
+/// breaking ties by length.
+#[must_use]
+pub fn token_specificity_key(token: &str) -> (bool, usize) {
+    let has_underscore = token.contains('_');
+    let has_upper = token.bytes().any(|b| b.is_ascii_uppercase());
+    let has_lower = token.bytes().any(|b| b.is_ascii_lowercase());
+    let is_compound = has_underscore || (has_upper && has_lower);
+    (is_compound, token.len())
 }
 
 fn ascii_identifiers(line: &str) -> Vec<String> {

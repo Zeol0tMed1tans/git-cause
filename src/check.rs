@@ -132,7 +132,7 @@ pub enum RiskSignal {
         fix_commit: CommitId,
         /// Subject of the prior fix commit.
         fix_subject: String,
-        /// Optional live Stage 1 cause SHA when `--trace` is enabled.
+        /// Optional live causal trace SHA when `--trace` is enabled.
         traced_cause: Option<CommitId>,
     },
 }

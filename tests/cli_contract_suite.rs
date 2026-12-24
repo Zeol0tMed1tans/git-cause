@@ -846,3 +846,55 @@ fn check_range_syntax_root_commit_and_renamed_files() -> Result<()> {
     assert_eq!(bad.status.code(), Some(2));
     Ok(())
 }
+
+#[test]
+fn bench_diagnose_emits_diagnostics_opt_in() -> Result<()> {
+    let built = build_bug_fix_repo()?;
+    let manifest_dir = tempfile::TempDir::new()?;
+    let manifest_path = manifest_dir.path().join("m.json");
+    let manifest = serde_json::json!([{
+        "id": "diag-1",
+        "fix_commit": built.fix.as_str(),
+        "expected_causes": [built.bug.as_str()]
+    }]);
+    fs::write(&manifest_path, serde_json::to_string(&manifest)?)?;
+
+    let default_out = Command::new(bin())
+        .args(["bench", "--repo"])
+        .arg(built.repo.path())
+        .arg("--manifest")
+        .arg(&manifest_path)
+        .arg("--json")
+        .output()?;
+    assert!(default_out.status.success());
+    let default_val: Value = serde_json::from_slice(&default_out.stdout)?;
+    assert!(
+        default_val
+            .get("cases")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
+            .and_then(|c| c.get("diagnostics"))
+            .is_none()
+    );
+
+    let diag_out = Command::new(bin())
+        .args(["bench", "--repo"])
+        .arg(built.repo.path())
+        .arg("--manifest")
+        .arg(&manifest_path)
+        .args(["--diagnose", "--json"])
+        .output()?;
+    assert!(diag_out.status.success());
+    let diag_val: Value = serde_json::from_slice(&diag_out.stdout)?;
+    assert!(
+        diag_val
+            .get("cases")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
+            .and_then(|c| c.get("diagnostics"))
+            .and_then(|d| d.get("candidate_count"))
+            .and_then(Value::as_u64)
+            .is_some_and(|n| n >= 1)
+    );
+    Ok(())
+}

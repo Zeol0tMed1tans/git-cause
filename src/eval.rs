@@ -75,8 +75,23 @@ pub enum CaseOutcome {
     TieMiss,
 }
 
+/// Optional opt-in per-case ranking diagnostics emitted by `git-cause bench --diagnose`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CaseDiagnostics {
+    /// Total candidates ranked by `git-cause`.
+    pub candidate_count: usize,
+    /// Score of the top-1 candidate, if any.
+    pub top1_score: Option<f64>,
+    /// Score breakdown of the top-1 candidate.
+    pub top1_breakdown: Vec<crate::ranking::ScoreComponent>,
+    /// Score of the first matching expected cause candidate, if present.
+    pub expected_cause_score: Option<f64>,
+    /// Score breakdown of the first matching expected cause candidate, if present.
+    pub expected_cause_breakdown: Vec<crate::ranking::ScoreComponent>,
+}
+
 /// Per-case comparison between `git-cause` and plain `git blame`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CaseEval {
     /// Case identifier.
     pub id: String,
@@ -106,6 +121,9 @@ pub struct CaseEval {
     /// Wall-clock evaluation time for this case in milliseconds.
     #[serde(default)]
     pub elapsed_ms: u64,
+    /// Optional diagnostic breakdown (populated only with `--diagnose`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<CaseDiagnostics>,
 }
 
 /// Complete evaluation report comparing `git-cause` against plain `git blame`.
@@ -254,7 +272,7 @@ pub fn evaluate_benchmark(
     evaluate_benchmark_with_adjudication(repo, Path::new("."), cases, config, None)
 }
 
-/// Evaluates `git-cause` (optionally fused with Stage 3 LLM adjudication) and plain
+/// Evaluates `git-cause` (optionally fused with LLM adjudication) and plain
 /// `git blame` across all supplied `cases`.
 ///
 /// # Errors
@@ -268,6 +286,23 @@ pub fn evaluate_benchmark_with_adjudication(
     cases: &[BenchmarkCase],
     config: &CandidateConfig,
     adjudicate: Option<&AdjudicateConfig>,
+) -> Result<EvalReport> {
+    evaluate_benchmark_with_options(repo, repo_root, cases, config, adjudicate, false)
+}
+
+/// Evaluates `git-cause` with optional LLM adjudication and optional per-case diagnostics.
+///
+/// # Errors
+///
+/// Propagates provider configuration errors (checked once up front), analysis errors,
+/// and git subprocess errors.
+pub fn evaluate_benchmark_with_options(
+    repo: &impl GitRepo,
+    repo_root: &Path,
+    cases: &[BenchmarkCase],
+    config: &CandidateConfig,
+    adjudicate: Option<&AdjudicateConfig>,
+    diagnose: bool,
 ) -> Result<EvalReport> {
     let resolved_llm = adjudicate.map(resolve_provider_and_key).transpose()?;
     let transport = CurlHttpTransport;
@@ -341,6 +376,8 @@ pub fn evaluate_benchmark_with_adjudication(
             }
         };
 
+        let diagnostics =
+            diagnose.then(|| build_case_diagnostics(&cause_report, &case.expected_causes));
         evals.push(CaseEval {
             id: case.id.clone(),
             fix_commit: case.fix_commit.clone(),
@@ -355,6 +392,7 @@ pub fn evaluate_benchmark_with_adjudication(
             blame_top3: blame_report.candidates.into_iter().take(3).collect(),
             outcome,
             elapsed_ms,
+            diagnostics,
         });
     }
 
@@ -406,6 +444,24 @@ fn run_case_analysis(
         }
     }
     Ok(cause_report)
+}
+
+fn build_case_diagnostics(
+    report: &crate::ranking::CauseReport,
+    expected_causes: &[CommitId],
+) -> CaseDiagnostics {
+    let top1 = report.candidates.first();
+    let expected = report
+        .candidates
+        .iter()
+        .find(|cand| expected_causes.contains(&cand.commit));
+    CaseDiagnostics {
+        candidate_count: report.candidates.len(),
+        top1_score: top1.map(|c| c.score.get()),
+        top1_breakdown: top1.map(|c| c.breakdown.clone()).unwrap_or_default(),
+        expected_cause_score: expected.map(|c| c.score.get()),
+        expected_cause_breakdown: expected.map(|c| c.breakdown.clone()).unwrap_or_default(),
+    }
 }
 
 const fn abstain_reason_key(reason: Option<AbstainReason>) -> &'static str {

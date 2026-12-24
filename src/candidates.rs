@@ -9,11 +9,15 @@ use crate::diff::{FileDiff, FileStatus, parse_unified_diff};
 use crate::error::Result;
 use crate::git::{GitRepo, LineHistoryEntry};
 use crate::metadata::{CommitClassification, CommitMeta, classify_commit};
-use crate::seed::{Seed, SeedOrigin, SeedSet};
-use crate::symbols::ParsedFile;
+use crate::seed::{Seed, SeedOrigin, SeedSet, token_specificity_key};
+use crate::symbols::{ParsedFile, is_whitespace_only_equivalent};
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
 const MAX_PICKAXE_QUERIES_PER_RUN: usize = 24;
+const MAX_CROSS_FILE_GREPS: usize = 3;
+const MAX_CROSS_FILE_PICKAXES: usize = 3;
+const MAX_CROSS_FILE_MATCH_COUNT: usize = 20;
+const MAX_CROSS_FILE_SIBLINGS_PER_TOKEN: usize = 1;
 const GIANT_CONTAINER_LINES: u32 = 80;
 const GIANT_CALLABLE_LINES: u32 = 160;
 
@@ -89,6 +93,15 @@ pub enum EvidenceKind {
     PickaxeTokenMatch {
         /// File path matched.
         path: RepoPath,
+        /// Token searched.
+        token: String,
+    },
+    /// Pickaxe matched a high-specificity seed token in a sibling repository file.
+    CrossFileTokenMatch {
+        /// Seed file where the token appeared in the fix diff.
+        seed_path: RepoPath,
+        /// Sibling file in the repository where the token history matched.
+        matched_path: RepoPath,
         /// Token searched.
         token: String,
     },
@@ -179,13 +192,22 @@ pub fn generate_candidates(
         (u8::from(is_test), idx)
     });
 
-    for seed_index in selected {
-        if let Some(seed) = seed_set.seeds.get(seed_index) {
+    for seed_index in &selected {
+        if let Some(seed) = seed_set.seeds.get(*seed_index) {
             process_seed(
-                repo, parent, seed_index, seed, seed_set, config, &mut cache, &mut acc,
+                repo,
+                parent,
+                *seed_index,
+                seed,
+                seed_set,
+                config,
+                &mut cache,
+                &mut acc,
             )?;
         }
     }
+
+    collect_cross_file_candidates(repo, parent, &selected, seed_set, &mut cache, &mut acc)?;
 
     Ok(acc.into_records())
 }
@@ -554,8 +576,8 @@ fn process_deleted_seed(
 ) -> Result<bool> {
     if !substantive {
         let skip = match origin {
-            SeedOrigin::Production => seed_set.has_substantive_production_seeds,
-            SeedOrigin::Test => seed_set.has_substantive_seeds,
+            SeedOrigin::Production => seed_set.has_substantive_production_deleted_seeds,
+            SeedOrigin::Test => seed_set.has_substantive_deleted_seeds,
         };
         if !skip {
             collect_peeled_blame(
@@ -608,6 +630,32 @@ impl CandidateAccumulator {
         Self {
             records: BTreeMap::new(),
         }
+    }
+
+    fn has_commit(&self, commit: &CommitId) -> bool {
+        self.records.contains_key(commit)
+    }
+
+    fn has_multi_seed_blame_candidate(&self) -> bool {
+        self.records.values().any(|rec| {
+            if rec.is_cosmetic_only() {
+                return false;
+            }
+            let mut blame_seeds = BTreeSet::new();
+            for item in &rec.evidence {
+                if matches!(
+                    item.kind,
+                    EvidenceKind::DirectLineBlame { .. }
+                        | EvidenceKind::BlamePeeledThroughCosmetic { .. }
+                ) {
+                    blame_seeds.insert(item.seed_index);
+                    if blame_seeds.len() >= 2 {
+                        return true;
+                    }
+                }
+            }
+            false
+        })
     }
 
     fn ensure_record(
@@ -773,9 +821,9 @@ fn assess_file_change_in_commit(
         });
     }
 
-    let after_parsed = cache.parse_and_cache(commit, path_in_commit, after)?;
+    let after_parsed = cache.parse_and_cache(commit, path_in_commit, after.clone())?;
     let before_parsed = if after_parsed.is_some() {
-        cache.parse_and_cache(first_parent, &old_path, before)?
+        cache.parse_and_cache(first_parent, &old_path, before.clone())?
     } else {
         None
     };
@@ -788,7 +836,13 @@ fn assess_file_change_in_commit(
                 FileChangeAssessment::SubstantiveVerified
             }
         }
-        _ => FileChangeAssessment::Unverified,
+        _ => {
+            if is_whitespace_only_equivalent(&before, &after) {
+                FileChangeAssessment::CosmeticVerified
+            } else {
+                FileChangeAssessment::Unverified
+            }
+        }
     };
 
     Ok(FileChangeAssessmentInfo {
@@ -1198,6 +1252,135 @@ fn collect_pickaxe(
         }
     }
     Ok(())
+}
+
+fn collect_cross_file_candidates(
+    repo: &impl GitRepo,
+    parent: &CommitId,
+    selected: &[usize],
+    seed_set: &SeedSet,
+    cache: &mut CandidateWorkCache,
+    acc: &mut CandidateAccumulator,
+) -> Result<()> {
+    if selected.len() >= 3 && acc.has_multi_seed_blame_candidate() {
+        return Ok(());
+    }
+    let seed_paths: BTreeSet<&RepoPath> = seed_set.seeds.iter().map(Seed::path).collect();
+    let mut token_items: Vec<(usize, SeedOrigin, bool, &RepoPath, &str)> = Vec::new();
+    let mut seen_tokens: BTreeSet<&str> = BTreeSet::new();
+    for &seed_index in selected {
+        let Some(seed) = seed_set.seeds.get(seed_index) else {
+            continue;
+        };
+        if seed_set.has_production_seeds && seed.origin() != SeedOrigin::Production {
+            continue;
+        }
+        for token in seed.tokens() {
+            let (is_compound, len) = token_specificity_key(token.as_str());
+            if len < 6 || (!is_compound && len < 12) || !seen_tokens.insert(token.as_str()) {
+                continue;
+            }
+            token_items.push((
+                seed_index,
+                seed.origin(),
+                seed.is_pure_addition(),
+                seed.path(),
+                token.as_str(),
+            ));
+        }
+    }
+    token_items.sort_by_key(|item| std::cmp::Reverse(token_specificity_key(item.4)));
+
+    let mut pickaxes_used = 0usize;
+    for (seed_index, origin, from_pure_addition, seed_path, token) in
+        token_items.into_iter().take(MAX_CROSS_FILE_GREPS)
+    {
+        if pickaxes_used >= MAX_CROSS_FILE_PICKAXES {
+            break;
+        }
+        let matches = repo.grep_files_fixed(parent, token)?;
+        if matches.is_empty() || matches.len() > MAX_CROSS_FILE_MATCH_COUNT {
+            continue;
+        }
+        let mut siblings: Vec<RepoPath> = matches
+            .into_iter()
+            .filter(|p| !seed_paths.contains(p) && !p.is_generated_path())
+            .collect();
+        siblings.sort_by_key(|p| (sibling_path_priority(seed_path, p), p.clone()));
+        for sibling_path in siblings.into_iter().take(MAX_CROSS_FILE_SIBLINGS_PER_TOKEN) {
+            if pickaxes_used >= MAX_CROSS_FILE_PICKAXES {
+                break;
+            }
+            let key = (sibling_path.clone(), token.to_owned(), 5usize);
+            let commits = if let Some(cached) = cache.pickaxe.get(&key) {
+                cached.clone()
+            } else {
+                pickaxes_used += 1;
+                let found = repo.log_pickaxe(parent, &sibling_path, token, 5)?;
+                cache.pickaxe.insert(key, found.clone());
+                found
+            };
+            for commit in commits {
+                if acc.has_commit(&commit) {
+                    continue;
+                }
+                let info = cache.assess_file_cached(repo, &commit, &sibling_path)?;
+                if info.assessment == FileChangeAssessment::CosmeticVerified {
+                    continue;
+                }
+                acc.record_evidence(
+                    repo,
+                    &commit,
+                    EvidenceItem {
+                        seed_index,
+                        origin,
+                        from_pure_addition,
+                        kind: EvidenceKind::CrossFileTokenMatch {
+                            seed_path: seed_path.clone(),
+                            matched_path: sibling_path.clone(),
+                            token: token.to_owned(),
+                        },
+                    },
+                    &sibling_path,
+                    info.assessment == FileChangeAssessment::SubstantiveVerified,
+                    info.newly_created,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn sibling_path_priority(seed_path: &RepoPath, candidate: &RepoPath) -> u8 {
+    let ext = candidate.extension().unwrap_or("");
+    let is_header = matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "h" | "hpp" | "hh" | "hxx" | "d.ts"
+    );
+    if is_header {
+        return 0;
+    }
+    let is_doc_or_map = matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "md" | "rst" | "txt" | "po" | "map" | "1" | "2" | "3" | "5" | "7"
+    );
+    if candidate.is_test_path() || is_doc_or_map {
+        return 3;
+    }
+    let seed_str = seed_path.as_str();
+    let cand_str = candidate.as_str();
+    let seed_dir = seed_str.rsplit_once('/').map_or("", |(d, _)| d);
+    let cand_dir = cand_str.rsplit_once('/').map_or("", |(d, _)| d);
+    if seed_dir == cand_dir || path_stem(seed_str) == path_stem(cand_str) {
+        1
+    } else {
+        2
+    }
+}
+
+fn path_stem(s: &str) -> &str {
+    let base = s.rsplit_once('/').map_or(s, |(_, f)| f);
+    base.rsplit_once('.').map_or(base, |(stem, _)| stem)
 }
 
 fn expand_range_within(range: LineRange, padding: u32, bounds: LineRange) -> LineRange {

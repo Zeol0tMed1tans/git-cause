@@ -1,4 +1,4 @@
-//! Adversarial Stage 2 integration tests covering throwaway worktrees, DAG bisect,
+//! Adversarial integration tests covering throwaway worktrees, DAG bisect,
 //! candidate-revert confirmation, pre-flight guards, and CLI verification commands.
 
 use std::fs;
@@ -159,7 +159,7 @@ fn scenario_v1_cross_file_hidden_bug_found_by_bisect_and_revert() -> Result<()> 
     let check_cmd = "grep -q 'patched' src/app.rs || grep -q 'mode=safe' config.txt";
     let git = repo.client();
     let stage1 = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
-    // Stage 1 only saw src/app.rs history, never config.txt.
+    // Deterministic analysis only saw src/app.rs history, never config.txt.
     assert!(!stage1.candidates.iter().any(|c| c.commit == hidden_bug));
 
     let runner = ShellReproRunner::new(check_cmd, Duration::from_secs(10));

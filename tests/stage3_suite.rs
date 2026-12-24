@@ -1,4 +1,4 @@
-//! Adversarial Stage 3 integration tests: persistent `refs/notes/cause` causal graph,
+//! Adversarial integration tests: persistent `refs/notes/cause` causal graph,
 //! rebase/amend reconciliation, BYO-key LLM adjudication guardrails, zero-leakage prompts,
 //! causal `blame`, file `history`, and CLI binary smoke tests.
 
@@ -387,7 +387,7 @@ fn scenario_s4_guardrails_and_stage2_ground_truth_supremacy() -> Result<()> {
     assert_eq!(hall_adj.verdict, LlmVerdict::CannotTell);
     assert!(hall_adj.warnings.iter().any(|w| w.contains("hallucinated")));
 
-    // LLM picks the wrong commit (`init`) while Stage 2 proved `bug`!
+    // LLM picks the wrong commit (`init`) while worktree verification proved `bug`!
     let wrong_inner = serde_json::json!({
         "verdict": "introduced",
         "cause_commit": init.as_str(),
@@ -857,6 +857,55 @@ fn scenario_s14_claude_cli_provider_analyze_and_bench_zero_leakage() -> Result<(
     );
     let eval_report: git_cause::eval::EvalReport = serde_json::from_slice(&bench_out.stdout)?;
     assert_eq!(eval_report.git_cause.top1_hits, 1);
+    Ok(())
+}
+
+#[test]
+fn scenario_s17_packet_prioritizes_seed_files_and_keeps_zero_leakage() -> Result<()> {
+    use std::fmt::Write as _;
+
+    let mut repo = TestRepo::new()?;
+    let mut big_before = String::new();
+    let mut big_after = String::new();
+    for i in 0..400 {
+        let _ = writeln!(big_before, "let unrelated_item_{i} = {i};");
+        let _ = writeln!(big_after, "let unrelated_item_{i} = {};", i + 1000);
+    }
+    repo.write_file("a_unrelated.rs", &big_before)?;
+    repo.write_file("src/z_seed.rs", "pub fn seed_val() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+
+    // Candidate modifies 12+ KB in `a_unrelated.rs` (sorted earlier) plus `src/z_seed.rs`.
+    repo.write_file("a_unrelated.rs", &big_after)?;
+    repo.write_file("src/z_seed.rs", "pub fn seed_val() -> i32 {\n    99\n}\n")?;
+    let bug = repo.commit("unrelated sweep plus seed change")?;
+
+    let secret = "PRIORITY_PACKET_SECRET_SENTINEL";
+    repo.write_file("src/z_seed.rs", "pub fn seed_val() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit(&format!("fix z_seed {secret}"))?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let packet = git_cause::adjudicate::build_adjudication_packet(
+        &git,
+        &report,
+        &AdjudicateConfig::default(),
+        Option::<&NoPr>::None,
+    )?;
+    let cand_pkt = packet
+        .candidates
+        .iter()
+        .find(|c| c.commit == bug)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing bug candidate packet".to_owned(),
+        })?;
+    assert!(
+        cand_pkt.diff.contains("src/z_seed.rs") && cand_pkt.diff.contains("+    99"),
+        "seed file diff must survive 8KB truncation: {}",
+        cand_pkt.diff.len()
+    );
+    assert!(!serde_json::to_string(&packet)?.contains(secret));
     Ok(())
 }
 

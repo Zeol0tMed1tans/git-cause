@@ -13,9 +13,7 @@ use crate::adjudicate::{
 use crate::candidates::CandidateConfig;
 use crate::check::{FailThreshold, check_diff_risk};
 use crate::error::{CauseError, Result};
-use crate::eval::{
-    evaluate_benchmark_with_adjudication, load_manifest, mine_benchmark_cases_filtered,
-};
+use crate::eval::{evaluate_benchmark_with_options, load_manifest, mine_benchmark_cases_filtered};
 use crate::git::{CachingGit, CliGit, GitRepo};
 use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
 use crate::output::{
@@ -36,7 +34,7 @@ Examples:
   git-cause analyze HEAD --json                     # compact JSON attribution report
   git-cause analyze HEAD~1 --repro 'cargo test' --save-note
   git-cause blame src/lib.rs:42                     # line came from X, defect by Y
-  git-cause why src/lib.rs:42 --trace               # alias of blame with live Stage 1 trace
+  git-cause why src/lib.rs:42 --trace               # alias of blame with live causal trace
   git-cause history src/lib.rs                      # causal links + defect hotspots
   git-cause check main...HEAD --fail-on medium      # PR/CI regression-risk diff check
   git-cause notes list                              # reconciled refs/notes/cause entries
@@ -133,7 +131,7 @@ enum Commands {
         /// Path inside the target git repository.
         #[arg(long, default_value = ".")]
         repo: PathBuf,
-        /// Run live Stage 1 analysis when no cached note exists for the line commit.
+        /// Run live causal analysis when no cached note exists for the line commit.
         #[arg(long)]
         trace: bool,
         /// Emit machine-readable JSON output.
@@ -149,7 +147,7 @@ enum Commands {
         /// Path inside the target git repository.
         #[arg(long, default_value = ".")]
         repo: PathBuf,
-        /// Run live Stage 1 analysis on unrecorded fix commits to populate `traced_cause`.
+        /// Run live causal analysis on unrecorded fix commits to populate `traced_cause`.
         #[arg(long)]
         trace: bool,
         /// Exit with code `4` when overall risk meets or exceeds this threshold.
@@ -229,10 +227,13 @@ enum Commands {
         /// Mine only explicit `Fixes:` trailers (skip `This reverts commit` trailers).
         #[arg(long)]
         fixes_only: bool,
+        /// Include per-case candidate counts and score breakdowns in JSON output.
+        #[arg(long)]
+        diagnose: bool,
         /// Per-case LLM request timeout in seconds (used with `--adjudicate`).
         #[arg(long, default_value_t = 90)]
         timeout: u64,
-        /// Stage 3 LLM adjudication flags.
+        /// LLM adjudication flags.
         #[command(flatten)]
         llm: AdjudicateArgs,
         /// Emit machine-readable JSON output.
@@ -307,10 +308,10 @@ struct AnalyzeArgs {
     /// Timeout in seconds (per repro probe with `--repro`, and LLM requests with `--adjudicate`).
     #[arg(long, default_value_t = 60)]
     timeout: u64,
-    /// Maximum top Stage 1 candidates to revert-test (used with `--repro`).
+    /// Maximum top deterministic candidates to revert-test (used with `--repro`).
     #[arg(long, default_value_t = 5)]
     verify_top: usize,
-    /// Stage 3 LLM adjudication flags.
+    /// LLM adjudication flags.
     #[command(flatten)]
     llm: AdjudicateArgs,
     /// Persist the final causal verdict as a git note in `refs/notes/cause`.
@@ -320,7 +321,7 @@ struct AnalyzeArgs {
 
 #[derive(Debug, Args)]
 struct AdjudicateArgs {
-    /// Run Stage 3 BYO-key LLM adjudication over the surviving candidates.
+    /// Run BYO-key or local-CLI LLM adjudication over the surviving candidates.
     #[arg(long)]
     adjudicate: bool,
     /// LLM provider backend (auto detects from env vars or `--api-base`).
@@ -379,7 +380,7 @@ fn run_analyze(
         let pr_ctx = GhPrContext::new(&repo_root);
         let pr_opt = if fetch_pr { Some(&pr_ctx) } else { None };
         // Adjudication is an optional refinement: config/transport/response failures degrade
-        // to a warning so the deterministic Stage 1/2 report is never lost.
+        // to a warning so the deterministic report is never lost.
         let outcome = resolve_provider_and_key(&adj_cfg).and_then(|(provider, api_key)| {
             adjudicate_with_transport(
                 &git,
@@ -505,11 +506,12 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             manifest,
             max_cases,
             fixes_only,
+            diagnose,
             timeout,
             llm,
             json,
         } => run_bench_cmd(
-            &repo, manifest, max_cases, fixes_only, timeout, llm, &config, json, out,
+            &repo, manifest, max_cases, fixes_only, diagnose, timeout, llm, &config, json, out,
         ),
         Commands::Symbols {
             file,
@@ -526,6 +528,7 @@ fn run_bench_cmd(
     manifest: Option<PathBuf>,
     max_cases: usize,
     fixes_only: bool,
+    diagnose: bool,
     timeout: u64,
     llm: AdjudicateArgs,
     config: &CandidateConfig,
@@ -548,8 +551,14 @@ fn run_bench_cmd(
         fetch_pr: llm.fetch_pr,
         failure_context: llm.failure,
     });
-    let report =
-        evaluate_benchmark_with_adjudication(&git, &repo_root, &cases, config, adj_cfg.as_ref())?;
+    let report = evaluate_benchmark_with_options(
+        &git,
+        &repo_root,
+        &cases,
+        config,
+        adj_cfg.as_ref(),
+        diagnose,
+    )?;
     write_eval_report(out, &report, json)?;
     Ok(0)
 }

@@ -45,7 +45,7 @@ pub struct ScoreComponent {
     pub detail: String,
 }
 
-/// Ground-truth Stage 2 verification annotations attached to a ranked candidate.
+/// Ground-truth worktree verification annotations attached to a ranked candidate.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CandidateVerification {
     /// `true` when DAG bisection isolated this commit as the exact first bad revision.
@@ -94,10 +94,10 @@ pub struct RankedCandidate {
     pub pr_numbers: Vec<u32>,
     /// `true` if every touched seed file was verified cosmetic-only.
     pub cosmetic_only: bool,
-    /// Optional Stage 2 verification annotations.
+    /// Optional worktree verification annotations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification: Option<CandidateVerification>,
-    /// Optional Stage 3 LLM adjudication verdict for this candidate.
+    /// Optional LLM adjudication verdict for this candidate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adjudication: Option<CandidateAdjudication>,
 }
@@ -124,15 +124,15 @@ pub struct CauseReport {
     pub warnings: Vec<String>,
     /// Deterministically ranked candidate commits (highest score first).
     pub candidates: Vec<RankedCandidate>,
-    /// Optional Stage 2 worktree verification report.
+    /// Optional worktree verification report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification: Option<VerificationReport>,
-    /// Optional Stage 3 LLM adjudication report.
+    /// Optional LLM adjudication report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adjudication: Option<AdjudicationReport>,
 }
 
-/// Runs the complete Stage 1 deterministic causal attribution pipeline for `rev`.
+/// Runs the complete deterministic causal attribution pipeline for `rev`.
 ///
 /// Strictly never inspects the fix commit's message or trailers (zero benchmark leakage).
 ///
@@ -249,14 +249,14 @@ pub fn rank_candidates(
     }
 }
 
-/// Fuses a Stage 2 [`VerificationReport`] into a Stage 1 [`CauseReport`].
+/// Fuses a [`VerificationReport`] into a deterministic [`CauseReport`].
 ///
-/// If pre-flight checks failed (`status != Completed`), Stage 1 scores and ranking
+/// If pre-flight checks failed (`status != Completed`), deterministic scores and ranking
 /// remain untouched and the verification warnings are appended.
 ///
 /// # Errors
 ///
-/// Propagates git metadata errors if an `ExactFirstBad` commit absent from Stage 1 must be loaded.
+/// Propagates git metadata errors if an `ExactFirstBad` commit absent from the report must be loaded.
 pub fn apply_verification(
     mut report: CauseReport,
     verification: VerificationReport,
@@ -346,9 +346,9 @@ pub fn apply_verification(
     Ok(report)
 }
 
-/// Fuses a Stage 3 [`AdjudicationReport`] into a [`CauseReport`].
+/// Fuses an [`AdjudicationReport`] into a [`CauseReport`].
 ///
-/// Preserves Stage 2 ground-truth tier primacy and caps LLM-only confidence below `High`
+/// Preserves worktree-verification ground-truth tier primacy and caps LLM-only confidence below `High`
 /// when deterministic evidence alone was not already strong.
 #[must_use]
 pub fn apply_adjudication(
@@ -643,6 +643,7 @@ struct EvidenceScores {
     sym_intro: SeedTermMap,
     anchor: SeedTermMap,
     pickaxe: SeedTermMap,
+    cross_pickaxe: SeedTermMap,
     corroborated_seeds: BTreeSet<usize>,
     seen_intro_symbols: BTreeSet<(RepoPath, String)>,
     primary_symbol: Option<String>,
@@ -657,6 +658,7 @@ impl EvidenceScores {
             sym_intro: BTreeMap::new(),
             anchor: BTreeMap::new(),
             pickaxe: BTreeMap::new(),
+            cross_pickaxe: BTreeMap::new(),
             corroborated_seeds: BTreeSet::new(),
             seen_intro_symbols: BTreeSet::new(),
             primary_symbol: None,
@@ -704,15 +706,12 @@ impl EvidenceScores {
             !seed_set.has_production_seeds || item.origin == SeedOrigin::Production;
         match &item.kind {
             EvidenceKind::DirectLineBlame { path, lines } => {
-                self.mark_corroborated(counts_for_corroboration, item.seed_index);
-                insert_best(
-                    &mut self.blame,
+                self.ingest_blame(
                     item.seed_index,
-                    (
-                        0.52 * origin_weight,
-                        "direct_line_blame",
-                        format!("blame on {path}:{lines}"),
-                    ),
+                    0.52 * origin_weight,
+                    "direct_line_blame",
+                    format!("blame on {path}:{lines}"),
+                    counts_for_corroboration,
                 );
             }
             EvidenceKind::BlamePeeledThroughCosmetic {
@@ -720,18 +719,16 @@ impl EvidenceScores {
                 lines,
                 skipped_cosmetic,
             } => {
-                self.mark_corroborated(counts_for_corroboration, item.seed_index);
-                insert_best(
-                    &mut self.blame,
+                let detail = format!(
+                    "peeled through {} cosmetic commit(s) to {path}:{lines}",
+                    skipped_cosmetic.len()
+                );
+                self.ingest_blame(
                     item.seed_index,
-                    (
-                        0.56 * origin_weight,
-                        "blame_peeled_cosmetic",
-                        format!(
-                            "peeled through {} cosmetic commit(s) to {path}:{lines}",
-                            skipped_cosmetic.len()
-                        ),
-                    ),
+                    0.56 * origin_weight,
+                    "blame_peeled_cosmetic",
+                    detail,
+                    counts_for_corroboration,
                 );
             }
             EvidenceKind::SymbolBodyModified {
@@ -739,16 +736,13 @@ impl EvidenceScores {
                 symbol,
                 hunk_distance,
             } => {
-                self.mark_corroborated(counts_for_corroboration, item.seed_index);
-                self.consider_primary_symbol(symbol, item.origin);
-                let score = symbol_body_mod_score(item.from_pure_addition, *hunk_distance);
-                insert_best_pair(
-                    &mut self.sym_mod,
-                    item.seed_index,
-                    (
-                        score * origin_weight,
-                        format!("modified {symbol} in {path} (distance {hunk_distance})"),
-                    ),
+                self.ingest_symbol_body_mod(
+                    item,
+                    path,
+                    symbol,
+                    *hunk_distance,
+                    origin_weight,
+                    counts_for_corroboration,
                 );
             }
             EvidenceKind::SymbolIntroduced { path, symbol } => {
@@ -784,10 +778,54 @@ impl EvidenceScores {
                     counts_for_corroboration,
                 );
             }
+            EvidenceKind::CrossFileTokenMatch {
+                seed_path,
+                matched_path,
+                token,
+            } => {
+                self.ingest_cross_file(
+                    item.seed_index,
+                    seed_path,
+                    matched_path,
+                    token,
+                    created_seed_files,
+                    origin_weight,
+                );
+            }
             EvidenceKind::BisectFirstBad
             | EvidenceKind::RevertConfirmedFix
             | EvidenceKind::LlmAdjudicated { .. } => {}
         }
+    }
+
+    fn ingest_cross_file(
+        &mut self,
+        seed_index: usize,
+        seed_path: &RepoPath,
+        matched_path: &RepoPath,
+        token: &str,
+        created_seed_files: &BTreeSet<RepoPath>,
+        origin_weight: f64,
+    ) {
+        let is_new_file = created_seed_files.contains(matched_path);
+        let (base, detail) = if is_new_file {
+            (
+                0.06,
+                format!(
+                    "cross-file pickaxe '{token}' ({seed_path} -> newly created {matched_path})"
+                ),
+            )
+        } else {
+            (
+                0.18,
+                format!("cross-file pickaxe '{token}' ({seed_path} -> {matched_path})"),
+            )
+        };
+        insert_best_pair(
+            &mut self.cross_pickaxe,
+            seed_index,
+            (base * origin_weight, detail),
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -801,12 +839,14 @@ impl EvidenceScores {
         origin_weight: f64,
         counts_for_corroboration: bool,
     ) {
-        self.mark_corroborated(counts_for_corroboration, item.seed_index);
         let is_new_file = created_seed_files.contains(path)
             || seed_set
                 .seeds
                 .get(item.seed_index)
                 .is_some_and(|s| created_seed_files.contains(s.path()));
+        if !is_new_file {
+            self.mark_corroborated(counts_for_corroboration, item.seed_index);
+        }
         let (base, detail) = if is_new_file {
             (
                 0.05,
@@ -826,6 +866,40 @@ impl EvidenceScores {
         if counts {
             self.corroborated_seeds.insert(seed_index);
         }
+    }
+
+    fn ingest_blame(
+        &mut self,
+        seed_index: usize,
+        delta: f64,
+        name: &'static str,
+        detail: String,
+        counts_for_corroboration: bool,
+    ) {
+        self.mark_corroborated(counts_for_corroboration, seed_index);
+        insert_best(&mut self.blame, seed_index, (delta, name, detail));
+    }
+
+    fn ingest_symbol_body_mod(
+        &mut self,
+        item: &EvidenceItem,
+        path: &RepoPath,
+        symbol: &str,
+        hunk_distance: u32,
+        origin_weight: f64,
+        counts_for_corroboration: bool,
+    ) {
+        self.mark_corroborated(counts_for_corroboration, item.seed_index);
+        self.consider_primary_symbol(symbol, item.origin);
+        let score = symbol_body_mod_score(item.from_pure_addition, hunk_distance);
+        insert_best_pair(
+            &mut self.sym_mod,
+            item.seed_index,
+            (
+                score * origin_weight,
+                format!("modified {symbol} in {path} (distance {hunk_distance})"),
+            ),
+        );
     }
 
     fn ingest_symbol_intro(
@@ -874,6 +948,12 @@ impl EvidenceScores {
                     .get(seed_index)
                     .is_some_and(|s| s.origin() == SeedOrigin::Test)
         };
+        let has_seed_file_evidence = !self.blame.is_empty()
+            || !self.sym_mod.is_empty()
+            || !self.sym_intro.is_empty()
+            || !self.anchor.is_empty()
+            || !self.pickaxe.is_empty();
+
         let mut prod_raw_sum = 0.0_f64;
         let mut test_raw_sum = 0.0_f64;
         let mut prod_per_seed_totals: BTreeMap<usize, f64> = BTreeMap::new();
@@ -890,11 +970,17 @@ impl EvidenceScores {
                 detail,
             });
         }
-        let groups: [(&str, SeedTermMap); 4] = [
+        let cross_map = if has_seed_file_evidence {
+            BTreeMap::new()
+        } else {
+            self.cross_pickaxe
+        };
+        let groups: [(&str, SeedTermMap); 5] = [
             ("symbol_body_modified", self.sym_mod),
             ("symbol_introduced", self.sym_intro),
             ("context_anchor_blame", self.anchor),
             ("pickaxe_token_match", self.pickaxe),
+            ("cross_file_token_match", cross_map),
         ];
         for (name, map) in groups {
             for (seed_index, (delta, detail)) in map {
@@ -960,15 +1046,17 @@ impl EvidenceScores {
 
 fn apply_penalties(
     rec: &CandidateRecord,
+    current_total: f64,
     has_production_seeds: bool,
     breakdown: &mut Vec<ScoreComponent>,
 ) -> f64 {
     let mut delta = 0.0_f64;
     if rec.is_cosmetic_only() {
-        delta -= 0.60;
+        let pen = -current_total.max(0.60);
+        delta += pen;
         breakdown.push(ScoreComponent {
             name: "cosmetic_only_penalty".to_owned(),
-            delta: -0.60,
+            delta: pen,
             detail: "AST verified cosmetic-only across touched seed file(s)".to_owned(),
         });
     } else if rec.classification.is_likely_cosmetic_msg && !rec.ast_verified_any {
@@ -980,28 +1068,34 @@ fn apply_penalties(
         });
     }
 
-    let files_changed = rec.classification.breadth.files_changed;
-    if files_changed >= 50 {
-        delta -= 0.25;
-        breakdown.push(ScoreComponent {
-            name: "wide_refactor_penalty".to_owned(),
-            delta: -0.25,
-            detail: format!("broad commit touching {files_changed} files"),
-        });
+    let breadth = rec.classification.breadth;
+    let files_changed = breadth.files_changed;
+    let total_lines = breadth.insertions.saturating_add(breadth.deletions);
+    let churn = breadth.insertions.min(breadth.deletions);
+    let wide_pen = if files_changed >= 50 {
+        Some(-0.25)
     } else if files_changed >= 15 {
-        delta -= 0.15;
+        Some(-0.15)
+    } else if files_changed >= 8 || churn >= 180 {
+        Some(-0.025)
+    } else {
+        None
+    };
+    if let Some(pen) = wide_pen {
+        delta += pen;
         breakdown.push(ScoreComponent {
             name: "wide_refactor_penalty".to_owned(),
-            delta: -0.15,
-            detail: format!("broad commit touching {files_changed} files"),
+            delta: pen,
+            detail: format!("broad commit touching {files_changed} files ({total_lines} lines)"),
         });
     }
 
     if has_production_seeds && !rec.touches_production && rec.touches_test {
-        delta -= 0.35;
+        let pen = -(0.65 * current_total.max(0.0)).max(0.35);
+        delta += pen;
         breakdown.push(ScoreComponent {
             name: "test_only_candidate_penalty".to_owned(),
-            delta: -0.35,
+            delta: pen,
             detail: "candidate only touches test files while fix modifies production code"
                 .to_owned(),
         });
@@ -1072,7 +1166,7 @@ fn score_candidate(
         seeds_with_body_mod,
     );
     let (mut total, primary_symbol) = ev_scores.flush(seed_set, active_seed_count, &mut breakdown);
-    total += apply_penalties(&rec, seed_set.has_production_seeds, &mut breakdown);
+    total += apply_penalties(&rec, total, seed_set.has_production_seeds, &mut breakdown);
 
     let cosmetic_only = rec.is_cosmetic_only();
     let substantive_evidence_count = if cosmetic_only { 0 } else { rec.evidence.len() };

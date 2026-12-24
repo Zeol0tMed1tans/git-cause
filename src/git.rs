@@ -273,6 +273,16 @@ pub trait GitRepo {
             })
             .collect())
     }
+
+    /// Lists non-binary repository files containing the fixed literal `needle` at `commit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `git grep` fails with an unexpected status or emits invalid paths.
+    fn grep_files_fixed(&self, commit: &CommitId, needle: &str) -> Result<Vec<RepoPath>> {
+        let _ = (commit, needle);
+        Ok(Vec::new())
+    }
 }
 
 /// Hardened `git` CLI wrapper overriding user config for deterministic parsing.
@@ -966,10 +976,45 @@ impl GitRepo for CliGit {
         ])?;
         parse_rename_status(&out)
     }
+
+    fn grep_files_fixed(&self, commit: &CommitId, needle: &str) -> Result<Vec<RepoPath>> {
+        let output = self
+            .base_command()
+            .args([
+                "grep",
+                "-I",
+                "-l",
+                "-F",
+                "-e",
+                needle,
+                commit.as_str(),
+                "--",
+            ])
+            .output()
+            .map_err(map_spawn_error)?;
+        match output.status.code() {
+            Some(0) => parse_grep_file_list(&String::from_utf8_lossy(&output.stdout), commit),
+            Some(1) => Ok(Vec::new()),
+            code => Err(CauseError::GitCommandFailed {
+                args: vec![
+                    "grep".to_owned(),
+                    "-I".to_owned(),
+                    "-l".to_owned(),
+                    "-F".to_owned(),
+                    "-e".to_owned(),
+                    needle.to_owned(),
+                    commit.as_str().to_owned(),
+                ],
+                status: code,
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            }),
+        }
+    }
 }
 
 type BlobCache = RefCell<BTreeMap<(CommitId, RepoPath), Option<Vec<u8>>>>;
 type RenameCache = RefCell<BTreeMap<(CommitId, CommitId), Vec<(RepoPath, RepoPath)>>>;
+type GrepCache = RefCell<BTreeMap<(CommitId, String), Vec<RepoPath>>>;
 
 /// Single-threaded deterministic memoizing wrapper around any [`GitRepo`].
 pub struct CachingGit<G> {
@@ -980,6 +1025,7 @@ pub struct CachingGit<G> {
     commit_numstat_cache: RefCell<BTreeMap<CommitId, DiffBreadth>>,
     patch_id_cache: RefCell<BTreeMap<CommitId, Option<String>>>,
     renames_cache: RenameCache,
+    grep_cache: GrepCache,
 }
 
 impl<G> CachingGit<G> {
@@ -994,6 +1040,7 @@ impl<G> CachingGit<G> {
             commit_numstat_cache: RefCell::new(BTreeMap::new()),
             patch_id_cache: RefCell::new(BTreeMap::new()),
             renames_cache: RefCell::new(BTreeMap::new()),
+            grep_cache: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -1163,6 +1210,35 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
         self.renames_cache.borrow_mut().insert(key, renames.clone());
         Ok(renames)
     }
+
+    fn grep_files_fixed(&self, commit: &CommitId, needle: &str) -> Result<Vec<RepoPath>> {
+        let key = (commit.clone(), needle.to_owned());
+        if let Some(cached) = self.grep_cache.borrow().get(&key) {
+            return Ok(cached.clone());
+        }
+        let files = self.inner.grep_files_fixed(commit, needle)?;
+        self.grep_cache.borrow_mut().insert(key, files.clone());
+        Ok(files)
+    }
+}
+
+/// Parses `git grep -l <commit>` output lines (`<commit>:<path>`) into validated paths.
+///
+/// # Errors
+///
+/// Returns [`CauseError::InvalidRepoPath`] if a matched path is invalid.
+pub fn parse_grep_file_list(input: &str, commit: &CommitId) -> Result<Vec<RepoPath>> {
+    let prefix = format!("{}:", commit.as_str());
+    let mut paths = Vec::new();
+    for line in input.lines() {
+        let trimmed = line.strip_suffix('\r').unwrap_or(line);
+        if trimmed.is_empty() {
+            continue;
+        }
+        let rel = trimmed.strip_prefix(&prefix).unwrap_or(trimmed);
+        paths.push(RepoPath::parse(rel)?);
+    }
+    Ok(paths)
 }
 
 /// Parses `git diff --name-status --diff-filter=R` lines into `(old_path, new_path)` pairs.
@@ -1734,6 +1810,24 @@ filename src/new.rs
             ]
         );
         assert!(parse_rename_status("R100\tsrc/only_one.rs\n").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn parses_grep_file_list_and_strips_commit_prefix() -> Result<()> {
+        let cid = CommitId::parse("1111111111111111111111111111111111111111")?;
+        let parsed = parse_grep_file_list(
+            "1111111111111111111111111111111111111111:include/api.h\n\
+             1111111111111111111111111111111111111111:src/caller.c\n\n",
+            &cid,
+        )?;
+        assert_eq!(
+            parsed,
+            vec![
+                RepoPath::parse("include/api.h")?,
+                RepoPath::parse("src/caller.c")?,
+            ]
+        );
         Ok(())
     }
 }

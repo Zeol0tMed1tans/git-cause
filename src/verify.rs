@@ -1,4 +1,4 @@
-//! Stage 2 verification orchestrator: pre-flight, bracket search, DAG bisect, and revert checks.
+//! Worktree verification orchestrator: pre-flight, bracket search, DAG bisect, and revert checks.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -13,12 +13,12 @@ use crate::ranking::CauseReport;
 use crate::types::CommitId;
 use crate::worktree::{ReproRunner, RevertApplyOutcome, WorktreeGuard};
 
-/// Configuration governing Stage 2 verification runs.
+/// Configuration governing worktree verification runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VerifyConfig {
     /// Per-probe wall-clock timeout.
     pub timeout: Duration,
-    /// Maximum number of top Stage 1 candidates to revert-test.
+    /// Maximum number of top deterministic candidates to revert-test.
     pub verify_top_reverts: usize,
     /// Maximum first-parent commits searched during exponential backoff.
     pub max_backoff_depth: usize,
@@ -45,7 +45,7 @@ pub enum ProbePhase {
     PreFlightFix,
     /// Pre-flight check on the pre-fix / bad commit (must fail).
     PreFlightBad,
-    /// Fast-path probe on a Stage 1 candidate's parent (or candidate itself).
+    /// Fast-path probe on a deterministic candidate's parent (or candidate itself).
     CandidateParent,
     /// Exponential backoff probe along first-parent history to locate a passing commit.
     Backoff,
@@ -109,7 +109,7 @@ pub enum VerificationStatus {
     InvalidReproUntestable,
 }
 
-/// Full ground-truth verification report emitted by Stage 2.
+/// Full ground-truth worktree verification report.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerificationReport {
     /// JSON report schema version.
@@ -167,7 +167,7 @@ impl<'a, R: ReproRunner> ProbeSession<'a, R> {
     }
 }
 
-/// Verifies a Stage 1 [`CauseReport`] inside a detached throwaway worktree.
+/// Verifies a deterministic [`CauseReport`] inside a detached throwaway worktree.
 ///
 /// # Errors
 ///

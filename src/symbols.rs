@@ -1656,6 +1656,12 @@ fn is_comment_kind(kind: &str) -> bool {
     )
 }
 
+/// Returns `true` when non-empty `before` and `after` differ solely in ASCII whitespace.
+#[must_use]
+pub fn is_whitespace_only_equivalent(before: &[u8], after: &[u8]) -> bool {
+    !before.is_empty() && !after.is_empty() && whitespace_only_equivalent(before, after)
+}
+
 fn whitespace_only_equivalent(before: &[u8], after: &[u8]) -> bool {
     let left = before.iter().copied().filter(|b| !b.is_ascii_whitespace());
     let right = after.iter().copied().filter(|b| !b.is_ascii_whitespace());

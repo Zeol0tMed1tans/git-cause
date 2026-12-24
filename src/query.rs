@@ -27,7 +27,7 @@ pub enum BlameCauseSource {
     CachedNoteReferencingLineCommit,
     /// No note existed, but AST peel-through resolved past cosmetic commit(s).
     CosmeticPeelThrough,
-    /// No note existed and `--trace` ran live Stage 1 analysis on the blamed commit.
+    /// No note existed and `--trace` ran live causal analysis on the blamed commit.
     LiveTrace,
     /// Plain blamed commit with no causal note found.
     BlameOnly,
@@ -153,7 +153,7 @@ pub fn parse_file_line_spec(spec: &str) -> Result<(RepoPath, LineNumber)> {
 }
 
 /// Answers `"line came from X, defect introduced by Y"` using `refs/notes/cause`
-/// and optional live Stage 1 fallback (`trace_uncached`).
+/// and optional live causal fallback (`trace_uncached`).
 ///
 /// # Errors
 ///

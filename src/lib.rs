@@ -1,6 +1,6 @@
 //! `git-cause`: deterministic causal attribution over git history.
 //!
-//! Stage 1 pairs hardened `git` plumbing queries with multi-language tree-sitter
+//! Pairs hardened `git` plumbing queries with multi-language tree-sitter
 //! symbol lineage and AST cosmetic-equivalence filtering, benchmarked head-to-head
 //! against plain `git blame`.
 

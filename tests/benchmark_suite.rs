@@ -1546,3 +1546,163 @@ fn scenario_23_python_black_quote_sweep_peels_through() -> Result<()> {
     }));
     Ok(())
 }
+
+#[test]
+fn scenario_24_cross_file_header_token_recall() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("include/api.h", "#define API_BASE 1\n")?;
+    repo.write_file(
+        "src/exports.map",
+        "API_1.0 {\n  global:\n    base_fn;\n};\n",
+    )?;
+    let _init = repo.commit("init header and map")?;
+
+    repo.write_file(
+        "include/api.h",
+        "#define API_BASE 1\n#define SPECIAL_RING_FLAG 42\n",
+    )?;
+    let header_commit = repo.commit("add SPECIAL_RING_FLAG to api.h")?;
+
+    // Pure-addition fix in exports.map references SPECIAL_RING_FLAG introduced in include/api.h.
+    repo.write_file(
+        "src/exports.map",
+        "API_1.0 {\n  global:\n    base_fn;\n    SPECIAL_RING_FLAG;\n};\n",
+    )?;
+    let fix = repo.commit("export SPECIAL_RING_FLAG symbol")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert!(
+        report.candidates.iter().any(|c| {
+            c.commit == header_commit
+                && c.evidence.iter().any(|e| {
+                    matches!(
+                        &e.kind,
+                        EvidenceKind::CrossFileTokenMatch { matched_path, token, .. }
+                            if matched_path.as_str() == "include/api.h"
+                                && token == "SPECIAL_RING_FLAG"
+                    )
+                })
+        }),
+        "expected cross-file header commit {} in candidates: {:?}",
+        header_commit.short(),
+        report
+            .candidates
+            .iter()
+            .map(|c| c.commit.short())
+            .collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_25_pure_addition_in_other_file_does_not_suppress_only_deleted_seed() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(".settings/filters", "entry_a\n")?;
+    repo.write_file(
+        "src/stats.rs",
+        "/// Wrong doc comment.\npub fn stats() -> usize {\n    1\n}\n",
+    )?;
+    let _init = repo.commit("init filters and stats")?;
+
+    repo.write_file(
+        "src/stats.rs",
+        "/// Added API with wrong @since tag.\npub fn stats() -> usize {\n    1\n}\n",
+    )?;
+    let doc_author = repo.commit("add doc comment")?;
+
+    // Pure addition in `.settings/filters` + comment-only modification in `src/stats.rs`.
+    repo.write_file(".settings/filters", "entry_a\nentry_b\n")?;
+    repo.write_file(
+        "src/stats.rs",
+        "/// Added API with corrected @since tag.\npub fn stats() -> usize {\n    1\n}\n",
+    )?;
+    let fix = repo.commit("update filter and fix doc tag")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert_ne!(report.confidence, Confidence::Abstain);
+    assert!(
+        report.candidates.iter().any(|c| c.commit == doc_author),
+        "comment author {} must remain in candidates: {:?}",
+        doc_author.short(),
+        report
+            .candidates
+            .iter()
+            .map(|c| c.commit.short())
+            .collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_26_churn_sweep_loses_to_focused_two_line_commit() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let make_big = |tag: &str| -> String {
+        use std::fmt::Write as _;
+        let mut s = String::new();
+        for i in 0..260 {
+            let _ = writeln!(s, "pub fn pad_{i}() -> &'static str {{ \"{tag}_{i}\" }}");
+        }
+        s
+    };
+    repo.write_file(
+        "src/a.rs",
+        "pub fn val() -> i32 {\n    let x = 1;\n    x\n}\n",
+    )?;
+    repo.write_file("src/big.rs", &make_big("v0"))?;
+    let _init = repo.commit("init repo")?;
+
+    // Focused 1-file substantive commit modifies line 2 inside `val`.
+    repo.write_file(
+        "src/a.rs",
+        "pub fn val() -> i32 {\n    let x = 2;\n    x\n}\n",
+    )?;
+    let focused = repo.commit("focused tiny edit")?;
+
+    // Later 2-file 520-line rewrite sweep modifies line 3 inside `val` plus 260 lines in big.rs.
+    repo.write_file(
+        "src/a.rs",
+        "pub fn val() -> i32 {\n    let x = 2;\n    x + 0\n}\n",
+    )?;
+    repo.write_file("src/big.rs", &make_big("v1"))?;
+    let sweep = repo.commit("rewrite big module")?;
+
+    // Fix replaces both lines 2 and 3 inside `val`, blaming both `focused` and `sweep`.
+    repo.write_file(
+        "src/a.rs",
+        "pub fn val() -> i32 {\n    let x = 3;\n    x + 1\n}\n",
+    )?;
+    let fix = repo.commit("patch val")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    let sweep_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == sweep)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing sweep candidate".to_owned(),
+        })?;
+    assert!(
+        sweep_cand
+            .breakdown
+            .iter()
+            .any(|b| b.name == "wide_refactor_penalty"),
+        "expected churn-aware wide_refactor_penalty on sweep: {:?}",
+        sweep_cand.breakdown
+    );
+    let focused_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == focused)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing focused candidate".to_owned(),
+        })?;
+    assert!(
+        focused_cand.score > sweep_cand.score,
+        "focused ({}) should outscore churn sweep ({})",
+        focused_cand.score,
+        sweep_cand.score
+    );
+    Ok(())
+}

@@ -656,6 +656,11 @@ fn summarize_evidence(item: &EvidenceItem) -> String {
             hunk_distance,
         } => format!("symbol modified {symbol} in {path} (dist {hunk_distance})"),
         EvidenceKind::PickaxeTokenMatch { path, token } => format!("pickaxe '{token}' in {path}"),
+        EvidenceKind::CrossFileTokenMatch {
+            matched_path,
+            token,
+            ..
+        } => format!("cross-file '{token}' in {matched_path}"),
         EvidenceKind::ContextAnchorBlame { path, lines } => format!("anchor {path}:{lines}"),
         EvidenceKind::BisectFirstBad => "bisect exact first-bad".to_owned(),
         EvidenceKind::RevertConfirmedFix => "revert confirmed fix".to_owned(),
