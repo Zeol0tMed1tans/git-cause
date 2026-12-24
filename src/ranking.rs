@@ -105,6 +105,9 @@ pub struct RankedCandidate {
 /// Full structured report produced by [`analyze_commit`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CauseReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
     /// Fix commit analyzed.
     pub fix_commit: CommitId,
     /// First parent used as the pre-fix baseline (`None` for root commits).
@@ -147,6 +150,7 @@ pub fn analyze_commit(
 
     let Some(parent_commit) = fix_meta.parents.first().cloned() else {
         return Ok(CauseReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             fix_commit,
             parent_commit: None,
             is_merge_fix: false,
@@ -173,6 +177,7 @@ pub fn analyze_commit(
 
     if seed_set.seeds.is_empty() {
         return Ok(CauseReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             fix_commit,
             parent_commit: Some(parent_commit),
             is_merge_fix,
@@ -228,6 +233,7 @@ pub fn rank_candidates(
     let (confidence, abstain_reason) = calibrate_confidence(&candidates, &mut warnings);
 
     CauseReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         fix_commit,
         parent_commit: Some(parent_commit),
         is_merge_fix,

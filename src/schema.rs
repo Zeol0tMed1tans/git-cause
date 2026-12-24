@@ -1,0 +1,174 @@
+//! Machine-readable CLI contract documents (`git-cause schema` / `capabilities`).
+
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+use crate::types::{Language, REPORT_SCHEMA_VERSION, report_schema_version};
+
+const LANGUAGES: [Language; 7] = [
+    Language::Rust,
+    Language::Python,
+    Language::TypeScript,
+    Language::Tsx,
+    Language::JavaScript,
+    Language::Go,
+    Language::C,
+];
+
+/// Returns the static JSON/schema contract document describing every subcommand,
+/// report envelope, exit code, and error shape.
+#[must_use]
+pub fn schema_document() -> Value {
+    json!({
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "cli_version": env!("CARGO_PKG_VERSION"),
+        "exit_codes": {
+            "0": "ok",
+            "1": "runtime_error",
+            "2": "usage_error",
+            "3": "abstain_or_no_result"
+        },
+        "error_envelope": {
+            "stream": "stderr",
+            "shape": {"error": {"code": "stable_snake_case", "message": "human readable", "hint": "string or null"}}
+        },
+        "output_modes": {
+            "default": "human-readable text (unchanged for TTY and piped output)",
+            "json": "pass --json on a subcommand for compact single-line JSON",
+            "opt_in_auto": "--agent emits compact JSON for every subcommand; GIT_CAUSE_FORMAT=auto emits compact JSON only when stdout is not a TTY",
+            "overrides": ["--json", "--agent", "--text"]
+        },
+        "notes": {"ref": "refs/notes/cause", "note_schema_version": 1},
+        "commands": {
+            "analyze": {
+                "json_report": "CauseReport",
+                "exit_codes": [0, 1, 3],
+                "no_result_when": "confidence == 'abstain'",
+                "key_fields": ["schema_version", "fix_commit", "confidence", "abstain_reason", "candidates", "verification", "adjudication", "warnings"]
+            },
+            "verify": {
+                "json_report": "VerificationReport",
+                "exit_codes": [0, 1],
+                "key_fields": ["schema_version", "bad_commit", "good_commit", "status", "bisect", "reverts", "probes"]
+            },
+            "blame": {
+                "aliases": ["why"],
+                "json_report": "BlameCauseReport",
+                "exit_codes": [0, 1, 3],
+                "no_result_when": "defect_commit == null",
+                "key_fields": ["schema_version", "path", "line", "line_commit", "substantive_commit", "defect_commit", "causal_chain", "source", "warnings"]
+            },
+            "history": {
+                "json_report": "FileHistoryReport",
+                "exit_codes": [0, 1, 3],
+                "no_result_when": "entries is empty",
+                "key_fields": ["schema_version", "path", "entries", "hotspots", "reconciled_count", "stale_count"]
+            },
+            "notes list": {
+                "json_report": "NotesListReport",
+                "exit_codes": [0, 1, 3],
+                "no_result_when": "notes is empty",
+                "key_fields": ["schema_version", "notes"]
+            },
+            "notes show": {
+                "json_report": "CausalNote or null",
+                "exit_codes": [0, 1, 3],
+                "no_result_when": "null"
+            },
+            "bench": {
+                "json_report": "EvalReport",
+                "exit_codes": [0, 1],
+                "key_fields": ["schema_version", "git_cause", "plain_blame", "cases"]
+            },
+            "symbols": {
+                "json_report": "SymbolInfo[]",
+                "exit_codes": [0, 1]
+            },
+            "schema": {"json_report": "SchemaDocument", "exit_codes": [0]},
+            "capabilities": {"json_report": "CapabilitiesDocument", "exit_codes": [0]}
+        }
+    })
+}
+
+/// Detects available runtime capabilities. Credential environment variables are reported
+/// only as booleans; their values are never read into the output.
+#[must_use]
+pub fn capabilities_document() -> Value {
+    let key_set = |name: &str| std::env::var(name).is_ok_and(|value| !value.trim().is_empty());
+    json!({
+        "schema_version": report_schema_version(),
+        "version": env!("CARGO_PKG_VERSION"),
+        "git_version": tool_version("git"),
+        "curl_available": tool_available("curl"),
+        "gh_available": tool_available("gh"),
+        "llm_keys_set": {
+            "ANTHROPIC_API_KEY": key_set("ANTHROPIC_API_KEY"),
+            "OPENAI_API_KEY": key_set("OPENAI_API_KEY"),
+            "GEMINI_API_KEY": key_set("GEMINI_API_KEY")
+        },
+        "adjudication_providers": ["anthropic", "openai", "gemini"],
+        "repro_verification": true,
+        "notes_ref": "refs/notes/cause",
+        "languages": LANGUAGES.iter().map(|l| l.as_str()).collect::<Vec<_>>()
+    })
+}
+
+fn tool_version(tool: &str) -> Option<String> {
+    let output = Command::new(tool).arg("--version").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines().next().map(|line| line.trim().to_owned())
+}
+
+fn tool_available(tool: &str) -> bool {
+    Command::new(tool)
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schema_document_lists_contract_and_capabilities_hide_key_values() {
+        let schema = schema_document();
+        assert_eq!(
+            schema.get("schema_version"),
+            Some(&json!(REPORT_SCHEMA_VERSION))
+        );
+        assert_eq!(
+            schema.get("exit_codes").and_then(|v| v.get("3")),
+            Some(&json!("abstain_or_no_result"))
+        );
+        assert!(
+            schema
+                .get("commands")
+                .and_then(|v| v.get("analyze"))
+                .is_some_and(Value::is_object)
+        );
+        assert!(
+            schema
+                .get("commands")
+                .and_then(|v| v.get("blame"))
+                .and_then(|v| v.get("aliases"))
+                .is_some_and(Value::is_array)
+        );
+
+        let caps = capabilities_document();
+        assert_eq!(
+            caps.get("schema_version"),
+            Some(&json!(REPORT_SCHEMA_VERSION))
+        );
+        assert!(
+            caps.get("llm_keys_set")
+                .and_then(|v| v.get("ANTHROPIC_API_KEY"))
+                .is_some_and(Value::is_boolean)
+        );
+        assert!(caps.get("languages").is_some_and(Value::is_array));
+    }
+}

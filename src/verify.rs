@@ -112,6 +112,9 @@ pub enum VerificationStatus {
 /// Full ground-truth verification report emitted by Stage 2.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerificationReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
     /// Failing commit used as the verification baseline (`fix^1` or standalone `--bad`).
     pub bad_commit: CommitId,
     /// Target fix commit, if verifying an `analyze` run.
@@ -178,6 +181,7 @@ pub fn verify_for_fix(
 ) -> Result<VerificationReport> {
     let Some(parent) = report.parent_commit.clone() else {
         return Ok(VerificationReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             bad_commit: report.fix_commit.clone(),
             fix_commit: Some(report.fix_commit.clone()),
             good_commit: None,
@@ -198,6 +202,7 @@ pub fn verify_for_fix(
         let probes = session.probes;
         worktree.cleanup()?;
         return Ok(VerificationReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             bad_commit: parent,
             fix_commit: Some(report.fix_commit.clone()),
             good_commit: None,
@@ -236,6 +241,7 @@ pub fn verify_for_fix(
     worktree.cleanup()?;
 
     Ok(VerificationReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         bad_commit: parent,
         fix_commit: Some(report.fix_commit.clone()),
         good_commit,
@@ -273,6 +279,7 @@ pub fn verify_standalone(
             bad.short()
         ));
         return Ok(VerificationReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             bad_commit: bad,
             fix_commit: None,
             good_commit: None,
@@ -291,6 +298,7 @@ pub fn verify_standalone(
             bad.short()
         ));
         return Ok(VerificationReport {
+            schema_version: crate::types::REPORT_SCHEMA_VERSION,
             bad_commit: bad,
             fix_commit: None,
             good_commit: None,
@@ -312,6 +320,7 @@ pub fn verify_standalone(
     worktree.cleanup()?;
 
     Ok(VerificationReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         bad_commit: bad,
         fix_commit: None,
         good_commit,

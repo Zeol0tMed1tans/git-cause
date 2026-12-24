@@ -9,6 +9,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CauseError, Result};
 
+/// Version of every JSON report document emitted by `git-cause`.
+pub const REPORT_SCHEMA_VERSION: u32 = 1;
+
+/// Serde default for report `schema_version` fields (tolerates older payloads).
+#[must_use]
+pub const fn report_schema_version() -> u32 {
+    REPORT_SCHEMA_VERSION
+}
+
 /// A validated full Git object ID (40-char SHA-1 or 64-char SHA-256, lowercase ASCII hex).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

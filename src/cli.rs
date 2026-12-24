@@ -1,7 +1,7 @@
 //! Command-line definition and dispatch for `git-cause`.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
@@ -21,25 +21,102 @@ use crate::output::{
 };
 use crate::query::{blame_line_cause, file_causal_history};
 use crate::ranking::{analyze_commit, apply_adjudication, apply_verification};
+use crate::schema::{capabilities_document, schema_document};
 use crate::symbols::extract_symbols;
-use crate::types::{Language, RepoPath};
+use crate::types::{Confidence, Language, RepoPath};
 use crate::verify::{VerifyConfig, verify_for_fix, verify_standalone};
 use crate::worktree::ShellReproRunner;
 
+const AFTER_HELP: &str = "\
+Examples:
+  git-cause analyze HEAD --json                     # compact JSON attribution report
+  git-cause analyze HEAD~1 --repro 'cargo test' --save-note
+  git-cause blame src/lib.rs:42                     # line came from X, defect by Y
+  git-cause why src/lib.rs:42 --trace               # alias of blame with live Stage 1 trace
+  git-cause history src/lib.rs                      # causal links + defect hotspots
+  git-cause notes list                              # reconciled refs/notes/cause entries
+  git-cause schema --json                           # machine-readable CLI contract
+  git-cause capabilities --json                     # runtime capabilities (no secret values)
+
+Output defaults to human-readable text. Pass --json (compact single-line JSON), or --agent
+(compact JSON for every subcommand), or set GIT_CAUSE_FORMAT=auto to emit compact JSON only
+when stdout is not a TTY. --text overrides --agent/GIT_CAUSE_FORMAT=auto.
+Exit codes: 0 ok, 1 runtime error, 2 usage error, 3 abstain/no result.";
+
 /// Deterministic causal attribution over git history.
 #[derive(Debug, Parser)]
-#[command(name = "git-cause", version, about)]
+#[command(name = "git-cause", version, about, after_help = AFTER_HELP)]
 pub struct Cli {
+    /// Force human-readable text output (overrides `--agent` and `GIT_CAUSE_FORMAT=auto`).
+    #[arg(long, global = true)]
+    text: bool,
+    /// Emit compact JSON for every subcommand (agent/LLM-friendly mode).
+    #[arg(long, global = true)]
+    agent: bool,
+    /// Suppress supplementary human-readable confirmations on stdout.
+    #[arg(long, global = true)]
+    quiet: bool,
     /// Subcommand to execute.
     #[command(subcommand)]
     command: Commands,
+}
+
+impl Cli {
+    /// Switches the active subcommand to compact JSON when `--agent` is passed, or when
+    /// `GIT_CAUSE_FORMAT=auto` is set and stdout is not a TTY. `--text` disables both.
+    /// Default behavior (no flags, no env) is unchanged: explicit `--json` or text.
+    pub fn prepare_output(&mut self, stdout_is_tty: bool) {
+        if self.text {
+            return;
+        }
+        let env_auto =
+            std::env::var("GIT_CAUSE_FORMAT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("auto"));
+        if self.agent || (env_auto && !stdout_is_tty) {
+            self.enable_json();
+        }
+    }
+
+    const fn enable_json(&mut self) {
+        match &mut self.command {
+            Commands::Analyze(args) => args.json = true,
+            Commands::Blame { json, .. }
+            | Commands::History { json, .. }
+            | Commands::Verify { json, .. }
+            | Commands::Bench { json, .. }
+            | Commands::Symbols { json, .. }
+            | Commands::Schema { json }
+            | Commands::Capabilities { json } => *json = true,
+            Commands::Notes { action } => match action {
+                NotesAction::List { json, .. } | NotesAction::Show { json, .. } => *json = true,
+            },
+        }
+    }
+
+    /// Returns whether the active subcommand will emit JSON.
+    #[must_use]
+    pub const fn json_selected(&self) -> bool {
+        match &self.command {
+            Commands::Analyze(args) => args.json,
+            Commands::Blame { json, .. }
+            | Commands::History { json, .. }
+            | Commands::Verify { json, .. }
+            | Commands::Bench { json, .. }
+            | Commands::Symbols { json, .. }
+            | Commands::Schema { json }
+            | Commands::Capabilities { json } => *json,
+            Commands::Notes { action } => match action {
+                NotesAction::List { json, .. } | NotesAction::Show { json, .. } => *json,
+            },
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
 enum Commands {
     /// Trace a fix commit back to its most likely bug-introducing commit(s).
     Analyze(AnalyzeArgs),
-    /// Show `"line came from X, defect introduced by Y"` for `<path>:<line>`.
+    /// Show `"line came from X, defect introduced by Y"` for `<path>:<line>` (alias: why).
+    #[command(alias = "why")]
     Blame {
         /// Target `<path>:<line>` specification.
         target: String,
@@ -78,6 +155,18 @@ enum Commands {
         /// Notes subcommand.
         #[command(subcommand)]
         action: NotesAction,
+    },
+    /// Print the machine-readable CLI/JSON report contract.
+    Schema {
+        /// Emit compact JSON (default when stdout is not a TTY).
+        #[arg(long)]
+        json: bool,
+    },
+    /// Describe runtime capabilities and available LLM providers without exposing secrets.
+    Capabilities {
+        /// Emit compact JSON (default when stdout is not a TTY).
+        #[arg(long)]
+        json: bool,
     },
     /// Bisect and revert-verify a failing repro command without needing a fix commit.
     Verify {
@@ -219,7 +308,12 @@ struct AdjudicateArgs {
     failure: Option<String>,
 }
 
-fn run_analyze(opts: AnalyzeArgs, config: &CandidateConfig, out: &mut impl Write) -> Result<()> {
+fn run_analyze(
+    opts: AnalyzeArgs,
+    config: &CandidateConfig,
+    quiet: bool,
+    out: &mut impl Write,
+) -> Result<u8> {
     let cli_git = CliGit::discover(&opts.repo)?;
     let repo_root = cli_git.repo_root().to_path_buf();
     let git = CachingGit::new(cli_git);
@@ -279,6 +373,7 @@ fn run_analyze(opts: AnalyzeArgs, config: &CandidateConfig, out: &mut impl Write
     };
     write_cause_report(out, &report, opts.top, opts.explain, opts.json)?;
     if !opts.json
+        && !quiet
         && let Some(note) = saved
     {
         writeln!(
@@ -287,18 +382,26 @@ fn run_analyze(opts: AnalyzeArgs, config: &CandidateConfig, out: &mut impl Write
             note.fix_commit.short()
         )?;
     }
-    Ok(())
+    Ok(if report.confidence == Confidence::Abstain {
+        3
+    } else {
+        0
+    })
 }
 
 /// Parses CLI arguments and writes command output to `out`.
 ///
+/// Returns the process exit code: `0` on success, `3` when the command succeeded
+/// but produced no attribution/result (abstain, empty history, missing note).
+///
 /// # Errors
 ///
 /// Returns [`CauseError`] on invalid arguments, git errors, or formatting errors.
-pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
+pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
     let config = CandidateConfig::default();
+    let quiet = cli.quiet;
     match cli.command {
-        Commands::Analyze(opts) => run_analyze(opts, &config, out),
+        Commands::Analyze(opts) => run_analyze(opts, &config, quiet, out),
         Commands::Blame {
             target,
             rev,
@@ -308,7 +411,8 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
         } => {
             let git = CachingGit::new(CliGit::discover(&repo)?);
             let report = blame_line_cause(&git, &rev, &target, trace, &config)?;
-            write_blame_cause_report(out, &report, json)
+            write_blame_cause_report(out, &report, json)?;
+            Ok(if report.defect_commit.is_none() { 3 } else { 0 })
         }
         Commands::History {
             file,
@@ -320,21 +424,26 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
             let git = CachingGit::new(CliGit::discover(&repo)?);
             let path = RepoPath::parse(&file)?;
             let report = file_causal_history(&git, &rev, &path, limit)?;
-            write_file_history_report(out, &report, json)
+            write_file_history_report(out, &report, json)?;
+            Ok(if report.entries.is_empty() { 3 } else { 0 })
         }
         Commands::Notes { action } => match action {
             NotesAction::List { repo, rev, json } => {
                 let git = CachingGit::new(CliGit::discover(&repo)?);
                 let graph = load_reconciled_graph(&git, &rev, 500)?;
-                write_notes_list(out, graph.notes(), json)
+                write_notes_list(out, graph.notes(), json)?;
+                Ok(if graph.notes().is_empty() { 3 } else { 0 })
             }
             NotesAction::Show { rev, repo, json } => {
                 let git = CachingGit::new(CliGit::discover(&repo)?);
                 let commit = git.resolve_commit(&rev)?;
                 let note = load_causal_note(&git, &commit)?;
-                write_note_show(out, note.as_ref(), json)
+                write_note_show(out, note.as_ref(), json)?;
+                Ok(if note.is_some() { 0 } else { 3 })
             }
         },
+        Commands::Schema { json } => write_contract(out, &schema_document(), json),
+        Commands::Capabilities { json } => write_contract(out, &capabilities_document(), json),
         Commands::Verify {
             repro,
             bad,
@@ -342,19 +451,7 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
             repo,
             timeout,
             json,
-        } => {
-            let cli_git = CliGit::discover(&repo)?;
-            let repo_root = cli_git.repo_root().to_path_buf();
-            let git = CachingGit::new(cli_git);
-            let runner = ShellReproRunner::new(repro, Duration::from_secs(timeout));
-            let verify_cfg = VerifyConfig {
-                timeout: Duration::from_secs(timeout),
-                good_rev: good,
-                ..VerifyConfig::default()
-            };
-            let report = verify_standalone(&git, &repo_root, &bad, &runner, &verify_cfg)?;
-            write_verification_report(out, &report, json)
-        }
+        } => run_verify_cmd(&repro, &bad, good, &repo, timeout, json, out),
         Commands::Bench {
             repo,
             manifest,
@@ -367,33 +464,76 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<()> {
                 None => mine_benchmark_cases(&git, max_cases)?,
             };
             let report = evaluate_benchmark(&git, &cases, &config)?;
-            write_eval_report(out, &report, json)
+            write_eval_report(out, &report, json)?;
+            Ok(0)
         }
         Commands::Symbols {
             file,
             rev,
             repo,
             json,
-        } => {
-            let git = CliGit::discover(&repo)?;
-            let commit = git.resolve_commit(&rev)?;
-            let path = RepoPath::parse(&file)?;
-            let lang = Language::from_path(&path).ok_or_else(|| CauseError::ParseError {
-                context: "symbols",
-                detail: format!("unsupported language for path '{}'", path.as_str()),
-            })?;
-            let blob = git
-                .read_blob(&commit, &path)?
-                .ok_or_else(|| CauseError::ParseError {
-                    context: "symbols",
-                    detail: format!(
-                        "path '{}' does not exist at commit {}",
-                        path.as_str(),
-                        commit.short()
-                    ),
-                })?;
-            let symbols = extract_symbols(&blob, lang)?;
-            write_symbols(out, &symbols, json)
-        }
+        } => run_symbols_cmd(&file, &rev, &repo, json, out),
     }
+}
+
+fn run_verify_cmd(
+    repro_cmd: &str,
+    bad: &str,
+    good: Option<String>,
+    repo: &Path,
+    timeout: u64,
+    json: bool,
+    out: &mut impl Write,
+) -> Result<u8> {
+    let cli_git = CliGit::discover(repo)?;
+    let repo_root = cli_git.repo_root().to_path_buf();
+    let git = CachingGit::new(cli_git);
+    let runner = ShellReproRunner::new(repro_cmd, Duration::from_secs(timeout));
+    let verify_cfg = VerifyConfig {
+        timeout: Duration::from_secs(timeout),
+        good_rev: good,
+        ..VerifyConfig::default()
+    };
+    let report = verify_standalone(&git, &repo_root, bad, &runner, &verify_cfg)?;
+    write_verification_report(out, &report, json)?;
+    Ok(0)
+}
+
+fn run_symbols_cmd(
+    file: &str,
+    rev: &str,
+    repo: &Path,
+    json: bool,
+    out: &mut impl Write,
+) -> Result<u8> {
+    let git = CliGit::discover(repo)?;
+    let commit = git.resolve_commit(rev)?;
+    let path = RepoPath::parse(file)?;
+    let lang = Language::from_path(&path).ok_or_else(|| CauseError::ParseError {
+        context: "symbols",
+        detail: format!("unsupported language for path '{}'", path.as_str()),
+    })?;
+    let blob = git
+        .read_blob(&commit, &path)?
+        .ok_or_else(|| CauseError::ParseError {
+            context: "symbols",
+            detail: format!(
+                "path '{}' does not exist at commit {}",
+                path.as_str(),
+                commit.short()
+            ),
+        })?;
+    let symbols = extract_symbols(&blob, lang)?;
+    write_symbols(out, &symbols, json)?;
+    Ok(0)
+}
+
+fn write_contract(out: &mut impl Write, doc: &serde_json::Value, json: bool) -> Result<u8> {
+    if json {
+        serde_json::to_writer(&mut *out, doc)?;
+        writeln!(out)?;
+    } else {
+        writeln!(out, "{}", serde_json::to_string_pretty(doc)?)?;
+    }
+    Ok(0)
 }

@@ -99,6 +99,9 @@ pub struct CaseEval {
 /// Complete evaluation report comparing `git-cause` against plain `git blame`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EvalReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
     /// Metrics for `git-cause`.
     pub git_cause: MethodMetrics,
     /// Metrics for plain `git blame`.
@@ -231,6 +234,7 @@ pub fn evaluate_benchmark(
     }
 
     Ok(EvalReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         git_cause: cause_acc.finish(),
         plain_blame: blame_acc.finish(),
         cases: evals,

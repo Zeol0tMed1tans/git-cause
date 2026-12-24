@@ -125,5 +125,63 @@ pub enum CauseError {
     Json(#[from] serde_json::Error),
 }
 
+impl CauseError {
+    /// Stable `snake_case` error code for structured JSON error envelopes.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidCommitId(_) => "invalid_commit_id",
+            Self::InvalidRepoPath(_) => "invalid_repo_path",
+            Self::InvalidLineNumber(_) => "invalid_line_number",
+            Self::InvalidLineRange { .. } => "invalid_line_range",
+            Self::InvalidScore(_) => "invalid_score",
+            Self::GitNotFound => "git_not_found",
+            Self::GitCommandFailed { .. } => "git_command_failed",
+            Self::ParseError { .. } => "parse_error",
+            Self::TreeSitterLanguageError { .. } => "tree_sitter_language_error",
+            Self::WorktreeError { .. } => "worktree_error",
+            Self::ReproError { .. } => "repro_error",
+            Self::BisectError { .. } => "bisect_error",
+            Self::NoteError { .. } => "note_error",
+            Self::LlmConfigError { .. } => "llm_config_error",
+            Self::LlmTransportError { .. } => "llm_transport_error",
+            Self::LlmResponseError { .. } => "llm_response_error",
+            Self::Io(_) => "io_error",
+            Self::Json(_) => "json_error",
+        }
+    }
+
+    /// Actionable hint for resolving the error, when one is known.
+    #[must_use]
+    pub const fn hint(&self) -> Option<&'static str> {
+        match self {
+            Self::InvalidCommitId(_) => {
+                Some("pass a 40- or 64-character hex commit SHA or a valid revision")
+            }
+            Self::InvalidRepoPath(_) => {
+                Some("pass a repository-relative path without a leading `/` or `..` component")
+            }
+            Self::InvalidLineNumber(_) => Some("line numbers are 1-indexed"),
+            Self::GitNotFound => Some("install git and ensure it is on PATH"),
+            Self::GitCommandFailed { .. } => {
+                Some("run the listed git command inside the repository to inspect the failure")
+            }
+            Self::LlmConfigError { .. } => {
+                Some("set ANTHROPIC_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY, or pass --api-base")
+            }
+            Self::LlmTransportError { .. } => Some(
+                "check network access and the endpoint URL; --adjudicate degrades to a warning in analyze",
+            ),
+            Self::LlmResponseError { .. } => {
+                Some("retry the adjudication or try a different model")
+            }
+            Self::NoteError { .. } => {
+                Some("inspect refs/notes/cause with `git notes --ref=cause list`")
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Library result alias using [`CauseError`].
 pub type Result<T> = std::result::Result<T, CauseError>;

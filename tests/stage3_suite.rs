@@ -16,8 +16,8 @@ use git_cause::candidates::CandidateConfig;
 use git_cause::error::{CauseError, Result};
 use git_cause::git::{CachingGit, CliGit, GitRepo};
 use git_cause::notes::{
-    CAUSE_NOTES_REF, CausalNote, NoteResolution, ReconciledNote, load_causal_note,
-    load_reconciled_graph, save_causal_note,
+    CAUSE_NOTES_REF, CausalNote, NoteResolution, load_causal_note, load_reconciled_graph,
+    save_causal_note,
 };
 use git_cause::query::{
     BlameCauseReport, BlameCauseSource, FileHistoryReport, blame_line_cause, file_causal_history,
@@ -522,8 +522,13 @@ fn scenario_s7_and_s8_file_history_hotspots_and_cli_smoke() -> Result<()> {
         .arg("--json")
         .output()?;
     assert!(notes_list.status.success());
-    let parsed_notes: Vec<ReconciledNote> = serde_json::from_slice(&notes_list.stdout)?;
-    assert_eq!(parsed_notes.len(), 1);
+    let parsed_notes: git_cause::notes::NotesListReport =
+        serde_json::from_slice(&notes_list.stdout)?;
+    assert_eq!(
+        parsed_notes.schema_version,
+        git_cause::types::REPORT_SCHEMA_VERSION
+    );
+    assert_eq!(parsed_notes.notes.len(), 1);
 
     let notes_show = Command::new(bin)
         .args(["notes", "show", fix1.as_str(), "--repo"])

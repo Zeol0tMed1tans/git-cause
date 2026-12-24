@@ -34,6 +34,9 @@ pub enum BlameCauseSource {
 /// Result of `git-cause blame <file:line>`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlameCauseReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
     /// Repository-relative path blamed.
     pub path: RepoPath,
     /// 1-indexed line number blamed.
@@ -105,6 +108,9 @@ pub struct DefectHotspot {
 /// Full report returned by `git-cause history <file>`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileHistoryReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
     /// Queried repository-relative path.
     pub path: RepoPath,
     /// Resolved revision queried.
@@ -230,6 +236,7 @@ pub fn blame_line_cause(
     }
 
     let base = BlameCauseReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         path,
         line,
         rev: resolved_rev,
@@ -396,6 +403,7 @@ pub fn file_causal_history(
     });
 
     Ok(FileHistoryReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         path: path.clone(),
         rev: resolved_rev,
         total_file_commits: file_commits.len(),
@@ -430,6 +438,7 @@ fn report_from_cached_note(
     let chain_start = substantive_commit.as_ref().unwrap_or(&line_commit);
     let causal_chain = graph.trace_chain(chain_start);
     BlameCauseReport {
+        schema_version: crate::types::REPORT_SCHEMA_VERSION,
         path,
         line,
         rev,

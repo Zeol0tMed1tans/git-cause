@@ -18,6 +18,7 @@ pub mod notes;
 pub mod output;
 pub mod query;
 pub mod ranking;
+pub mod schema;
 pub mod seed;
 pub mod symbols;
 pub mod types;

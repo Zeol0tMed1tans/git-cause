@@ -108,6 +108,16 @@ pub struct ReconciledNote {
     pub resolution: NoteResolution,
 }
 
+/// JSON envelope returned by `git-cause notes list --json`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotesListReport {
+    /// JSON report schema version.
+    #[serde(default = "crate::types::report_schema_version")]
+    pub schema_version: u32,
+    /// Reconciled causal notes in deterministic order.
+    pub notes: Vec<ReconciledNote>,
+}
+
 /// In-memory causal graph built from `refs/notes/cause` and reconciled against `HEAD`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CausalGraph {

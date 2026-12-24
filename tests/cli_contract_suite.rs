@@ -1,0 +1,459 @@
+//! CLI contract tests for agents: `schema_version` envelopes, compact auto-JSON on non-TTY,
+//! `--text` override, exit-code taxonomy (0/1/3), and structured JSON error envelopes.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use git_cause::error::{CauseError, Result};
+use git_cause::notes::NotesListReport;
+use git_cause::query::{BlameCauseReport, FileHistoryReport};
+use git_cause::ranking::CauseReport;
+use git_cause::types::{CommitId, Confidence, REPORT_SCHEMA_VERSION};
+use serde_json::Value;
+use tempfile::TempDir;
+
+struct TestRepo {
+    dir: TempDir,
+    next_timestamp: i64,
+}
+
+impl TestRepo {
+    fn new() -> Result<Self> {
+        let dir = TempDir::new()?;
+        let repo = Self {
+            dir,
+            next_timestamp: 1_700_000_000,
+        };
+        repo.git(&["init", "-b", "main"])?;
+        repo.git(&["config", "user.name", "Test Author"])?;
+        repo.git(&["config", "user.email", "test@example.com"])?;
+        repo.git(&["config", "commit.gpgsign", "false"])?;
+        Ok(repo)
+    }
+
+    fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn git(&self, args: &[&str]) -> Result<String> {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(args)
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: args.iter().map(|s| (*s).to_owned()).collect(),
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    }
+
+    fn write_file(&self, rel: &str, content: &str) -> Result<()> {
+        let full = self.dir.path().join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(full, content)?;
+        Ok(())
+    }
+
+    fn commit(&mut self, message: &str) -> Result<CommitId> {
+        self.git(&["add", "-A"])?;
+        let ts = format!("{} +0000", self.next_timestamp);
+        self.next_timestamp += 60;
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .env("GIT_AUTHOR_DATE", &ts)
+            .env("GIT_COMMITTER_DATE", &ts)
+            .env("GIT_AUTHOR_NAME", "Test Author")
+            .env("GIT_AUTHOR_EMAIL", "test@example.com")
+            .env("GIT_COMMITTER_NAME", "Test Author")
+            .env("GIT_COMMITTER_EMAIL", "test@example.com")
+            .args(["commit", "-q", "-m", message])
+            .output()?;
+        if !output.status.success() {
+            return Err(CauseError::GitCommandFailed {
+                args: vec!["commit".to_owned(), message.to_owned()],
+                status: output.status.code(),
+                stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            });
+        }
+        CommitId::parse(&self.git(&["rev-parse", "HEAD"])?)
+    }
+}
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_git-cause")
+}
+
+struct Built {
+    repo: TestRepo,
+    bug: CommitId,
+    fix: CommitId,
+}
+
+fn build_bug_fix_repo() -> Result<Built> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/a.rs", "pub fn a() -> i32 {\n    1\n}\n")?;
+    let _init = repo.commit("init")?;
+    repo.write_file("src/a.rs", "pub fn a() -> i32 {\n    9\n}\n")?;
+    let bug = repo.commit("change a to 9")?;
+    repo.write_file("src/a.rs", "pub fn a() -> i32 {\n    1\n}\n")?;
+    let fix = repo.commit("restore a to 1")?;
+    Ok(Built { repo, bug, fix })
+}
+
+#[test]
+fn schema_and_capabilities_documents_are_machine_readable() -> Result<()> {
+    let schema_out = Command::new(bin()).args(["schema", "--json"]).output()?;
+    assert!(schema_out.status.success());
+    let schema: Value = serde_json::from_slice(&schema_out.stdout)?;
+    assert_eq!(
+        schema.get("schema_version"),
+        Some(&Value::from(REPORT_SCHEMA_VERSION))
+    );
+    assert_eq!(
+        schema
+            .get("exit_codes")
+            .and_then(|v| v.get("3"))
+            .and_then(Value::as_str),
+        Some("abstain_or_no_result")
+    );
+    assert!(
+        schema
+            .get("commands")
+            .and_then(|v| v.get("blame"))
+            .and_then(|v| v.get("aliases"))
+            .is_some()
+    );
+    // --json emits compact single-line JSON even when captured (non-TTY).
+    let text = String::from_utf8_lossy(&schema_out.stdout);
+    assert_eq!(text.trim().lines().count(), 1);
+
+    // Default (no flags, even when piped) stays human-readable: pretty multi-line text.
+    let schema_default = Command::new(bin()).arg("schema").output()?;
+    assert!(schema_default.status.success());
+    let pretty = String::from_utf8_lossy(&schema_default.stdout);
+    assert!(pretty.trim().lines().count() > 1);
+    let _: Value = serde_json::from_str(&pretty)?;
+
+    // --agent opts into compact single-line JSON.
+    let schema_agent = Command::new(bin()).args(["schema", "--agent"]).output()?;
+    assert!(schema_agent.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&schema_agent.stdout)
+            .trim()
+            .lines()
+            .count(),
+        1
+    );
+    let agent_val: Value = serde_json::from_slice(&schema_agent.stdout)?;
+    assert_eq!(
+        agent_val.get("schema_version"),
+        Some(&Value::from(REPORT_SCHEMA_VERSION))
+    );
+
+    // GIT_CAUSE_FORMAT=auto opts into compact JSON only when stdout is not a TTY.
+    let schema_env = Command::new(bin())
+        .arg("schema")
+        .env("GIT_CAUSE_FORMAT", "auto")
+        .output()?;
+    assert!(schema_env.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&schema_env.stdout)
+            .trim()
+            .lines()
+            .count(),
+        1
+    );
+    let _: Value = serde_json::from_slice(&schema_env.stdout)?;
+
+    // --text wins over --agent.
+    let schema_text = Command::new(bin())
+        .args(["schema", "--agent", "--text"])
+        .output()?;
+    assert!(schema_text.status.success());
+    assert!(
+        String::from_utf8_lossy(&schema_text.stdout)
+            .trim()
+            .lines()
+            .count()
+            > 1
+    );
+
+    let caps_out = Command::new(bin())
+        .args(["capabilities", "--json"])
+        .output()?;
+    assert!(caps_out.status.success());
+    let caps: Value = serde_json::from_slice(&caps_out.stdout)?;
+    assert_eq!(
+        caps.get("schema_version"),
+        Some(&Value::from(REPORT_SCHEMA_VERSION))
+    );
+    assert!(
+        caps.get("git_version")
+            .and_then(Value::as_str)
+            .is_some_and(|v| v.starts_with("git version"))
+    );
+    assert!(
+        caps.get("llm_keys_set")
+            .and_then(|v| v.get("ANTHROPIC_API_KEY"))
+            .is_some_and(Value::is_boolean)
+    );
+    assert!(caps.get("languages").and_then(Value::as_array).is_some());
+    Ok(())
+}
+
+#[test]
+fn json_reports_carry_schema_version_and_are_compact() -> Result<()> {
+    let built = build_bug_fix_repo()?;
+    let repo = built.repo.path();
+
+    let analyze = Command::new(bin())
+        .args(["analyze", built.fix.as_str(), "--repo"])
+        .arg(repo)
+        .args(["--save-note", "--json"])
+        .output()?;
+    assert!(analyze.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&analyze.stdout)
+            .trim()
+            .lines()
+            .count(),
+        1
+    );
+    let report: CauseReport = serde_json::from_slice(&analyze.stdout)?;
+    assert_eq!(report.schema_version, REPORT_SCHEMA_VERSION);
+    assert_eq!(
+        report.candidates.first().map(|c| &c.commit),
+        Some(&built.bug)
+    );
+
+    let blame = Command::new(bin())
+        .args(["blame", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert!(blame.status.success());
+    let blame_report: BlameCauseReport = serde_json::from_slice(&blame.stdout)?;
+    assert_eq!(blame_report.schema_version, REPORT_SCHEMA_VERSION);
+    assert_eq!(blame_report.defect_commit, Some(built.bug.clone()));
+
+    let history = Command::new(bin())
+        .args(["history", "src/a.rs", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert!(history.status.success());
+    let history_report: FileHistoryReport = serde_json::from_slice(&history.stdout)?;
+    assert_eq!(history_report.schema_version, REPORT_SCHEMA_VERSION);
+    assert_eq!(history_report.entries.len(), 1);
+
+    let notes = Command::new(bin())
+        .args(["notes", "list", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert!(notes.status.success());
+    let notes_report: NotesListReport = serde_json::from_slice(&notes.stdout)?;
+    assert_eq!(notes_report.schema_version, REPORT_SCHEMA_VERSION);
+    assert_eq!(notes_report.notes.len(), 1);
+    Ok(())
+}
+
+fn save_note(built: &Built) -> Result<()> {
+    let out = Command::new(bin())
+        .args(["analyze", built.fix.as_str(), "--repo"])
+        .arg(built.repo.path())
+        .args(["--save-note", "--json"])
+        .output()?;
+    assert!(out.status.success());
+    Ok(())
+}
+
+#[test]
+fn piped_default_stays_text_and_agent_flag_selects_json() -> Result<()> {
+    let built = build_bug_fix_repo()?;
+    save_note(&built)?;
+    let repo = built.repo.path();
+
+    // Default when piped (no flags): unchanged human-readable text.
+    let default_blame = Command::new(bin())
+        .args(["blame", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .output()?;
+    assert!(default_blame.status.success());
+    let text = String::from_utf8_lossy(&default_blame.stdout);
+    assert!(text.contains("Location   : src/a.rs:2"), "got: {text}");
+
+    // --agent opts into compact JSON without --json.
+    let agent_blame = Command::new(bin())
+        .args(["blame", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .arg("--agent")
+        .output()?;
+    assert!(agent_blame.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&agent_blame.stdout)
+            .trim()
+            .lines()
+            .count(),
+        1
+    );
+    let report: BlameCauseReport = serde_json::from_slice(&agent_blame.stdout)?;
+    assert_eq!(report.line_commit, built.fix);
+
+    // GIT_CAUSE_FORMAT=auto + non-TTY likewise yields JSON.
+    let env_blame = Command::new(bin())
+        .args(["blame", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .env("GIT_CAUSE_FORMAT", "auto")
+        .output()?;
+    assert!(env_blame.status.success());
+    let report: BlameCauseReport = serde_json::from_slice(&env_blame.stdout)?;
+    assert_eq!(report.defect_commit, Some(built.bug.clone()));
+
+    // --text overrides --agent.
+    let text_blame = Command::new(bin())
+        .args(["blame", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .args(["--agent", "--text"])
+        .output()?;
+    assert!(text_blame.status.success());
+    assert!(String::from_utf8_lossy(&text_blame.stdout).contains("Location   : src/a.rs:2"));
+    Ok(())
+}
+
+#[test]
+fn exit_code_3_marks_abstain_and_missing_results() -> Result<()> {
+    // Root commit has no parent diff -> RootCommit abstain -> exit 3 with valid JSON.
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/c.rs", "pub fn c() -> i32 {\n    1\n}\n")?;
+    let root = repo.commit("init")?;
+    repo.write_file(
+        "src/c.rs",
+        "// only a comment\npub fn c() -> i32 {\n    1\n}\n",
+    )?;
+    let _comment_fix = repo.commit("add comment")?;
+
+    let abstain = Command::new(bin())
+        .args(["analyze", root.as_str(), "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert_eq!(abstain.status.code(), Some(3));
+    let report: CauseReport = serde_json::from_slice(&abstain.stdout)?;
+    assert_eq!(report.confidence, Confidence::Abstain);
+
+    let no_note = Command::new(bin())
+        .args(["notes", "show", "HEAD", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert_eq!(no_note.status.code(), Some(3));
+    assert_eq!(String::from_utf8_lossy(&no_note.stdout).trim(), "null");
+
+    let empty_list = Command::new(bin())
+        .args(["notes", "list", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert_eq!(empty_list.status.code(), Some(3));
+    let list: NotesListReport = serde_json::from_slice(&empty_list.stdout)?;
+    assert_eq!(list.notes.len(), 0);
+
+    let empty_history = Command::new(bin())
+        .args(["history", "src/c.rs", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert_eq!(empty_history.status.code(), Some(3));
+
+    let unattributed_blame = Command::new(bin())
+        .args(["blame", "src/c.rs:2", "--repo"])
+        .arg(repo.path())
+        .arg("--json")
+        .output()?;
+    assert_eq!(unattributed_blame.status.code(), Some(3));
+    Ok(())
+}
+
+#[test]
+fn errors_use_structured_json_envelope_in_json_mode() -> Result<()> {
+    let built = build_bug_fix_repo()?;
+    let repo = built.repo.path();
+
+    let bad_rev = Command::new(bin())
+        .args(["analyze", "definitely-not-a-rev", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert_eq!(bad_rev.status.code(), Some(1));
+    let envelope: Value = serde_json::from_slice(&bad_rev.stderr)?;
+    let err = envelope
+        .get("error")
+        .ok_or_else(|| CauseError::ParseError {
+            context: "error envelope",
+            detail: "missing 'error' object".to_owned(),
+        })?;
+    assert_eq!(
+        err.get("code").and_then(Value::as_str),
+        Some("git_command_failed")
+    );
+    assert!(err.get("message").and_then(Value::as_str).is_some());
+    assert!(err.get("hint").is_some());
+
+    let bad_spec = Command::new(bin())
+        .args(["blame", "src/a.rs:notanumber", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert_eq!(bad_spec.status.code(), Some(1));
+    let envelope: Value = serde_json::from_slice(&bad_spec.stderr)?;
+    assert_eq!(
+        envelope
+            .get("error")
+            .and_then(|e| e.get("code"))
+            .and_then(Value::as_str),
+        Some("parse_error")
+    );
+    Ok(())
+}
+
+#[test]
+fn why_alias_quiet_flag_and_saved_note_confirmation() -> Result<()> {
+    let built = build_bug_fix_repo()?;
+    save_note(&built)?;
+    let repo = built.repo.path();
+
+    let why = Command::new(bin())
+        .args(["why", "src/a.rs:2", "--repo"])
+        .arg(repo)
+        .arg("--json")
+        .output()?;
+    assert!(why.status.success());
+    let report: BlameCauseReport = serde_json::from_slice(&why.stdout)?;
+    assert_eq!(report.line_commit, built.fix);
+
+    let loud = Command::new(bin())
+        .args(["analyze", built.fix.as_str(), "--repo"])
+        .arg(repo)
+        .args(["--save-note", "--text"])
+        .output()?;
+    assert!(loud.status.success());
+    assert!(String::from_utf8_lossy(&loud.stdout).contains("Saved note : refs/notes/cause"));
+
+    let quiet = Command::new(bin())
+        .args(["analyze", built.fix.as_str(), "--repo"])
+        .arg(repo)
+        .args(["--save-note", "--text", "--quiet"])
+        .output()?;
+    assert!(quiet.status.success());
+    assert!(!String::from_utf8_lossy(&quiet.stdout).contains("Saved note :"));
+    Ok(())
+}

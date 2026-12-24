@@ -7,10 +7,10 @@ use crate::bisect::BisectOutcome;
 use crate::candidates::{EvidenceItem, EvidenceKind};
 use crate::error::Result;
 use crate::eval::{CaseOutcome, EvalReport};
-use crate::notes::{CausalNote, NoteResolution, ReconciledNote};
+use crate::notes::{CausalNote, NoteResolution, NotesListReport, ReconciledNote};
 use crate::query::{BlameCauseReport, BlameCauseSource, FileHistoryReport};
 use crate::ranking::{CandidateVerification, CauseReport};
-use crate::types::{AbstainReason, Confidence, SymbolInfo};
+use crate::types::{AbstainReason, Confidence, REPORT_SCHEMA_VERSION, SymbolInfo};
 use crate::verify::{RevertVerdict, VerificationReport, VerificationStatus};
 
 /// Writes a [`CauseReport`] in human-readable terminal format or JSON.
@@ -26,8 +26,7 @@ pub fn write_cause_report(
     json: bool,
 ) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, report)?;
-        writeln!(out)?;
+        write_json(out, report)?;
         return Ok(());
     }
 
@@ -132,8 +131,7 @@ pub fn write_cause_report(
 /// Returns I/O or JSON serialization errors.
 pub fn write_eval_report(out: &mut impl Write, report: &EvalReport, json: bool) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, report)?;
-        writeln!(out)?;
+        write_json(out, report)?;
         return Ok(());
     }
 
@@ -222,8 +220,7 @@ pub fn write_eval_report(out: &mut impl Write, report: &EvalReport, json: bool) 
 /// Returns I/O or JSON serialization errors.
 pub fn write_symbols(out: &mut impl Write, symbols: &[SymbolInfo], json: bool) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, symbols)?;
-        writeln!(out)?;
+        write_json(out, &symbols)?;
         return Ok(());
     }
     if symbols.is_empty() {
@@ -334,8 +331,7 @@ pub fn write_blame_cause_report(
     json: bool,
 ) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, report)?;
-        writeln!(out)?;
+        write_json(out, report)?;
         return Ok(());
     }
     writeln!(out, "Location   : {}:{}", report.path, report.line)?;
@@ -394,8 +390,7 @@ pub fn write_file_history_report(
     json: bool,
 ) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, report)?;
-        writeln!(out)?;
+        write_json(out, report)?;
         return Ok(());
     }
     writeln!(
@@ -451,8 +446,11 @@ pub fn write_file_history_report(
 /// Returns I/O or JSON serialization errors.
 pub fn write_notes_list(out: &mut impl Write, notes: &[ReconciledNote], json: bool) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, notes)?;
-        writeln!(out)?;
+        let report = NotesListReport {
+            schema_version: REPORT_SCHEMA_VERSION,
+            notes: notes.to_vec(),
+        };
+        write_json(out, &report)?;
         return Ok(());
     }
     if notes.is_empty() {
@@ -489,8 +487,7 @@ pub fn write_notes_list(out: &mut impl Write, notes: &[ReconciledNote], json: bo
 /// Returns I/O or JSON serialization errors.
 pub fn write_note_show(out: &mut impl Write, note: Option<&CausalNote>, json: bool) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, &note)?;
-        writeln!(out)?;
+        write_json(out, &note)?;
         return Ok(());
     }
     let Some(n) = note else {
@@ -513,8 +510,7 @@ pub fn write_verification_report(
     json: bool,
 ) -> Result<()> {
     if json {
-        serde_json::to_writer_pretty(&mut *out, report)?;
-        writeln!(out)?;
+        write_json(out, report)?;
         return Ok(());
     }
     writeln!(out, "Bad commit : {}", report.bad_commit.short())?;
@@ -612,4 +608,11 @@ const fn format_revert_verdict(verdict: RevertVerdict) -> &'static str {
         RevertVerdict::Untestable => "untestable (skip/timeout)",
         RevertVerdict::RootCommit => "root commit (cannot revert)",
     }
+}
+
+/// Writes a compact single-line JSON document followed by a newline.
+fn write_json<T: serde::Serialize>(out: &mut impl Write, value: &T) -> Result<()> {
+    serde_json::to_writer(&mut *out, value)?;
+    writeln!(out)?;
+    Ok(())
 }
