@@ -11,13 +11,15 @@ use crate::adjudicate::{
     resolve_provider_and_key,
 };
 use crate::candidates::CandidateConfig;
+use crate::check::{FailThreshold, check_diff_risk};
 use crate::error::{CauseError, Result};
 use crate::eval::{evaluate_benchmark, load_manifest, mine_benchmark_cases_filtered};
 use crate::git::{CachingGit, CliGit, GitRepo};
 use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
 use crate::output::{
-    write_blame_cause_report, write_cause_report, write_eval_report, write_file_history_report,
-    write_note_show, write_notes_list, write_symbols, write_verification_report,
+    write_blame_cause_report, write_cause_report, write_check_report, write_eval_report,
+    write_file_history_report, write_note_show, write_notes_list, write_symbols,
+    write_verification_report,
 };
 use crate::query::{blame_line_cause, file_causal_history};
 use crate::ranking::{analyze_commit, apply_adjudication, apply_verification};
@@ -34,6 +36,7 @@ Examples:
   git-cause blame src/lib.rs:42                     # line came from X, defect by Y
   git-cause why src/lib.rs:42 --trace               # alias of blame with live Stage 1 trace
   git-cause history src/lib.rs                      # causal links + defect hotspots
+  git-cause check main...HEAD --fail-on medium      # PR/CI regression-risk diff check
   git-cause notes list                              # reconciled refs/notes/cause entries
   git-cause schema --json                           # machine-readable CLI contract
   git-cause capabilities --json                     # runtime capabilities (no secret values)
@@ -41,7 +44,7 @@ Examples:
 Output defaults to human-readable text. Pass --json (compact single-line JSON), or --agent
 (compact JSON for every subcommand), or set GIT_CAUSE_FORMAT=auto to emit compact JSON only
 when stdout is not a TTY. --text overrides --agent/GIT_CAUSE_FORMAT=auto.
-Exit codes: 0 ok, 1 runtime error, 2 usage error, 3 abstain/no result.";
+Exit codes: 0 ok, 1 runtime error, 2 usage error, 3 abstain/no result, 4 risk threshold exceeded.";
 
 /// Deterministic causal attribution over git history.
 #[derive(Debug, Parser)]
@@ -80,6 +83,7 @@ impl Cli {
         match &mut self.command {
             Commands::Analyze(args) => args.json = true,
             Commands::Blame { json, .. }
+            | Commands::Check { json, .. }
             | Commands::History { json, .. }
             | Commands::Verify { json, .. }
             | Commands::Bench { json, .. }
@@ -98,6 +102,7 @@ impl Cli {
         match &self.command {
             Commands::Analyze(args) => args.json,
             Commands::Blame { json, .. }
+            | Commands::Check { json, .. }
             | Commands::History { json, .. }
             | Commands::Verify { json, .. }
             | Commands::Bench { json, .. }
@@ -129,6 +134,25 @@ enum Commands {
         /// Run live Stage 1 analysis when no cached note exists for the line commit.
         #[arg(long)]
         trace: bool,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Flag diff hunks touching prior bug-fix commits or causal hotspots (alias: risk).
+    #[command(alias = "risk")]
+    Check {
+        /// Diff range (`A..B`, `A...B` merge-base, or single `<rev>`).
+        #[arg(default_value = "HEAD~1..HEAD")]
+        range: String,
+        /// Path inside the target git repository.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Run live Stage 1 analysis on unrecorded fix commits to populate `traced_cause`.
+        #[arg(long)]
+        trace: bool,
+        /// Exit with code `4` when overall risk meets or exceeds this threshold.
+        #[arg(long, value_enum)]
+        fail_on: Option<FailThreshold>,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -416,6 +440,19 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             let report = blame_line_cause(&git, &rev, &target, trace, &config)?;
             write_blame_cause_report(out, &report, json)?;
             Ok(if report.defect_commit.is_none() { 3 } else { 0 })
+        }
+        Commands::Check {
+            range,
+            repo,
+            trace,
+            fail_on,
+            json,
+        } => {
+            let git = CachingGit::new(CliGit::discover(&repo)?);
+            let report = check_diff_risk(&git, &range, trace, &config)?;
+            write_check_report(out, &report, json)?;
+            let exceeded = fail_on.is_some_and(|t| report.overall_risk >= t.into_risk_level());
+            Ok(if exceeded { 4 } else { 0 })
         }
         Commands::History {
             file,

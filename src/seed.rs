@@ -218,7 +218,7 @@ pub fn extract_seeds(
     })
 }
 
-fn is_primary_source_change(file: &FileDiff) -> bool {
+pub(crate) fn is_primary_source_change(file: &FileDiff) -> bool {
     if file.is_binary || file.hunks.is_empty() {
         return false;
     }

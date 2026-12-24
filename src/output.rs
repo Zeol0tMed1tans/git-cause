@@ -5,6 +5,7 @@ use std::io::Write;
 use crate::adjudicate::{AdjudicationReport, LlmVerdict};
 use crate::bisect::BisectOutcome;
 use crate::candidates::{EvidenceItem, EvidenceKind};
+use crate::check::{CheckReport, RiskSignal};
 use crate::error::Result;
 use crate::eval::{CaseOutcome, EvalReport};
 use crate::notes::{CausalNote, NoteResolution, NotesListReport, ReconciledNote};
@@ -628,6 +629,107 @@ const fn format_revert_verdict(verdict: RevertVerdict) -> &'static str {
         RevertVerdict::Conflict => "revert conflict",
         RevertVerdict::Untestable => "untestable (skip/timeout)",
         RevertVerdict::RootCommit => "root commit (cannot revert)",
+    }
+}
+
+/// Writes a [`CheckReport`] produced by `git-cause check` / `risk`.
+///
+/// # Errors
+///
+/// Returns I/O or JSON serialization errors.
+pub fn write_check_report(out: &mut impl Write, report: &CheckReport, json: bool) -> Result<()> {
+    if json {
+        write_json(out, report)?;
+        return Ok(());
+    }
+    writeln!(
+        out,
+        "Diff range : {}..{}",
+        report.base_commit.short(),
+        report.head_commit.short()
+    )?;
+    writeln!(
+        out,
+        "Risk       : {} (score {}) — {} file(s), {} hunk(s) checked",
+        report.overall_risk.as_str(),
+        report.risk_score,
+        report.files_checked,
+        report.hunks_checked
+    )?;
+    for warn in &report.warnings {
+        writeln!(out, "Warning    : {warn}")?;
+    }
+    if report.findings.is_empty() {
+        writeln!(out, "No regression-history risk signals found.")?;
+        return Ok(());
+    }
+    writeln!(out, "\nFindings:")?;
+    for finding in &report.findings {
+        let sym = finding
+            .symbol
+            .as_deref()
+            .map_or_else(String::new, |s| format!(" ({s})"));
+        writeln!(
+            out,
+            "  [{}] {}:{} score {}{sym}",
+            finding.risk.as_str().to_ascii_uppercase(),
+            finding.path,
+            finding.lines,
+            finding.score
+        )?;
+        for sig in &finding.signals {
+            writeln!(out, "    - {}", format_risk_signal(sig))?;
+        }
+    }
+    Ok(())
+}
+
+fn format_risk_signal(signal: &RiskSignal) -> String {
+    match signal {
+        RiskSignal::PriorFixLine {
+            fix_commit,
+            fix_subject,
+            original_cause,
+            rationale,
+        } => {
+            let cause_note = original_cause
+                .as_ref()
+                .map_or_else(String::new, |c| format!(" (cause {})", c.short()));
+            let why = rationale
+                .as_deref()
+                .map_or_else(String::new, |r| format!(" — {r}"));
+            format!(
+                "touches prior fix {} {fix_subject}{cause_note}{why}",
+                fix_commit.short()
+            )
+        }
+        RiskSignal::KnownDefectOrigin {
+            cause_commit,
+            cause_subject,
+            recorded_fixes,
+        } => format!(
+            "touches known defect origin {} {cause_subject} ({} fix note(s))",
+            cause_commit.short(),
+            recorded_fixes.len()
+        ),
+        RiskSignal::HotspotSymbol {
+            symbol,
+            defect_count,
+            ..
+        } => format!("hotspot symbol {symbol} ({defect_count} prior fix(es))"),
+        RiskSignal::UnrecordedFixCommitTouch {
+            fix_commit,
+            fix_subject,
+            traced_cause,
+        } => {
+            let traced = traced_cause
+                .as_ref()
+                .map_or_else(String::new, |c| format!(" (traced cause {})", c.short()));
+            format!(
+                "touches unrecorded fix {} {fix_subject}{traced}",
+                fix_commit.short()
+            )
+        }
     }
 }
 

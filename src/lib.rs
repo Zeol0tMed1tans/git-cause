@@ -8,6 +8,7 @@ pub mod adjudicate;
 pub mod baseline;
 pub mod bisect;
 pub mod candidates;
+pub mod check;
 pub mod cli;
 pub mod diff;
 pub mod error;

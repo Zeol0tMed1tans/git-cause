@@ -30,7 +30,8 @@ pub fn schema_document() -> Value {
             "0": "ok",
             "1": "runtime_error",
             "2": "usage_error",
-            "3": "abstain_or_no_result"
+            "3": "abstain_or_no_result",
+            "4": "risk_threshold_exceeded"
         },
         "error_envelope": {
             "stream": "stderr",
@@ -61,6 +62,12 @@ pub fn schema_document() -> Value {
                 "exit_codes": [0, 1, 3],
                 "no_result_when": "defect_commit == null",
                 "key_fields": ["schema_version", "path", "line", "line_commit", "substantive_commit", "defect_commit", "causal_chain", "source", "warnings"]
+            },
+            "check": {
+                "aliases": ["risk"],
+                "json_report": "CheckReport",
+                "exit_codes": [0, 1, 4],
+                "key_fields": ["schema_version", "base_commit", "head_commit", "overall_risk", "risk_score", "files_checked", "hunks_checked", "findings", "warnings"]
             },
             "history": {
                 "json_report": "FileHistoryReport",

@@ -63,6 +63,13 @@ pub trait GitRepo {
     /// Returns an error if git exits with an unexpected status.
     fn is_ancestor(&self, ancestor: &CommitId, descendant: &CommitId) -> Result<bool>;
 
+    /// Returns the best common ancestor (merge base) of `first` and `second`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if git fails or finds no merge base.
+    fn merge_base(&self, first: &CommitId, second: &CommitId) -> Result<CommitId>;
+
     /// Returns unified-zero diff text between `base` and `head` with rename/copy detection.
     ///
     /// # Errors
@@ -386,6 +393,15 @@ impl GitRepo for CliGit {
                 stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
             }),
         }
+    }
+
+    fn merge_base(&self, first: &CommitId, second: &CommitId) -> Result<CommitId> {
+        let out = self.run_utf8(&[
+            "merge-base".to_owned(),
+            first.as_str().to_owned(),
+            second.as_str().to_owned(),
+        ])?;
+        CommitId::parse(&out)
     }
 
     fn diff_unified_zero(&self, base: &CommitId, head: &CommitId) -> Result<String> {
@@ -938,6 +954,10 @@ impl<G: GitRepo> GitRepo for CachingGit<G> {
 
     fn is_ancestor(&self, ancestor: &CommitId, descendant: &CommitId) -> Result<bool> {
         self.inner.is_ancestor(ancestor, descendant)
+    }
+
+    fn merge_base(&self, first: &CommitId, second: &CommitId) -> Result<CommitId> {
+        self.inner.merge_base(first, second)
     }
 
     fn diff_unified_zero(&self, base: &CommitId, head: &CommitId) -> Result<String> {

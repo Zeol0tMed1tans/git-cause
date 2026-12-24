@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use git_cause::check::{CheckReport, RiskLevel, RiskSignal};
 use git_cause::error::{CauseError, Result};
 use git_cause::notes::NotesListReport;
 use git_cause::query::{BlameCauseReport, FileHistoryReport};
@@ -524,5 +525,81 @@ fn usage_errors_emit_exit_2_and_json_envelope_when_requested() -> Result<()> {
             .and_then(Value::as_str),
         Some("usage_error")
     );
+    Ok(())
+}
+
+#[test]
+fn check_and_risk_flag_notes_unrecorded_fixes_and_exit_4() -> Result<()> {
+    // 1. Clean diff with no notes and no fix commits exits 0 even with --fail-on low.
+    let mut clean_repo = TestRepo::new()?;
+    clean_repo.write_file("src/clean.rs", "pub fn ok() -> i32 {\n    1\n}\n")?;
+    let _c1 = clean_repo.commit("init clean module")?;
+    clean_repo.write_file("src/clean.rs", "pub fn ok() -> i32 {\n    2\n}\n")?;
+    let _c2 = clean_repo.commit("feat: update constant")?;
+
+    let clean = Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(clean_repo.path())
+        .args(["--fail-on", "low", "--agent"])
+        .output()?;
+    assert_eq!(clean.status.code(), Some(0));
+    let clean_report: CheckReport = serde_json::from_slice(&clean.stdout)?;
+    assert_eq!(clean_report.overall_risk, RiskLevel::None);
+    assert_eq!(clean_report.findings, vec![]);
+
+    // 2. Recorded note on prior fix commit flags PriorFixLine and triggers exit 4.
+    let mut built = build_bug_fix_repo()?;
+    save_note(&built)?;
+    built
+        .repo
+        .write_file("src/a.rs", "pub fn a() -> i32 {\n    42\n}\n")?;
+    let _followup = built.repo.commit("refactor: adjust return value")?;
+
+    let noted_ok = Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(built.repo.path())
+        .arg("--agent")
+        .output()?;
+    assert_eq!(noted_ok.status.code(), Some(0));
+    let noted_report: CheckReport = serde_json::from_slice(&noted_ok.stdout)?;
+    assert!(noted_report.overall_risk >= RiskLevel::Medium);
+    assert!(noted_report.findings.iter().any(|f| {
+        f.signals.iter().any(|s| {
+            matches!(s, RiskSignal::PriorFixLine { fix_commit, original_cause, .. }
+                if fix_commit == &built.fix && original_cause.as_ref() == Some(&built.bug))
+        })
+    }));
+
+    let noted_fail = Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(built.repo.path())
+        .args(["--fail-on", "medium", "--agent"])
+        .output()?;
+    assert_eq!(noted_fail.status.code(), Some(4));
+
+    // 3. Zero-notes repo touching an unrecorded `fix:` commit flags it and --trace fills cause.
+    let mut unnoted = TestRepo::new()?;
+    unnoted.write_file("src/calc.rs", "pub fn calc() -> i32 {\n    10\n}\n")?;
+    let _u_init = unnoted.commit("init calc")?;
+    unnoted.write_file("src/calc.rs", "pub fn calc() -> i32 {\n    0\n}\n")?;
+    let u_bug = unnoted.commit("change calc default")?;
+    unnoted.write_file("src/calc.rs", "pub fn calc() -> i32 {\n    10\n}\n")?;
+    let u_fix = unnoted.commit("fix: restore calc default")?;
+    unnoted.write_file("src/calc.rs", "pub fn calc() -> i32 {\n    20\n}\n")?;
+    let _u_pr = unnoted.commit("refactor: tune calc")?;
+
+    let unnoted_out = Command::new(bin())
+        .args(["risk", "HEAD~1..HEAD", "--repo"])
+        .arg(unnoted.path())
+        .args(["--trace", "--fail-on", "low", "--agent"])
+        .output()?;
+    assert_eq!(unnoted_out.status.code(), Some(4));
+    let unnoted_report: CheckReport = serde_json::from_slice(&unnoted_out.stdout)?;
+    assert!(unnoted_report.findings.iter().any(|f| {
+        f.signals.iter().any(|s| {
+            matches!(s, RiskSignal::UnrecordedFixCommitTouch { fix_commit, traced_cause, .. }
+                if fix_commit == &u_fix && traced_cause.as_ref() == Some(&u_bug))
+        })
+    }));
     Ok(())
 }
