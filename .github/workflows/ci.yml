@@ -34,4 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # Tests exercise POSIX repro commands via `sh -c` (with `grep`), so run them
+      # through Git Bash on Windows where both `sh` and `grep` are on PATH.
       - run: cargo test --locked
+        shell: bash

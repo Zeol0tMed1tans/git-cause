@@ -24,7 +24,8 @@ use crate::symbols::{
     resolve_language,
 };
 use crate::types::{
-    CommitId, Confidence, LineNumber, LineRange, RepoPath, SymbolInfo, report_schema_version,
+    CommitId, Confidence, Language, LineNumber, LineRange, RepoPath, SymbolInfo,
+    report_schema_version,
 };
 
 const DEFAULT_GRAPH_SCAN: usize = 500;
@@ -39,7 +40,7 @@ pub enum RiskLevel {
     Low,
     /// Medium signal (e.g. known defect origin or hotspot symbol).
     Medium,
-    /// High signal (e.g. directly editing lines of a prior recorded fix or stacked signals).
+    /// High signal (e.g. stacked independent signals, such as a prior fix line inside a hotspot symbol).
     High,
 }
 
@@ -234,6 +235,7 @@ pub fn check_diff_risk(
         trace_uncached,
         config,
         trace_cache: BTreeMap::new(),
+        peel_cache: BTreeMap::new(),
     };
     let mut files_checked = 0usize;
     let mut hunks_checked = 0usize;
@@ -285,6 +287,10 @@ struct CheckContext<'a, G: GitRepo> {
     trace_uncached: bool,
     config: &'a CandidateConfig,
     trace_cache: BTreeMap<CommitId, Option<CommitId>>,
+    /// Per-`(commit, path)` cosmetic-peel step: `Some((parent, language))` when the change is
+    /// AST-cosmetic, `None` when it is not (or cannot be peeled). Avoids re-parsing the same
+    /// blobs for every blamed line in a hunk.
+    peel_cache: BTreeMap<(CommitId, RepoPath), Option<(CommitId, Language)>>,
 }
 
 impl<G: GitRepo> CheckContext<'_, G> {
@@ -301,18 +307,84 @@ impl<G: GitRepo> CheckContext<'_, G> {
         self.trace_cache.insert(fix_commit.clone(), cause.clone());
         Ok(cause)
     }
+
+    fn peel_step(
+        &mut self,
+        commit: &CommitId,
+        path: &RepoPath,
+    ) -> Result<Option<(CommitId, Language)>> {
+        let key = (commit.clone(), path.clone());
+        if let Some(cached) = self.peel_cache.get(&key) {
+            return Ok(cached.clone());
+        }
+        let step = {
+            let meta = self.repo.commit_meta(commit)?;
+            match meta.parents.first() {
+                Some(parent) => match (
+                    self.repo.read_blob(parent, path)?,
+                    self.repo.read_blob(commit, path)?,
+                ) {
+                    (Some(before), Some(after)) => match resolve_language(path, &after) {
+                        Some(lang) if is_ast_cosmetic_equivalent(&before, &after, lang)? => {
+                            Some((parent.clone(), lang))
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                },
+                None => None,
+            }
+        };
+        self.peel_cache.insert(key, step.clone());
+        Ok(step)
+    }
+
+    fn peel_blamed_commit(
+        &mut self,
+        start_commit: &CommitId,
+        start_path: &RepoPath,
+        start_line: LineNumber,
+    ) -> Result<CommitId> {
+        let mut commit = start_commit.clone();
+        let mut path = start_path.clone();
+        let mut line = start_line;
+        for _ in 0..self.config.max_cosmetic_peel_depth {
+            let Some((parent, lang)) = self.peel_step(&commit, &path)? else {
+                break;
+            };
+            let (Some(before), Some(after)) = (
+                self.repo.read_blob(&parent, &path)?,
+                self.repo.read_blob(&commit, &path)?,
+            ) else {
+                break;
+            };
+            let Some(mapped) =
+                map_cosmetic_line_range(&before, &after, lang, LineRange::single(line))?
+            else {
+                break;
+            };
+            let next = self.repo.blame_range(&parent, &path, mapped, true, true)?;
+            let Some(first) = next.first() else {
+                break;
+            };
+            commit = first.commit.clone();
+            path = first.orig_path.clone();
+            line = first.orig_line;
+        }
+        Ok(commit)
+    }
 }
 
 fn resolve_check_range(repo: &impl GitRepo, spec: &str) -> Result<Option<(CommitId, CommitId)>> {
     if let Some((left, right)) = spec.split_once("...") {
-        let a = repo.resolve_commit(left)?;
-        let head = repo.resolve_commit(right)?;
+        let a = repo.resolve_commit(default_head(left))?;
+        let head = repo.resolve_commit(default_head(right))?;
         let base = repo.merge_base(&a, &head)?;
         return Ok(Some((base, head)));
     }
     if let Some((left, right)) = spec.split_once("..") {
-        let base = repo.resolve_commit(left)?;
-        let head = repo.resolve_commit(right)?;
+        let base = repo.resolve_commit(default_head(left))?;
+        let head = repo.resolve_commit(default_head(right))?;
         return Ok(Some((base, head)));
     }
     let head = repo.resolve_commit(spec)?;
@@ -321,6 +393,11 @@ fn resolve_check_range(repo: &impl GitRepo, spec: &str) -> Result<Option<(Commit
         return Ok(None);
     };
     Ok(Some((first_parent, head)))
+}
+
+/// Mirrors git range syntax: an omitted side of `A..B` / `A...B` defaults to `HEAD`.
+const fn default_head(side: &str) -> &str {
+    if side.is_empty() { "HEAD" } else { side }
 }
 
 fn build_symbol_hotspots(graph: &CausalGraph) -> BTreeMap<(String, String), Vec<CommitId>> {
@@ -415,13 +492,7 @@ fn check_hunk<G: GitRepo>(
     let blamed = ctx.repo.blame_range(ctx.base, path, range, true, true)?;
     let mut peeled_commits = BTreeSet::new();
     for line in blamed {
-        let substantive = peel_blamed_commit(
-            ctx.repo,
-            &line.commit,
-            &line.orig_path,
-            line.orig_line,
-            ctx.config.max_cosmetic_peel_depth,
-        )?;
+        let substantive = ctx.peel_blamed_commit(&line.commit, &line.orig_path, line.orig_line)?;
         peeled_commits.insert(substantive);
     }
 
@@ -496,48 +567,6 @@ fn classify_blamed_commit<G: GitRepo>(
     Ok(None)
 }
 
-fn peel_blamed_commit(
-    repo: &impl GitRepo,
-    start_commit: &CommitId,
-    start_path: &RepoPath,
-    start_line: LineNumber,
-    max_depth: usize,
-) -> Result<CommitId> {
-    let mut commit = start_commit.clone();
-    let mut path = start_path.clone();
-    let mut line = start_line;
-    for _ in 0..max_depth {
-        let meta = repo.commit_meta(&commit)?;
-        let Some(parent) = meta.parents.first() else {
-            break;
-        };
-        let (Some(before), Some(after)) = (
-            repo.read_blob(parent, &path)?,
-            repo.read_blob(&commit, &path)?,
-        ) else {
-            break;
-        };
-        let Some(lang) = resolve_language(&path, &after) else {
-            break;
-        };
-        if !is_ast_cosmetic_equivalent(&before, &after, lang)? {
-            break;
-        }
-        let Some(mapped) = map_cosmetic_line_range(&before, &after, lang, LineRange::single(line))?
-        else {
-            break;
-        };
-        let next = repo.blame_range(parent, &path, mapped, true, true)?;
-        let Some(first) = next.first() else {
-            break;
-        };
-        commit = first.commit.clone();
-        path = first.orig_path.clone();
-        line = first.orig_line;
-    }
-    Ok(commit)
-}
-
 fn commit_looks_like_fix(meta: &CommitMeta) -> bool {
     let lower = meta.subject.trim().to_ascii_lowercase();
     let conventional_fix = ["fix", "bugfix", "hotfix"].iter().any(|kind| {
@@ -589,8 +618,16 @@ mod tests {
         assert_eq!(RiskLevel::from_score(0.14), RiskLevel::None);
         assert_eq!(RiskLevel::from_score(0.30), RiskLevel::Low);
         assert_eq!(RiskLevel::from_score(0.50), RiskLevel::Medium);
+        // A lone prior-fix-line signal (0.55) is High only once stacked past 0.60.
+        assert_eq!(RiskLevel::from_score(0.55), RiskLevel::Medium);
         assert_eq!(RiskLevel::from_score(0.60), RiskLevel::High);
         assert_eq!(FailThreshold::Medium.into_risk_level(), RiskLevel::Medium);
+        assert_eq!(default_head(""), "HEAD");
+        assert_eq!(default_head("main"), "main");
+        assert_eq!(count_lines(b""), None);
+        assert_eq!(count_lines(b"a\nb\n").map(NonZeroU32::get), Some(2));
+        assert_eq!(count_lines(b"a\nb").map(NonZeroU32::get), Some(2));
+        assert_eq!(count_lines(b"\n").map(NonZeroU32::get), Some(1));
 
         let id = CommitId::parse("1111111111111111111111111111111111111111")?;
         let fix_meta = CommitMeta {

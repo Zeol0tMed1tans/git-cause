@@ -89,7 +89,7 @@ pub fn schema_document() -> Value {
             "bench": {
                 "json_report": "EvalReport",
                 "exit_codes": [0, 1],
-                "key_fields": ["schema_version", "git_cause", "plain_blame", "cases"]
+                "key_fields": ["schema_version", "git_cause", "plain_blame", "cause_wins", "blame_wins", "ties_hit", "ties_miss", "abstain_reasons", "total_elapsed_ms", "cases"]
             },
             "symbols": {
                 "json_report": "SymbolInfo[]",
@@ -155,6 +155,10 @@ mod tests {
             schema.get("exit_codes").and_then(|v| v.get("3")),
             Some(&json!("abstain_or_no_result"))
         );
+        assert_eq!(
+            schema.get("exit_codes").and_then(|v| v.get("4")),
+            Some(&json!("risk_threshold_exceeded"))
+        );
         assert!(
             schema
                 .get("commands")
@@ -180,5 +184,57 @@ mod tests {
                 .is_some_and(Value::is_boolean)
         );
         assert!(caps.get("languages").is_some_and(Value::is_array));
+    }
+
+    #[test]
+    fn schema_bench_key_fields_match_eval_report_struct() -> crate::error::Result<()> {
+        let schema = schema_document();
+        // Every documented key field must exist on the serialized report struct.
+        let bench_fields = schema
+            .get("commands")
+            .and_then(|v| v.get("bench"))
+            .and_then(|v| v.get("key_fields"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        assert_ne!(bench_fields.len(), 0);
+        let empty_metrics = || crate::eval::MethodMetrics {
+            total: 0,
+            top1_hits: 0,
+            top3_hits: 0,
+            top5_hits: 0,
+            mrr: 0.0,
+            abstentions: 0,
+            selective_top1_precision: 0.0,
+            pure_addition_total: 0,
+            pure_addition_top1_hits: 0,
+            avg_candidates: 0.0,
+        };
+        let empty_bench = crate::eval::EvalReport {
+            schema_version: REPORT_SCHEMA_VERSION,
+            git_cause: empty_metrics(),
+            plain_blame: empty_metrics(),
+            cause_wins: 0,
+            blame_wins: 0,
+            ties_hit: 0,
+            ties_miss: 0,
+            abstain_reasons: std::collections::BTreeMap::new(),
+            total_elapsed_ms: 0,
+            cases: Vec::new(),
+        };
+        let bench_value = serde_json::to_value(&empty_bench)?;
+        for field in bench_fields {
+            let Some(name) = field.as_str() else {
+                return Err(crate::error::CauseError::ParseError {
+                    context: "schema",
+                    detail: "bench key_fields must be strings".to_owned(),
+                });
+            };
+            assert!(
+                bench_value.get(name).is_some(),
+                "bench key field {name} missing from EvalReport"
+            );
+        }
+        Ok(())
     }
 }

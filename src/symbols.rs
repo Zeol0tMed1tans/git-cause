@@ -391,14 +391,19 @@ fn collect_symbols(
             && child.kind() == "file_scoped_namespace_declaration"
             && let Some(ns_name) = csharp_namespace_name(child, source)
         {
-            if let Some(span) = node_line_range(child) {
-                let qualified = qualify(scope, &ns_name, lang);
-                out.push(SymbolInfo {
-                    kind: SymbolKind::Module,
-                    name: ns_name.clone(),
-                    qualified_name: qualified,
-                    span,
-                });
+            if let Some(decl_span) = node_line_range(child) {
+                // A file-scoped namespace governs the rest of the file, not just its declaration line.
+                let end = node_line_range(node)
+                    .map_or_else(|| decl_span.end(), |unit| unit.end().max(decl_span.end()));
+                if let Ok(span) = LineRange::new(decl_span.start(), end) {
+                    let qualified = qualify(scope, &ns_name, lang);
+                    out.push(SymbolInfo {
+                        kind: SymbolKind::Module,
+                        name: ns_name.clone(),
+                        qualified_name: qualified,
+                        span,
+                    });
+                }
             }
             scope.push(ns_name);
             continue;
@@ -925,7 +930,7 @@ fn classify_cpp(
             let (raw_name, is_qualified) = cpp_declarator_name(decl, source)?;
             let clean = simplify_cpp_qualified_name(&raw_name);
             let short_name = clean.rsplit("::").next().unwrap_or(&clean).to_owned();
-            let sym_kind = if is_qualified || !scope.is_empty() {
+            let sym_kind = if is_qualified || cpp_function_in_class_body(node) {
                 SymbolKind::Method
             } else {
                 SymbolKind::Function
@@ -935,6 +940,20 @@ fn classify_cpp(
         }
         _ => None,
     }
+}
+
+/// Returns `true` when `node` is lexically inside a class/struct body (not merely a namespace).
+fn cpp_function_in_class_body(node: Node<'_>) -> bool {
+    let mut current = node.parent();
+    while let Some(parent) = current {
+        match parent.kind() {
+            "field_declaration_list" => return true,
+            "namespace_definition" | "translation_unit" => return false,
+            _ => {}
+        }
+        current = parent.parent();
+    }
+    false
 }
 
 fn cpp_declarator_name(node: Node<'_>, source: &[u8]) -> Option<(String, bool)> {
@@ -1388,6 +1407,7 @@ T Cache<T>::get(int key) {
                 context: "test",
                 detail: "missing net::Cache::get".to_owned(),
             })?;
+        assert_eq!(get_sym.kind, SymbolKind::Method);
         // Template declaration line (line 7) is included in span.
         assert_eq!(get_sym.span.start().get(), 7);
 
@@ -1439,6 +1459,49 @@ public class Router {
                 .map(|s| &s.qualified_name)
                 .collect::<Vec<_>>()
         );
+        // File-scoped namespace spans the rest of the file, not just its declaration line.
+        let ns_sym = cs_syms
+            .iter()
+            .find(|s| s.qualified_name == "App.Core")
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing App.Core".to_owned(),
+            })?;
+        assert_eq!(ns_sym.span.start().get(), 1);
+        assert_eq!(ns_sym.span.end().get(), 8);
+        Ok(())
+    }
+
+    #[test]
+    fn classifies_cpp_namespace_functions_and_inline_methods() -> Result<()> {
+        // Free functions inside a namespace are functions; inline class members are methods.
+        let cpp_scope = b"\
+namespace net {
+void helper() {
+}
+class Cache {
+public:
+    void put() {}
+};
+}
+";
+        let scope_syms = extract_symbols(cpp_scope, Language::Cpp)?;
+        let helper = scope_syms
+            .iter()
+            .find(|s| s.qualified_name == "net::helper")
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing net::helper".to_owned(),
+            })?;
+        assert_eq!(helper.kind, SymbolKind::Function);
+        let put = scope_syms
+            .iter()
+            .find(|s| s.qualified_name == "net::Cache::put")
+            .ok_or_else(|| CauseError::ParseError {
+                context: "test",
+                detail: "missing net::Cache::put".to_owned(),
+            })?;
+        assert_eq!(put.kind, SymbolKind::Method);
         Ok(())
     }
 

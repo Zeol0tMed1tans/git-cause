@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use git_cause::check::{CheckReport, RiskLevel, RiskSignal};
+use git_cause::check::{CheckReport, RiskFinding, RiskLevel, RiskSignal};
 use git_cause::error::{CauseError, Result};
 use git_cause::notes::NotesListReport;
 use git_cause::query::{BlameCauseReport, FileHistoryReport};
@@ -601,5 +601,248 @@ fn check_and_risk_flag_notes_unrecorded_fixes_and_exit_4() -> Result<()> {
                 if fix_commit == &u_fix && traced_cause.as_ref() == Some(&u_bug))
         })
     }));
+    Ok(())
+}
+
+fn build_hotspot_note_repo() -> Result<Built> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i32 {\n    1\n}\n\npub fn b() -> i32 {\n    2\n}\n",
+    )?;
+    let _init = repo.commit("init")?;
+    repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i32 {\n    9\n}\n\npub fn b() -> i32 {\n    2\n}\n\npub fn c() -> i32 {\n    0\n}\n",
+    )?;
+    let bug = repo.commit("change a and add c")?;
+    repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i32 {\n    1\n}\n\npub fn b() -> i32 {\n    2\n}\n\npub fn c() -> i32 {\n    0\n}\n",
+    )?;
+    let fix = repo.commit("restore a to 1")?;
+    let built = Built { repo, bug, fix };
+    save_note(&built)?;
+    Ok(built)
+}
+
+fn only_finding(report: &CheckReport) -> Result<&RiskFinding> {
+    assert_eq!(report.findings.len(), 1, "expected exactly one finding");
+    report
+        .findings
+        .first()
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing finding".to_owned(),
+        })
+}
+
+fn only_signal(finding: &RiskFinding) -> Result<&RiskSignal> {
+    assert_eq!(finding.signals.len(), 1, "expected exactly one signal");
+    finding
+        .signals
+        .first()
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing signal".to_owned(),
+        })
+}
+
+fn run_check_agent(repo: &TestRepo, extra: &[&str]) -> Result<std::process::Output> {
+    Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(repo.path())
+        .args(extra)
+        .output()
+        .map_err(CauseError::from)
+}
+
+#[test]
+fn check_signals_cover_hotspot_defect_origin_and_thresholds() -> Result<()> {
+    let mut built = build_hotspot_note_repo()?;
+
+    // 1. Editing the signature line (from `init`) inside hotspot symbol `a` flags only the hotspot.
+    built.repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i64 {\n    1\n}\n\npub fn b() -> i32 {\n    2\n}\n\npub fn c() -> i32 {\n    0\n}\n",
+    )?;
+    let _sig = built.repo.commit("refactor: widen a return type")?;
+    let hotspot = run_check_agent(&built.repo, &["--agent"])?;
+    assert_eq!(hotspot.status.code(), Some(0));
+    let hotspot_report: CheckReport = serde_json::from_slice(&hotspot.stdout)?;
+    assert_eq!(hotspot_report.overall_risk, RiskLevel::Medium);
+    assert_eq!(hotspot_report.files_checked, 1);
+    assert_eq!(hotspot_report.hunks_checked, 1);
+    let hotspot_finding = only_finding(&hotspot_report)?;
+    assert_eq!(hotspot_finding.symbol.as_deref(), Some("a"));
+    assert!(matches!(
+        only_signal(hotspot_finding)?,
+        RiskSignal::HotspotSymbol { symbol, defect_count: 1, recent_fixes }
+            if symbol == "a" && recent_fixes.contains(&built.fix)
+    ));
+    // A lone hotspot (0.35) fails `--fail-on medium` but not `--fail-on high`.
+    for (threshold, expected) in [("medium", 4), ("high", 0)] {
+        let out = run_check_agent(&built.repo, &["--fail-on", threshold, "--agent"])?;
+        assert_eq!(out.status.code(), Some(expected), "threshold {threshold}");
+    }
+
+    // 2. Editing a line introduced by the recorded defect origin flags KnownDefectOrigin only.
+    built.repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i64 {\n    1\n}\n\npub fn b() -> i32 {\n    2\n}\n\npub fn c() -> i32 {\n    5\n}\n",
+    )?;
+    let _tune_c = built.repo.commit("feat: tune c body")?;
+    let origin = run_check_agent(&built.repo, &["--fail-on", "high", "--agent"])?;
+    assert_eq!(origin.status.code(), Some(0));
+    let origin_report: CheckReport = serde_json::from_slice(&origin.stdout)?;
+    assert_eq!(origin_report.overall_risk, RiskLevel::Medium);
+    let origin_finding = only_finding(&origin_report)?;
+    assert_eq!(origin_finding.symbol.as_deref(), Some("c"));
+    assert_eq!(origin_finding.lines.start().get(), 10);
+    assert_eq!(origin_finding.lines.end().get(), 10);
+    assert!(matches!(
+        only_signal(origin_finding)?,
+        RiskSignal::KnownDefectOrigin { cause_commit, recorded_fixes, .. }
+            if cause_commit == &built.bug && recorded_fixes.contains(&built.fix)
+    ));
+    let origin_medium = run_check_agent(&built.repo, &["--fail-on", "medium", "--agent"])?;
+    assert_eq!(origin_medium.status.code(), Some(4));
+    Ok(())
+}
+
+#[test]
+fn check_flags_stacked_pure_addition_and_file_deletion() -> Result<()> {
+    let mut built = build_hotspot_note_repo()?;
+
+    // 3. A pure addition adjacent to a prior fix line stacks hotspot + prior-fix signals to High.
+    built.repo.write_file(
+        "src/a.rs",
+        "pub fn a() -> i32 {\n    1\n    // note\n}\n\npub fn b() -> i32 {\n    2\n}\n\npub fn c() -> i32 {\n    0\n}\n",
+    )?;
+    let _note = built.repo.commit("docs: annotate a")?;
+    let stacked = run_check_agent(&built.repo, &["--fail-on", "high", "--agent"])?;
+    assert_eq!(stacked.status.code(), Some(4));
+    let stacked_report: CheckReport = serde_json::from_slice(&stacked.stdout)?;
+    assert_eq!(stacked_report.overall_risk, RiskLevel::High);
+    assert!(stacked_report.risk_score.get() > 0.6);
+    let stacked_finding = only_finding(&stacked_report)?;
+    assert_eq!(stacked_finding.lines.start().get(), 1);
+    assert_eq!(stacked_finding.lines.end().get(), 3);
+    assert!(stacked_finding.signals.iter().any(
+        |s| matches!(s, RiskSignal::PriorFixLine { fix_commit, .. } if fix_commit == &built.fix)
+    ));
+    assert!(
+        stacked_finding
+            .signals
+            .iter()
+            .any(|s| matches!(s, RiskSignal::HotspotSymbol { .. }))
+    );
+
+    // 4. Deleting the file flags every prior signal on the deleted hunk without erroring.
+    built.repo.git(&["rm", "-q", "src/a.rs"])?;
+    let _rm = built.repo.commit("refactor: remove a")?;
+    let deleted = run_check_agent(&built.repo, &["--agent"])?;
+    assert_eq!(deleted.status.code(), Some(0));
+    let deleted_report: CheckReport = serde_json::from_slice(&deleted.stdout)?;
+    assert_eq!(deleted_report.overall_risk, RiskLevel::High);
+    let deleted_finding = only_finding(&deleted_report)?;
+    assert!(
+        deleted_finding
+            .signals
+            .iter()
+            .any(|s| matches!(s, RiskSignal::PriorFixLine { .. }))
+    );
+    assert!(
+        deleted_finding
+            .signals
+            .iter()
+            .any(|s| matches!(s, RiskSignal::KnownDefectOrigin { .. }))
+    );
+    assert!(
+        deleted_finding
+            .signals
+            .iter()
+            .any(|s| matches!(s, RiskSignal::HotspotSymbol { .. }))
+    );
+    Ok(())
+}
+
+#[test]
+fn check_range_syntax_root_commit_and_renamed_files() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file("src/f.rs", "pub fn f() -> i32 {\n    1\n}\n")?;
+    let init = repo.commit("init")?;
+    repo.git(&["switch", "-c", "side"])?;
+    repo.write_file("src/f.rs", "pub fn f() -> i32 {\n    2\n}\n")?;
+    let side = repo.commit("feat: side change")?;
+    repo.git(&["switch", "main"])?;
+    repo.write_file("src/f.rs", "pub fn f() -> i32 {\n    3\n}\n")?;
+    let main_tip = repo.commit("feat: main tweak")?;
+
+    // `A...B` resolves the merge base (init) and checks the side branch diff against it.
+    let three_dot = Command::new(bin())
+        .args(["check", "main...side", "--repo"])
+        .arg(repo.path())
+        .arg("--agent")
+        .output()?;
+    assert_eq!(three_dot.status.code(), Some(0));
+    let three_report: CheckReport = serde_json::from_slice(&three_dot.stdout)?;
+    assert_eq!(three_report.base_commit, init);
+    assert_eq!(three_report.head_commit, side);
+    assert_eq!(three_report.files_checked, 1);
+    assert_eq!(three_report.hunks_checked, 1);
+
+    // `HEAD~1..` (omitted right side) defaults to `HEAD`.
+    let open_right = Command::new(bin())
+        .args(["check", "HEAD~1..", "--repo"])
+        .arg(repo.path())
+        .arg("--agent")
+        .output()?;
+    assert_eq!(open_right.status.code(), Some(0));
+    let open_report: CheckReport = serde_json::from_slice(&open_right.stdout)?;
+    assert_eq!(open_report.base_commit, init);
+    assert_eq!(open_report.head_commit, main_tip);
+    assert_eq!(open_report.hunks_checked, 1);
+
+    // A single root commit has nothing to diff; warn and exit 0 even with --fail-on low.
+    let root = Command::new(bin())
+        .args(["check", init.as_str(), "--repo"])
+        .arg(repo.path())
+        .args(["--fail-on", "low", "--agent"])
+        .output()?;
+    assert_eq!(root.status.code(), Some(0));
+    let root_report: CheckReport = serde_json::from_slice(&root.stdout)?;
+    assert_eq!(root_report.overall_risk, RiskLevel::None);
+    assert_eq!(root_report.files_checked, 0);
+    assert_eq!(root_report.warnings.len(), 1);
+    assert!(
+        root_report
+            .warnings
+            .first()
+            .is_some_and(|w| w.contains("root commit"))
+    );
+
+    // Rename + edit is checked against the pre-image path without error.
+    repo.git(&["mv", "src/f.rs", "src/f2.rs"])?;
+    repo.write_file("src/f2.rs", "pub fn f() -> i32 {\n    4\n}\n")?;
+    let _moved = repo.commit("refactor: rename f")?;
+    let renamed = Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(repo.path())
+        .arg("--agent")
+        .output()?;
+    assert_eq!(renamed.status.code(), Some(0));
+    let renamed_report: CheckReport = serde_json::from_slice(&renamed.stdout)?;
+    assert_eq!(renamed_report.files_checked, 1);
+    assert_eq!(renamed_report.hunks_checked, 1);
+    assert_eq!(renamed_report.findings, vec![]);
+
+    // Invalid `--fail-on` value is a usage error (exit 2) with a JSON envelope.
+    let bad = Command::new(bin())
+        .args(["check", "HEAD~1..HEAD", "--repo"])
+        .arg(repo.path())
+        .args(["--fail-on", "extreme", "--agent"])
+        .output()?;
+    assert_eq!(bad.status.code(), Some(2));
     Ok(())
 }
