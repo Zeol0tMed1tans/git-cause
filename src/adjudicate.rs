@@ -658,9 +658,11 @@ fn probe_claude_cli_auth(claude_bin: &Path) -> Option<bool> {
     configure_process_group(&mut command);
     let child = command.spawn().ok()?;
     let captured = collect_child(child, None, Duration::from_secs(5));
-    if captured.timed_out || !captured.exit_status.is_some_and(|status| status.success()) {
+    if captured.timed_out {
         return None;
     }
+    // `claude auth status` exits 1 when logged out but still prints the JSON status,
+    // so parse stdout regardless of the exit code.
     let text = String::from_utf8_lossy(&captured.stdout);
     let start = text.find('{')?;
     let end = text.rfind('}')?;

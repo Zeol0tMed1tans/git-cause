@@ -902,7 +902,7 @@ fn scenario_s15_claude_cli_logged_out_is_not_advertised_or_invoked() -> Result<(
          if [ \"$1\" = \"--version\" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi\n\
          if [ \"$1\" = \"auth\" ] && [ \"$2\" = \"status\" ]; then\n\
            printf '{\"loggedIn\":false,\"authMethod\":\"none\",\"apiProvider\":\"firstParty\"}\\n'\n\
-           exit 0\n\
+           exit 1\n\
          fi\n\
          echo 'unexpected invocation' >&2\n\
          exit 9\n",
