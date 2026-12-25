@@ -15,6 +15,8 @@ Use `git-cause` (or `git cause` if installed on `PATH`) for deterministic causal
 
 ## Workflow
 
+If `git_cause_*` MCP tools (`git_cause_analyze`, `git_cause_blame`, `git_cause_check`, `git_cause_history`, `git_cause_notes`, `git_cause_capabilities`) are registered in your toolset, call them directly (`git_cause_verify` requires `--allow-exec`). Otherwise use the CLI with `--agent` below, or register the stdio server once with `git-cause mcp install`.
+
 1. **Discover environment & contract** (once per session):
    ```sh
    git-cause capabilities --agent
@@ -52,7 +54,8 @@ Use `git-cause` (or `git cause` if installed on `PATH`) for deterministic causal
 5. **Optional LLM adjudication & causal graph persistence**:
    Only run `--adjudicate` when `capabilities` shows an API key is set, `claude_cli_available` is `true` (installed and authenticated, via `--provider claude-cli`), or a local `--api-base` endpoint is requested; `--adjudicate` degrades to a warning on failure so deterministic evidence is preserved.
    ```sh
-   git-cause analyze <rev> --adjudicate --save-note --agent
+   git-cause analyze <rev> --adjudicate --save-note --min-confidence medium --agent
+   git-cause analyze <rev> --repro "<cmd>" --save-note --require-verified --agent
    git-cause analyze <rev> --adjudicate --provider claude-cli --adjudicate-top 5 --agent
    git-cause why <file:line> --trace --agent
    git-cause history <file> --agent

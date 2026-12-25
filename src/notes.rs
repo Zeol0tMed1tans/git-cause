@@ -17,6 +17,163 @@ pub const CAUSE_NOTES_REF: &str = "cause";
 /// Current on-disk causal note schema version.
 pub const NOTE_SCHEMA_VERSION: u32 = 1;
 
+/// Monotonic epistemic strength tier for an attributed causal verdict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceTier {
+    /// Analysis abstained or produced no candidate causal commit.
+    Abstain,
+    /// Unverified deterministic attribution with `Confidence::Low`.
+    HeuristicLow,
+    /// Unverified deterministic attribution with `Confidence::Medium`.
+    HeuristicMedium,
+    /// LLM-adjudicated attribution without `Confidence::High` or repro verification.
+    LlmAdjudicated,
+    /// Deterministic `Confidence::High` attribution without worktree repro verification.
+    DeterministicHigh,
+    /// Candidate revert cleanly fixed the failing reproduction command.
+    VerifiedRevert,
+    /// Worktree DAG bisection isolated the exact first-bad commit.
+    VerifiedBisect,
+    /// Both DAG bisection and clean candidate revert confirmed the commit.
+    VerifiedBisectRevert,
+}
+
+impl EvidenceTier {
+    /// Stable lowercase label used in trailers, JSON diagnostics, and CLI output.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Abstain => "abstain",
+            Self::HeuristicLow => "heuristic_low",
+            Self::HeuristicMedium => "heuristic_medium",
+            Self::LlmAdjudicated => "llm_adjudicated",
+            Self::DeterministicHigh => "deterministic_high",
+            Self::VerifiedRevert => "verified_revert",
+            Self::VerifiedBisect => "verified_bisect",
+            Self::VerifiedBisectRevert => "verified_bisect_revert",
+        }
+    }
+
+    /// Returns `true` when backed by worktree reproduction verification (revert and/or bisect).
+    #[must_use]
+    pub const fn is_repro_verified(self) -> bool {
+        matches!(
+            self,
+            Self::VerifiedRevert | Self::VerifiedBisect | Self::VerifiedBisectRevert
+        )
+    }
+
+    /// Derives the monotonic evidence tier from confidence, cause presence, and verification mode.
+    ///
+    /// `Confidence::High` is checked before `"llm"` so LLM adjudication never downgrades a
+    /// high-confidence deterministic verdict.
+    #[must_use]
+    pub fn derive(confidence: Confidence, has_cause: bool, verified_by: Option<&str>) -> Self {
+        if confidence == Confidence::Abstain || !has_cause {
+            return Self::Abstain;
+        }
+        match verified_by {
+            Some("bisect+revert") => Self::VerifiedBisectRevert,
+            Some("bisect") => Self::VerifiedBisect,
+            Some("revert") => Self::VerifiedRevert,
+            _ if confidence == Confidence::High => Self::DeterministicHigh,
+            Some("llm") => Self::LlmAdjudicated,
+            _ if confidence == Confidence::Medium => Self::HeuristicMedium,
+            _ => Self::HeuristicLow,
+        }
+    }
+}
+
+/// Extracts the highest confirmation method recorded on the top candidate of `report`.
+#[must_use]
+pub fn report_verified_by(report: &CauseReport) -> Option<&'static str> {
+    if report.confidence == Confidence::Abstain {
+        return None;
+    }
+    let cand = report.candidates.first()?;
+    if let Some(ref v) = cand.verification {
+        let bisect = v.bisect_exact_first_bad;
+        let revert = matches!(
+            v.revert,
+            Some(crate::verify::RevertVerdict::ConfirmedFixByRevert)
+        );
+        match (bisect, revert) {
+            (true, true) => return Some("bisect+revert"),
+            (true, false) => return Some("bisect"),
+            (false, true) => return Some("revert"),
+            (false, false) => {}
+        }
+    }
+    cand.evidence.iter().find_map(|e| {
+        if matches!(e.kind, EvidenceKind::LlmAdjudicated { .. }) {
+            Some("llm")
+        } else {
+            None
+        }
+    })
+}
+
+/// Computes the monotonic [`EvidenceTier`] for a completed [`CauseReport`].
+#[must_use]
+pub fn report_evidence_tier(report: &CauseReport) -> EvidenceTier {
+    let has_cause = report.confidence != Confidence::Abstain && !report.candidates.is_empty();
+    EvidenceTier::derive(report.confidence, has_cause, report_verified_by(report))
+}
+
+/// Validates whether `report` satisfies proof-of-evidence persistence requirements.
+///
+/// Always rejects abstentions or reports with no candidate commit.
+///
+/// # Errors
+///
+/// Returns a human-readable warning message explaining which gate refused persistence.
+pub fn evaluate_save_note_gate(
+    report: &CauseReport,
+    min_confidence: Option<Confidence>,
+    min_tier: Option<EvidenceTier>,
+    require_verified: bool,
+) -> std::result::Result<EvidenceTier, String> {
+    if report.confidence == Confidence::Abstain || report.candidates.is_empty() {
+        return Err("note not saved: analysis abstained (no causal commit to record)".to_owned());
+    }
+    let tier = report_evidence_tier(report);
+    if require_verified && !tier.is_repro_verified() {
+        return Err(format!(
+            "note not saved: evidence tier '{}' is not repro-verified (--require-verified)",
+            tier.as_str()
+        ));
+    }
+    if let Some(req_tier) = min_tier
+        && tier < req_tier
+    {
+        return Err(format!(
+            "note not saved: evidence tier '{}' is below --min-tier '{}'",
+            tier.as_str(),
+            req_tier.as_str()
+        ));
+    }
+    if let Some(req_conf) = min_confidence
+        && confidence_rank(report.confidence) < confidence_rank(req_conf)
+    {
+        return Err(format!(
+            "note not saved: confidence '{}' is below --min-confidence '{}'",
+            format_confidence_label(report.confidence),
+            format_confidence_label(req_conf)
+        ));
+    }
+    Ok(tier)
+}
+
+const fn confidence_rank(confidence: Confidence) -> u8 {
+    match confidence {
+        Confidence::Abstain => 0,
+        Confidence::Low => 1,
+        Confidence::Medium => 2,
+        Confidence::High => 3,
+    }
+}
+
 /// Durable causal record stored as a git note on each analyzed fix commit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CausalNote {
@@ -44,6 +201,9 @@ pub struct CausalNote {
     pub cause_timestamp: Option<i64>,
     /// Calibrated confidence at the time of recording.
     pub confidence: Confidence,
+    /// Monotonic proof-of-evidence tier recorded with the note (`None` on legacy v1 notes).
+    #[serde(default)]
+    pub evidence_tier: Option<EvidenceTier>,
     /// Abstention reason, if `confidence == Confidence::Abstain`.
     pub abstain_reason: Option<AbstainReason>,
     /// Primary symbol implicated, if any.
@@ -58,6 +218,20 @@ pub struct CausalNote {
     pub rationale: Option<String>,
     /// Concise cited evidence lines.
     pub evidence_summary: Vec<String>,
+}
+
+impl CausalNote {
+    /// Returns the stored [`EvidenceTier`], or derives it for legacy v1 notes lacking the field.
+    #[must_use]
+    pub fn effective_evidence_tier(&self) -> EvidenceTier {
+        self.evidence_tier.unwrap_or_else(|| {
+            EvidenceTier::derive(
+                self.confidence,
+                self.cause_commit.is_some(),
+                self.verified_by.as_deref(),
+            )
+        })
+    }
 }
 
 /// How a stored [`CausalNote`] resolved against the current repository history.
@@ -205,6 +379,7 @@ pub fn format_causal_note(note: &CausalNote) -> Result<String> {
                 .map_or("abstain", CommitId::as_str)
         ),
         format!("Confidence: {}", format_confidence_label(note.confidence)),
+        format!("Evidence-Tier: {}", note.effective_evidence_tier().as_str()),
     ];
     if let Some(ref sym) = note.primary_symbol {
         lines.push(format!("Symbol: {}", sanitize_trailer_value(sym)));
@@ -271,28 +446,8 @@ pub fn note_from_report(repo: &impl GitRepo, report: &CauseReport) -> Result<Cau
             (None, None, None, None, None)
         };
 
-    let verified_by = top.and_then(|cand| {
-        if let Some(ref v) = cand.verification {
-            let bisect = v.bisect_exact_first_bad;
-            let revert = matches!(
-                v.revert,
-                Some(crate::verify::RevertVerdict::ConfirmedFixByRevert)
-            );
-            match (bisect, revert) {
-                (true, true) => return Some("bisect+revert".to_owned()),
-                (true, false) => return Some("bisect".to_owned()),
-                (false, true) => return Some("revert".to_owned()),
-                (false, false) => {}
-            }
-        }
-        cand.evidence.iter().find_map(|e| {
-            if matches!(e.kind, EvidenceKind::LlmAdjudicated { .. }) {
-                Some("llm".to_owned())
-            } else {
-                None
-            }
-        })
-    });
+    let verified_by = report_verified_by(report).map(str::to_owned);
+    let evidence_tier = Some(report_evidence_tier(report));
 
     let rationale = top.and_then(|cand| {
         cand.evidence
@@ -331,6 +486,7 @@ pub fn note_from_report(repo: &impl GitRepo, report: &CauseReport) -> Result<Cau
         cause_author,
         cause_timestamp,
         confidence: report.confidence,
+        evidence_tier,
         abstain_reason: report.abstain_reason,
         primary_symbol: top.and_then(|c| c.primary_symbol.clone()),
         files: report.fix_profile.files.clone(),
@@ -712,6 +868,7 @@ mod tests {
             cause_author: Some("Bob".to_owned()),
             cause_timestamp: Some(50),
             confidence: Confidence::High,
+            evidence_tier: Some(EvidenceTier::VerifiedBisectRevert),
             abstain_reason: None,
             primary_symbol: Some("Router::resolve".to_owned()),
             files: vec!["src/router.rs".to_owned()],
@@ -749,6 +906,7 @@ mod tests {
                 cause_author: None,
                 cause_timestamp: None,
                 confidence: Confidence::Medium,
+                evidence_tier: None,
                 abstain_reason: None,
                 primary_symbol: None,
                 files: vec![],

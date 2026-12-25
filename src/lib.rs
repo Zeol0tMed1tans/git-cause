@@ -14,6 +14,7 @@ pub mod diff;
 pub mod error;
 pub mod eval;
 pub mod git;
+pub mod mcp;
 pub mod metadata;
 pub mod notes;
 pub mod output;

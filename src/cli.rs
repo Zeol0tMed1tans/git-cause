@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::adjudicate::{
     AdjudicateConfig, CurlHttpTransport, GhPrContext, LlmProvider, adjudicate_with_transport,
@@ -15,7 +15,15 @@ use crate::check::{FailThreshold, check_diff_risk};
 use crate::error::{CauseError, Result};
 use crate::eval::{evaluate_benchmark_with_options, load_manifest, mine_benchmark_cases_filtered};
 use crate::git::{CachingGit, CliGit, GitRepo};
-use crate::notes::{load_causal_note, load_reconciled_graph, save_causal_note};
+use crate::mcp::install::{
+    ClientSelection, InstallAction, InstallScope, McpInstallOptions, run_install_action,
+    write_install_report,
+};
+use crate::mcp::{McpServeOptions, run_stdio_server};
+use crate::notes::{
+    EvidenceTier, evaluate_save_note_gate, load_causal_note, load_reconciled_graph,
+    save_causal_note,
+};
 use crate::output::{
     write_blame_cause_report, write_cause_report, write_check_report, write_eval_report,
     write_file_history_report, write_note_show, write_notes_list, write_symbols,
@@ -38,6 +46,7 @@ Examples:
   git-cause history src/lib.rs                      # causal links + defect hotspots
   git-cause check main...HEAD --fail-on medium      # PR/CI regression-risk diff check
   git-cause notes list                              # reconciled refs/notes/cause entries
+  git-cause mcp install                             # register stdio MCP server with AI IDEs
   git-cause schema --json                           # machine-readable CLI contract
   git-cause capabilities --json                     # runtime capabilities (no secret values)
 
@@ -93,6 +102,12 @@ impl Cli {
             Commands::Notes { action } => match action {
                 NotesAction::List { json, .. } | NotesAction::Show { json, .. } => *json = true,
             },
+            Commands::Mcp(args) => match &mut args.action {
+                None | Some(McpAction::Serve { .. }) => {}
+                Some(
+                    McpAction::Install(sub) | McpAction::Uninstall(sub) | McpAction::Status(sub),
+                ) => sub.json = true,
+            },
         }
     }
 
@@ -111,6 +126,12 @@ impl Cli {
             | Commands::Capabilities { json } => *json,
             Commands::Notes { action } => match action {
                 NotesAction::List { json, .. } | NotesAction::Show { json, .. } => *json,
+            },
+            Commands::Mcp(args) => match &args.action {
+                None | Some(McpAction::Serve { .. }) => false,
+                Some(
+                    McpAction::Install(sub) | McpAction::Uninstall(sub) | McpAction::Status(sub),
+                ) => sub.json,
             },
         }
     }
@@ -254,6 +275,126 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Run the built-in stdio MCP server or register it with AI IDEs/agents.
+    Mcp(McpArgs),
+}
+
+#[derive(Debug, Args)]
+struct McpArgs {
+    /// MCP subcommand (defaults to `serve` when omitted).
+    #[command(subcommand)]
+    action: Option<McpAction>,
+}
+
+#[derive(Debug, Subcommand)]
+enum McpAction {
+    /// Run the newline-delimited JSON-RPC 2.0 MCP server over stdio.
+    Serve {
+        /// Default repository path when tool calls omit `repo`.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Expose `git_cause_verify` (allows shell repro execution in throwaway worktrees).
+        #[arg(long)]
+        allow_exec: bool,
+    },
+    /// Register `git-cause` in MCP client configuration files.
+    Install(McpClientArgs),
+    /// Remove `git-cause` from MCP client configuration files.
+    Uninstall(McpClientArgs),
+    /// Inspect MCP registration status across supported clients.
+    Status(McpClientArgs),
+}
+
+#[derive(Debug, Args)]
+#[allow(clippy::struct_excessive_bools)]
+struct McpClientArgs {
+    /// Target all supported MCP clients.
+    #[arg(long)]
+    all: bool,
+    /// Target Antigravity (`mcp_config.json`).
+    #[arg(long)]
+    antigravity: bool,
+    /// Target Claude Code (`~/.claude.json` or `.mcp.json`).
+    #[arg(long)]
+    claude_code: bool,
+    /// Target Claude Desktop (`claude_desktop_config.json`).
+    #[arg(long)]
+    claude_desktop: bool,
+    /// Target Cursor (`mcp.json`).
+    #[arg(long)]
+    cursor: bool,
+    /// Target Windsurf (`mcp_config.json`).
+    #[arg(long)]
+    windsurf: bool,
+    /// Target Gemini CLI (`settings.json`).
+    #[arg(long)]
+    gemini: bool,
+    /// Target VS Code / GitHub Copilot (`mcp.json` using `"servers"`).
+    #[arg(long)]
+    vscode: bool,
+    /// Target `OpenAI` Codex (`config.toml`).
+    #[arg(long)]
+    codex: bool,
+    /// Write project-local config under DIR (defaults to `.`).
+    #[arg(long, value_name = "DIR", num_args = 0..=1, default_missing_value = ".")]
+    project: Option<PathBuf>,
+    /// Override binary path written to client configs.
+    #[arg(long)]
+    bin: Option<PathBuf>,
+    /// MCP server entry key name.
+    #[arg(long, default_value = "git-cause")]
+    name: String,
+    /// Include `--allow-exec` in installed server args.
+    #[arg(long)]
+    allow_exec: bool,
+    /// Preview changes without touching disk.
+    #[arg(long)]
+    dry_run: bool,
+    /// Emit compact single-line JSON output.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum SaveConfidenceGate {
+    Low,
+    Medium,
+    High,
+}
+
+impl SaveConfidenceGate {
+    const fn into_confidence(self) -> Confidence {
+        match self {
+            Self::Low => Confidence::Low,
+            Self::Medium => Confidence::Medium,
+            Self::High => Confidence::High,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum SaveTierGate {
+    HeuristicLow,
+    HeuristicMedium,
+    LlmAdjudicated,
+    DeterministicHigh,
+    VerifiedRevert,
+    VerifiedBisect,
+    VerifiedBisectRevert,
+}
+
+impl SaveTierGate {
+    const fn into_tier(self) -> EvidenceTier {
+        match self {
+            Self::HeuristicLow => EvidenceTier::HeuristicLow,
+            Self::HeuristicMedium => EvidenceTier::HeuristicMedium,
+            Self::LlmAdjudicated => EvidenceTier::LlmAdjudicated,
+            Self::DeterministicHigh => EvidenceTier::DeterministicHigh,
+            Self::VerifiedRevert => EvidenceTier::VerifiedRevert,
+            Self::VerifiedBisect => EvidenceTier::VerifiedBisect,
+            Self::VerifiedBisectRevert => EvidenceTier::VerifiedBisectRevert,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -284,6 +425,7 @@ enum NotesAction {
 }
 
 #[derive(Debug, Args)]
+#[allow(clippy::struct_excessive_bools)]
 struct AnalyzeArgs {
     /// Fix commit revision (SHA, branch, tag, `HEAD`, etc.).
     rev: String,
@@ -317,6 +459,15 @@ struct AnalyzeArgs {
     /// Persist the final causal verdict as a git note in `refs/notes/cause`.
     #[arg(long)]
     save_note: bool,
+    /// Minimum confidence required to persist a causal note.
+    #[arg(long, value_enum, requires = "save_note")]
+    min_confidence: Option<SaveConfidenceGate>,
+    /// Minimum monotonic evidence tier required to persist a causal note.
+    #[arg(long, value_enum, requires = "save_note")]
+    min_tier: Option<SaveTierGate>,
+    /// Require worktree repro verification (revert and/or bisect) before saving a note.
+    #[arg(long, requires = "save_note")]
+    require_verified: bool,
 }
 
 #[derive(Debug, Args)]
@@ -403,7 +554,20 @@ fn run_analyze(
         }
     }
     let saved = if opts.save_note {
-        Some(save_causal_note(&git, &report)?)
+        match evaluate_save_note_gate(
+            &report,
+            opts.min_confidence.map(SaveConfidenceGate::into_confidence),
+            opts.min_tier.map(SaveTierGate::into_tier),
+            opts.require_verified,
+        ) {
+            Ok(_) => Some(save_causal_note(&git, &report)?),
+            Err(warn) => {
+                if !report.warnings.contains(&warn) {
+                    report.warnings.push(warn);
+                }
+                None
+            }
+        }
     } else {
         None
     };
@@ -519,7 +683,64 @@ pub fn run(cli: Cli, out: &mut impl Write) -> Result<u8> {
             repo,
             json,
         } => run_symbols_cmd(&file, &rev, &repo, json, out),
+        Commands::Mcp(args) => run_mcp_cmd(args, out),
     }
+}
+
+fn run_mcp_cmd(args: McpArgs, out: &mut impl Write) -> Result<u8> {
+    match args.action {
+        None => {
+            let mut stdin = std::io::stdin().lock();
+            run_stdio_server(&mut stdin, out, &McpServeOptions::default())?;
+            Ok(0)
+        }
+        Some(McpAction::Serve { repo, allow_exec }) => {
+            let mut stdin = std::io::stdin().lock();
+            run_stdio_server(
+                &mut stdin,
+                out,
+                &McpServeOptions {
+                    default_repo: repo,
+                    allow_exec,
+                },
+            )?;
+            Ok(0)
+        }
+        Some(McpAction::Install(sub)) => run_mcp_client_cmd(InstallAction::Install, sub, out),
+        Some(McpAction::Uninstall(sub)) => run_mcp_client_cmd(InstallAction::Uninstall, sub, out),
+        Some(McpAction::Status(sub)) => run_mcp_client_cmd(InstallAction::Status, sub, out),
+    }
+}
+
+fn run_mcp_client_cmd(
+    action: InstallAction,
+    sub: McpClientArgs,
+    out: &mut impl Write,
+) -> Result<u8> {
+    let scope = sub
+        .project
+        .map_or(InstallScope::Global, InstallScope::Project);
+    let opts = McpInstallOptions {
+        scope,
+        clients: ClientSelection {
+            all: sub.all,
+            antigravity: sub.antigravity,
+            claude_code: sub.claude_code,
+            claude_desktop: sub.claude_desktop,
+            cursor: sub.cursor,
+            windsurf: sub.windsurf,
+            gemini: sub.gemini,
+            vscode: sub.vscode,
+            codex: sub.codex,
+        },
+        bin: sub.bin,
+        server_name: sub.name,
+        allow_exec: sub.allow_exec,
+        dry_run: sub.dry_run,
+    };
+    let report = run_install_action(action, &opts)?;
+    write_install_report(out, &report, sub.json)?;
+    Ok(0)
 }
 
 #[allow(clippy::too_many_arguments)]

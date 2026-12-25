@@ -36,6 +36,16 @@ git cause why src/ranking.rs:42
 git cause verify --repro "cargo test my_regression" --bad HEAD --good <ancestor>
 ```
 
+### AI IDE / Agent Setup (MCP)
+
+```sh
+# Auto-detect and register the zero-dependency stdio MCP server (or pass --project / --all)
+git cause mcp install
+git cause mcp status
+```
+
+The MCP server exposes `git_cause_analyze`, `git_cause_blame`, `git_cause_check`, `git_cause_history`, `git_cause_notes`, and `git_cause_capabilities` by default; `git_cause_verify` is opt-in via `--allow-exec`.
+
 ## Causal Attribution & Symbol Lineage
 
 - **Validated domain core**: `CommitId`, `RepoPath`, `LineNumber`, `LineRange`, and finite clamped `Score` invariants; `#![forbid(unsafe_code)]`; zero `unwrap`/`expect`/`panic`/indexing.
@@ -57,7 +67,7 @@ git cause verify --repro "cargo test my_regression" --bad HEAD --good <ancestor>
 ## LLM Adjudication & Persistent Causal Graph
 
 - **BYO-key & local-CLI LLM adjudicator**: Supports Anthropic (`ANTHROPIC_API_KEY`), OpenAI / local Ollama (`OPENAI_API_KEY` or `--api-base`), Gemini (`GEMINI_API_KEY`) over secret-safe `curl` (`0o600` header tempfile, keys never on argv), and local Claude Code CLI (`--provider claude-cli`, also `Auto` fallback when signed in, running isolated with `--safe-mode --no-session-persistence --tools ""`). Enforces zero fix-message leakage, frames untrusted repository text in `<untrusted_repo_data>` tags (escaping closing tags), rejects hallucinated SHAs, verifies cited evidence is grounded in the accused candidate's packet, and downgrades ungrounded or uncited `introduced` verdicts to `cannot_tell`.
-- **Persistent causal graph (`refs/notes/cause`)**: Stores human-readable trailers + structured JSON on fix commits via `--save-note`, with lazy `git patch-id --stable` and metadata fallback reconciliation across rebases/amends.
+- **Persistent causal graph (`refs/notes/cause`)**: Stores human-readable trailers (including monotonic `Evidence-Tier`) + structured JSON on fix commits via `--save-note`, with lazy `git patch-id --stable` and metadata fallback reconciliation across rebases/amends. Proof-of-evidence persistence gates refuse abstentions by default and enforce optional `--min-confidence <low|medium|high>`, `--min-tier <tier>`, and `--require-verified` flags without discarding the report.
 - **Causal `blame`, `history` & PR/CI `check` queries**: `blame <file:line>` (alias `why`) answers "line came from X, defect introduced by Y"; `history <file>` lists accumulated causal links and hotspots; `check <range>` (alias `risk`) flags diffs touching prior fixes, defect origins, hotspot symbols, or unrecorded `fix:` commits with optional `--fail-on` CI exit code `4`.
 
 ## Public OSS Benchmark

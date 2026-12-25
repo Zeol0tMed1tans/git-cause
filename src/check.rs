@@ -107,6 +107,9 @@ pub enum RiskSignal {
         original_cause: Option<CommitId>,
         /// Stored rationale explaining why the prior defect/fix happened.
         rationale: Option<String>,
+        /// Monotonic proof-of-evidence tier from the recorded causal note.
+        #[serde(default)]
+        evidence_tier: Option<crate::notes::EvidenceTier>,
     },
     /// Modified lines originate from a commit cited as a defect cause by later fix notes.
     KnownDefectOrigin {
@@ -532,6 +535,7 @@ fn classify_blamed_commit<G: GitRepo>(
             fix_subject: rec.note.fix_subject.clone(),
             original_cause: rec.effective_cause.clone(),
             rationale: rec.note.rationale.clone(),
+            evidence_tier: Some(rec.note.effective_evidence_tier()),
         }));
     }
 

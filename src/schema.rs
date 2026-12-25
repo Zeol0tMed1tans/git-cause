@@ -43,12 +43,31 @@ pub fn schema_document() -> Value {
             "opt_in_auto": "--agent emits compact JSON for every subcommand; GIT_CAUSE_FORMAT=auto emits compact JSON only when stdout is not a TTY",
             "overrides": ["--json", "--agent", "--text"]
         },
-        "notes": {"ref": "refs/notes/cause", "note_schema_version": 1},
-        "commands": {
+        "notes": {
+            "ref": "refs/notes/cause",
+            "note_schema_version": 1,
+            "evidence_tiers": [
+                "abstain",
+                "heuristic_low",
+                "heuristic_medium",
+                "llm_adjudicated",
+                "deterministic_high",
+                "verified_revert",
+                "verified_bisect",
+                "verified_bisect_revert"
+            ]
+        },
+        "commands": commands_schema(),
+    })
+}
+
+fn commands_schema() -> Value {
+    json!({
             "analyze": {
                 "json_report": "CauseReport",
                 "exit_codes": [0, 1, 3],
                 "no_result_when": "confidence == 'abstain'",
+                "save_note_gates": ["--min-confidence", "--min-tier", "--require-verified"],
                 "key_fields": ["schema_version", "fix_commit", "confidence", "abstain_reason", "candidates", "verification", "adjudication", "warnings"]
             },
             "verify": {
@@ -95,9 +114,23 @@ pub fn schema_document() -> Value {
                 "json_report": "SymbolInfo[]",
                 "exit_codes": [0, 1]
             },
+            "mcp": {
+                "subcommands": ["serve", "install", "uninstall", "status"],
+                "serve_flags": ["--repo", "--allow-exec"],
+                "tools": [
+                    "git_cause_analyze",
+                    "git_cause_blame",
+                    "git_cause_check",
+                    "git_cause_history",
+                    "git_cause_notes",
+                    "git_cause_capabilities",
+                    "git_cause_verify"
+                ],
+                "exec_gated_tools": ["git_cause_verify"],
+                "exit_codes": [0, 1, 2]
+            },
             "schema": {"json_report": "SchemaDocument", "exit_codes": [0]},
             "capabilities": {"json_report": "CapabilitiesDocument", "exit_codes": [0]}
-        }
     })
 }
 
@@ -121,6 +154,7 @@ pub fn capabilities_document() -> Value {
         },
         "adjudication_providers": ["anthropic", "openai", "gemini", "claude_cli"],
         "repro_verification": true,
+        "mcp_stdio": true,
         "notes_ref": "refs/notes/cause",
         "languages": LANGUAGES.iter().map(|l| l.as_str()).collect::<Vec<_>>()
     })

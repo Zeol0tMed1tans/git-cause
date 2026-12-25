@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::candidates::CandidateConfig;
 use crate::error::{CauseError, Result};
 use crate::git::GitRepo;
-use crate::notes::{NoteResolution, load_reconciled_graph};
+use crate::notes::{EvidenceTier, NoteResolution, load_reconciled_graph};
 use crate::ranking::analyze_commit;
 use crate::symbols::{
     enclosing_symbol, is_ast_cosmetic_equivalent, map_cosmetic_line_range, resolve_language,
@@ -84,6 +84,8 @@ pub struct HistoryEntry {
     pub cause_subject: Option<String>,
     /// Recorded confidence tier.
     pub confidence: Confidence,
+    /// Monotonic proof-of-evidence tier for this entry.
+    pub evidence_tier: EvidenceTier,
     /// Primary implicated symbol, if any.
     pub primary_symbol: Option<String>,
     /// Highest confirmation method recorded.
@@ -381,6 +383,7 @@ pub fn file_causal_history(
             cause_commit: rec.effective_cause.clone(),
             cause_subject,
             confidence: rec.note.confidence,
+            evidence_tier: rec.note.effective_evidence_tier(),
             primary_symbol: rec.note.primary_symbol.clone(),
             verified_by: rec.note.verified_by.clone(),
             rationale: rec.note.rationale.clone(),

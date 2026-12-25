@@ -483,9 +483,10 @@ pub fn write_file_history_report(
         };
         writeln!(
             out,
-            "  fix {} -> cause {cause} ({:?}){res_tag}  {}",
+            "  fix {} -> cause {cause} ({:?}) [tier:{}]{res_tag}  {}",
             entry.fix_commit.short(),
             entry.confidence,
+            entry.evidence_tier.as_str(),
             entry.fix_subject
         )?;
         if let Some(ref rat) = entry.rationale {
@@ -538,9 +539,10 @@ pub fn write_notes_list(out: &mut impl Write, notes: &[ReconciledNote], json: bo
         };
         writeln!(
             out,
-            "{} -> {}  [{status}]  ({:?})  {}",
+            "{} -> {}  [{status}] [tier:{}]  ({:?})  {}",
             rec.effective_fix.short(),
             cause,
+            rec.note.effective_evidence_tier().as_str(),
             rec.note.confidence,
             rec.note.fix_subject
         )?;
@@ -737,6 +739,7 @@ fn format_risk_signal(signal: &RiskSignal) -> String {
             fix_subject,
             original_cause,
             rationale,
+            evidence_tier: _,
         } => {
             let cause_note = original_cause
                 .as_ref()
