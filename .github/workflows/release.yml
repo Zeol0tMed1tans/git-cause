@@ -15,20 +15,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
+            macosx_deployment_target: "11.0"
             ext: tar.gz
-          - os: macos-latest
+          - os: macos-15-intel
             target: x86_64-apple-darwin
+            macosx_deployment_target: "10.15"
             ext: tar.gz
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            macosx_deployment_target: ""
             ext: tar.gz
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            macosx_deployment_target: ""
             ext: tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            macosx_deployment_target: ""
             ext: zip
     runs-on: ${{ matrix.os }}
     steps:
@@ -39,7 +44,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build dist binary
         shell: bash
-        run: cargo build --locked --profile dist --target "${{ matrix.target }}"
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
+        run: |
+          if [ -z "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
+            unset MACOSX_DEPLOYMENT_TARGET
+          fi
+          cargo build --locked --profile dist --target "${{ matrix.target }}"
       - name: Package archive (Unix)
         if: runner.os != 'Windows'
         shell: bash
@@ -172,7 +183,7 @@ jobs:
           sha_lin_x64="$(awk '{print $1}' "dist/git-cause-${TAG}-x86_64-unknown-linux-gnu.tar.gz.sha256")"
           cat > dist/git-cause.rb <<EOF
           class GitCause < Formula
-            desc "Deterministic causal attribution over git history with tree-sitter symbol lineage"
+            desc "Root-cause attribution over git history — AST-peeled blame, symbol lineage, and worktree DAG bisect"
             homepage "https://github.com/${REPO}"
             version "${ver}"
             license any_of: ["MIT", "Apache-2.0"]
