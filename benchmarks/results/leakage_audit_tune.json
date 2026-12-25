@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "split": "holdout_v1.json (tune only; holdout sealed)",
+  "cv": "leave-one-repo-out regularized pairwise logistic ranker (L2=1.0)",
+  "tune_total_scanned": 219,
+  "eligible_contested_top5": 158,
+  "skipped_single_or_absent_in_top5": 61,
+  "repos_represented": [
+    "aya",
+    "codemirror5",
+    "ebpf",
+    "eslint",
+    "express",
+    "fish_shell",
+    "fish_shell_cpp",
+    "fmt",
+    "fzf",
+    "gitextensions",
+    "jgit",
+    "junit5",
+    "libbpf",
+    "liburing",
+    "nlohmann_json",
+    "pytest"
+  ],
+  "results": {
+    "metadata_side_channel": {
+      "feature_set": "metadata_side_channel",
+      "cases": 158,
+      "top1_hits": 71,
+      "top1_accuracy": 0.4494,
+      "pairwise_auc": 0.6924,
+      "pairs_evaluated": 556
+    },
+    "message_blind_packet": {
+      "feature_set": "message_blind_packet",
+      "cases": 158,
+      "top1_hits": 123,
+      "top1_accuracy": 0.7785,
+      "pairwise_auc": 0.8993,
+      "pairs_evaluated": 556
+    },
+    "sha_redacted_fix_message": {
+      "feature_set": "sha_redacted_fix_message",
+      "cases": 158,
+      "top1_hits": 121,
+      "top1_accuracy": 0.7658,
+      "pairwise_auc": 0.9083,
+      "pairs_evaluated": 556
+    }
+  },
+  "deltas": {
+    "blind_minus_metadata_auc": 0.2069,
+    "message_minus_blind_auc": 0.009,
+    "message_minus_blind_top1": -0.0127
+  }
+}

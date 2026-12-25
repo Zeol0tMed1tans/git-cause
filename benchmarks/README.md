@@ -110,33 +110,92 @@ Key takeaways:
 - On the **unfiltered stratified sample**, LLM adjudication added **+10.0 pts Top-1** (**+16.7 pts over plain blame**) and **+0.069 MRR** (**+0.154 over plain blame**), eliminating every single deterministic loss against plain `git blame` (**5W / 0L**), reaching **28/30 (93.3%) Top-5**, and abstaining (`cannot_tell`) on 3/30 ambiguous packets.
 - On the **Holdout contested sample (`n=22`)**, LLM adjudication jumped Top-1 **10/22 (45.5%) → 14/22 (63.6%)** (**+18.2 pts over deterministic, +27.3 pts over plain blame**) and MRR **0.570 → 0.689** (**+0.120 over deterministic, +0.288 over plain blame**), lifting pure-addition Top-1 to **4/5 vs. 0/5**, flipping **5** cases to `#1` with **1** regression (**7W / 1L** vs. plain blame), and abstaining (`cannot_tell`) on 4/22 packets with **0 guardrail warnings**.
 
-## Security-Fix Benchmark (228 Real Vulnerability-Fix Cases, C)
+## Security-Fix Benchmark (470 Developer-SHA Cases + 206 Manual CVE Cases)
 
-Developer-labeled bug-introducing commits for **security fixes** in six security-critical C projects, mined deterministically by [`benchmarks/mine_security_oss.py`](mine_security_oss.py): a case is kept when the fix commit (a) explicitly cites the introducing commit by SHA and (b) its message marks the fix as security-relevant (`CVE-YYYY-NNNN`, overflow, use-after-free, out-of-bounds, injection, bypass, ...). Labels come from the developer's citation only; merges, reverts, and changes touching only test or generated files are skipped. Frozen 60/40 split in [`benchmarks/splits/security_holdout_v1.json`](splits/security_holdout_v1.json) (`tune=137`, `holdout=91`), manifests under [`benchmarks/security_manifests/`](security_manifests/), raw per-case outputs under [`benchmarks/results/security/`](results/security/) (current run plus the prior-release baseline). Reproduce with `./benchmarks/run_security_bench.sh`.
+Developer-labeled bug-introducing commits for **security fixes** across **11 security-critical C projects** (`v2`), mined deterministically by [`benchmarks/mine_security_oss.py`](mine_security_oss.py): a case is kept when the fix commit (a) explicitly cites the introducing commit by SHA and (b) its message marks the fix as security-relevant (`CVE-YYYY-NNNN`, overflow, use-after-free, out-of-bounds, injection, bypass, ...). Labels come from the developer's citation only; merges, reverts, and changes touching only test or generated files are skipped. Frozen 60/40 split in [`benchmarks/splits/security_holdout_v2.json`](splits/security_holdout_v2.json) (`tune=283`, `holdout=187`; preserves every `v1` assignment in `security_holdout_v1.json`), manifests under [`benchmarks/security_manifests/`](security_manifests/), raw per-case outputs under [`benchmarks/results/security/`](results/security/). All slice tables report deterministic 2,000-resample bootstrap 95% CIs on Top-1 via [`benchmarks/report_security_slices.py`](report_security_slices.py).
 
-| Slice | Cases | `git-cause` Top-1 | Plain Blame Top-1 | `git-cause` Top-3 / Top-5 | Plain Blame Top-3 | `git-cause` MRR | Plain Blame MRR | H2H (W / L) | Pure-Add Top-1 | Absent |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **All** | **228** | **131 (57.5%)** | 90 (39.5%) | **176 (77.2%) / 192 (84.2%)** | 111 (48.7%) | **0.691** | 0.439 | **47 / 6** | 25/43 | 9 |
-| **Tune** | 137 | **84 (61.3%)** | 58 (42.3%) | **112 (81.8%) / 121 (88.3%)** | 68 (49.6%) | **0.726** | 0.456 | 29 / 3 | 15/28 | 3 |
-| **Holdout** | 91 | **47 (51.6%)** | 32 (35.2%) | **64 (70.3%) / 71 (78.0%)** | 43 (47.3%) | **0.638** | 0.415 | 18 / 3 | 10/15 | 6 |
-| **CVE-tagged** | 28 | **19 (67.9%)** | — | **24 (85.7%)** / — | — | — | — | — | — | — |
+| `v2` Split / Slice | Cases | `git-cause` Top-1 (95% CI) | Plain Blame Top-1 | `git-cause` Top-3 / Top-5 | Plain Blame MRR | `git-cause` MRR | H2H (W / L) | Absent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **All (`v2`)** | **470** | **270 (57.4% [52.8, 62.1])** | 209 (44.5%) | **364 (77.4%) / 393 (83.6%)** | 0.491 | **0.690** | **80 / 19** | 31 |
+| **Tune (`v2`)** | 283 | **165 (58.3% [52.7, 64.0])** | 122 (43.1%) | **224 (79.2%) / 240 (84.8%)** | 0.475 | **0.699** | **51 / 8** | 15 |
+| **Holdout (`v2`)** | 187 | **105 (56.1% [49.2, 63.1])** | 87 (46.5%) | **140 (74.9%) / 153 (81.8%)** | 0.516 | **0.676** | **29 / 11** | 16 |
+| `add_only` (pure addition) | 81 | **41 (50.6% [39.5, 61.7])** | 0 (0.0%) | **56 (69.1%) / 62 (76.5%)** | 0.000 | **0.621** | **41 / 0** | 7 |
+| `mixed` (mod + del/add) | 383 | **225 (58.7% [53.5, 63.4])** | 205 (53.5%) | **302 (78.9%) / 325 (84.9%)** | 0.591 | **0.702** | **39 / 19** | 24 |
+| `delete_only` | 6 | 4 (66.7% [33.3, 100.0]) | 4 (66.7%) | **6 (100.0%) / 6 (100.0%)** | 0.750 | **0.806** | 0 / 0 | 0 |
+| `label:cve` | 81 | **42 (51.9% [40.7, 63.0])** | 32 (39.5%) | **55 (67.9%) / 59 (72.8%)** | 0.447 | **0.615** | **14 / 4** | 14 |
+| `label:security_keyword` | 389 | **228 (58.6% [53.7, 63.5])** | 177 (45.5%) | **309 (79.4%) / 334 (85.9%)** | 0.500 | **0.705** | **66 / 15** | 17 |
 
-Per-repository (all 228 cases): `qemu` 49/80 Top-1 (MRR 0.725, plain blame 37, 0.505), `openssl` 44/71 (0.731, plain blame 25, 0.393), `git` 15/37 (0.535, plain blame 12, 0.390), `systemd` 17/31 (0.698, plain blame 12, 0.433), `libxml2` 3/5 (0.650, plain blame 3, 0.600), `curl` 3/4 (0.750, plain blame 1, 0.250).
+Zero abstentions across all 470 cases. Per-repository (`v2`, 470 cases): `qemu` 50/80 Top-1 (MRR 0.734), `dpdk` 52/80 (0.764), `ovs` 51/80 (0.758), `openssl` 44/71 (0.731), `xen` 34/80 (0.535), `systemd` 17/31 (0.698), `git` 15/37 (0.535), `libxml2` 3/5 (0.650), `curl` 3/4 (0.750), `libarchive` 1/1 (1.000), `mbedtls` 0/1 (0.333).
+
+### Pure-addition guard-removal, operand-birth, and rename-hop lineage
+
+Pure-addition security fixes (0 deleted lines) often restore a guard, cleanup call, or state reset that an earlier refactor removed, or add a check on a field/operand introduced elsewhere (or before a `git mv` directory rename). When `has_pure_addition_only` is true, `git-cause` now extracts structured `AddedGuardSpec` entries (conditional guards with exit context, cleanup calls, and state-reset assignments), searches file history for unmoved deleted matches of the same statement kind (`GuardRemoved`) or operand introduction (`OperandIntroduced`), and follows up to 2 file-rename hops inside `git log -L` symbol history. Mixed commits keep their original token order and never emit `GuardRemoved`/`OperandIntroduced`.
+
+| Corpus / Split | Baseline | With pure-add lineage | Delta |
+|---|---:|---:|---:|
+| **`v2` Tune** (`n=283`) | 163 T1 / 223 T3 / 0.694 MRR (49W/8L) | **165 T1 / 224 T3 / 0.699 MRR (51W/8L)** | +2 T1, +0.005 MRR |
+| **`v2` Tune `add_only`** (`n=53`) | 25 T1 / 36 T3 / 0.601 MRR | **27 T1 / 37 T3 / 0.625 MRR** | +2 T1, +0.024 MRR |
+| **`v2` Holdout** (`n=187`, unsealed once) | 105 T1 / 140 T3 / 0.676 MRR (29W/11L) | 105 T1 / 140 T3 / 0.676 MRR (29W/11L) | 0 (neutral; CVE MRR +0.005) |
+| **`v2` All** (`n=470`) | 268 T1 / 363 T3 / 0.687 MRR (78W/19L) | **270 T1 / 364 T3 / 0.690 MRR (80W/19L)** | +2 T1, +0.003 MRR |
+| **`v1` All** (`n=228`, preserved) | 131 T1 / 176 T3 / 0.691 MRR (`add_only` 25/43) | **132 T1 / 177 T3 / 0.694 MRR (`add_only` 26/43)** | +1 T1, +0.003 MRR |
+| **External D-SZZ** (`n=206`) | 87 T1 / 144 T3 / 0.584 MRR (`add_only` 12/35) | **88 T1 / 144 T3 / 0.586 MRR (`add_only` 13/35)** | +1 T1, +0.002 MRR |
+
+On the 359-case main benchmark, all Top-1/Top-3/MRR gates are preserved unchanged (`256/359` Top-1, `299` Top-3, `307` Top-5, MRR `0.778`, `liburing_fixes_100` `81/100` Top-1 / `0.854` MRR).
+
+### External manually annotated CVE evaluation (`XSecLab-UTD/D-SZZ`, aggregate only)
+
+To evaluate outside developer-written `Fixes:` trailers, [`benchmarks/eval_manual_dszz.py`](eval_manual_dszz.py) downloads `XSecLab-UTD/D-SZZ` into a scratch directory, resolves manually annotated CVE fix/introducing SHA pairs against upstream bare clones, and stores **only aggregate metrics** in [`benchmarks/results/security/manual_dszz_summary.json`](results/security/manual_dszz_summary.json) (no GPL-licensed dataset files or rows are committed). `openssl` yielded 0 resolvable pairs because its release-branch SHAs are absent from the default-branch clone; `tcpdump` (81 valid / 101 raw) and `vim` (125 valid / 125 raw) yield **206 independent manual CVE cases**:
+
+| Repo / Slice | Cases | `git-cause` Top-1 | Plain Blame Top-1 | `git-cause` Top-3 / Top-5 | Plain Blame Top-3 | `git-cause` MRR | Plain Blame MRR | H2H (W / L) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`tcpdump` + `vim` all** | **206** | **88 (42.7%)** | 71 (34.5%) | **144 (69.9%) / 163 (79.1%)** | 101 (49.0%) | **0.586** | 0.421 | **32 / 15** |
+| `add_only` (pure addition) | 35 | **13 (37.1%)** | 0 (0.0%) | **29 (82.9%) / 31 (88.6%)** | 0 (0.0%) | **0.589** | 0.000 | **13 / 0** |
+| `tcpdump` | 81 | 18 (22.2%) | **20 (24.7%)** | **44 (54.3%) / 55 (67.9%)** | 29 (35.8%) | **0.422** | 0.313 | 4 / 6 |
+| `vim` | 125 | **70 (56.0%)** | 51 (40.8%) | **100 (80.0%) / 108 (86.4%)** | 72 (57.6%) | **0.692** | 0.492 | **28 / 9** |
+
+Zero absent candidates and zero abstentions across all 206 D-SZZ cases.
 
 ### Identifier-rename peel-through
 
-Security fixes in long-lived codebases are frequently blamed onto a repository-wide accessor rename that sits between the fix and the commit that actually introduced the flaw (e.g. OpenSSL's `EVP_MD_size` → `EVP_MD_get_size` sweep, blamed on 5 of the 43 Tune cases). Blame now peels through such commits when a change is a **strict one-to-one identifier renaming**: identical canonical AST shape, every differing leaf an identifier (never a type, literal, operator, or string), a bijection that renames *all* occurrences of each renamed token, and no permutation cycles. Partial renames, merges, splits, type-name swaps (`off_t` → `__off64_t`), and any structural edit are rejected, and the comparison stays sound on files tree-sitter cannot parse cleanly. Rename sweeps get their own peel budget (12) separate from the formatting budget; lines reached through peelable commits stay context-anchor evidence when they are anchors.
+Security fixes in long-lived codebases are frequently blamed onto a repository-wide accessor rename that sits between the fix and the commit that actually introduced the flaw (e.g. OpenSSL's `EVP_MD_size` → `EVP_MD_get_size` sweep, blamed on 5 of the 43 Tune cases). Blame peels through such commits when a change is a **strict one-to-one identifier renaming**: identical canonical AST shape, every differing leaf an identifier (never a type, literal, operator, or string), a bijection that renames *all* occurrences of each renamed token, and no permutation cycles. Partial renames, merges, splits, type-name swaps (`off_t` → `__off64_t`), and any structural edit are rejected, and the comparison stays sound on files tree-sitter cannot parse cleanly. Rename sweeps get their own peel budget (12) separate from the formatting budget; lines reached through peelable commits stay context-anchor evidence when they are anchors.
 
-| Split | Version | Top-1 | Top-3 | Top-5 | MRR | H2H (W / L) |
+| `v1` Split | Version | Top-1 | Top-3 | Top-5 | MRR | H2H (W / L) |
 |---|---|---:|---:|---:|---:|---:|
 | **Tune** | Prior release (`97e8491`) | 82 | 111 | 119 | 0.715 | 27 / 3 |
-| **Tune** | **rename peel** | **84** (+2) | **112** (+1) | **121** (+2) | **0.726** (+0.011) | **29 / 3** |
+| **Tune** | rename peel (`83b88d2`) | 84 (+2) | 112 (+1) | 121 (+2) | 0.726 (+0.011) | 29 / 3 |
+| **Tune** | **pure-add lineage** | **85** (+3) | **113** (+2) | **121** (+2) | **0.732** (+0.017) | **30 / 3** |
 | **Holdout** | Prior release (`97e8491`) | 46 | 64 | 70 | 0.631 | 18 / 4 |
-| **Holdout** | **rename peel** | **47** (+1) | 64 | **71** (+1) | **0.638** (+0.007) | **18 / 3** |
-| **All** | Prior release (`97e8491`) | 128 | 175 | 189 | 0.682 | 45 / 7 |
-| **All** | **rename peel** | **131** (+3) | **176** (+1) | **192** (+3) | **0.691** (+0.009) | **47 / 6** |
+| **Holdout** | rename peel (`83b88d2`) | **47** (+1) | 64 | **71** (+1) | **0.638** (+0.007) | **18 / 3** |
+| **Holdout** | pure-add lineage | **47** (+1) | 64 | **71** (+1) | 0.637 (+0.006) | **18 / 3** |
+| **All (`v1`)** | Prior release (`97e8491`) | 128 | 175 | 189 | 0.682 | 45 / 7 |
+| **All (`v1`)** | rename peel (`83b88d2`) | 131 (+3) | 176 (+1) | 192 (+3) | 0.691 (+0.009) | 47 / 6 |
+| **All (`v1`)** | **pure-add lineage** | **132** (+4) | **177** (+2) | **192** (+3) | **0.694** (+0.012) | **48 / 6** |
 
-The Holdout was unsealed once for this change (3 cases improved, 0 worsened) and no tuning was done afterwards. The 28 CVE-tagged cases are unchanged (19 Top-1, 24 Top-3). On the 359-case main benchmark the change is neutral on Top-1 and Top-3 (256 / 299 on all cases, 157 Tune, 99 Holdout) and costs one Top-5 case (308 → 307, a `gitextensions` Tune case moving 5 → 6). Summed per-case time under 12-way parallel execution rose 1.9% on the main Tune split and 3.9% on the security Tune split.
+The `v1` Holdout was unsealed once for rename peel (3 cases improved, 0 worsened) and the `v2` Holdout was unsealed once for pure-addition lineage with no tuning afterwards. On the 359-case main benchmark, rename peel left Top-1/Top-3 unchanged (`256` / `299`) and moved one `gitextensions` Tune case `5 → 6` (Top-5 `308 → 307`).
+
+## Leakage Audit & Message-Visibility Ablation
+
+To confirm causal accuracy comes from diff and symbol evidence rather than fix-commit metadata or prompt injection:
+
+1. **Prompt-injection framing & packet-grounded citations**: `format_adjudication_user_prompt` wraps all untrusted repository text (`fix_diff`, `failure_summary`, candidate `subject`/`body`/`diff`/`pr_context`) in `<untrusted_repo_data>` tags (case-insensitively escaping `</untrusted_repo_data` to `<\/untrusted_repo_data`), and `parse_and_validate_adjudication_for_packet` verifies every `introduced` citation against that accused candidate's own packet (`scenario_s18`).
+2. **Shadow-classifier leakage audit (Tune split only, [`benchmarks/results/leakage_audit_tune.json`](results/leakage_audit_tune.json))**: Leave-one-repo-out regularized pairwise logistic ranker (`L2=1.0`) across **158 contested Top-5 Tune cases** (556 pairs, 16 repos; Holdout sealed):
+
+| Information Set | Top-1 | Pairwise AUC | Delta vs. Previous |
+|---|---:|---:|---:|
+| `metadata_side_channel` (timestamp, diff size, squash/PR) | 71/158 (44.9%) | 0.6924 | — |
+| `message_blind_packet` (+ diff overlap + deterministic terms) | **123/158 (77.9%)** | **0.8993** | **+0.2069 AUC** |
+| `sha_redacted_fix_message` (+ SHA/Fixes-stripped fix msg) | 121/158 (76.6%) | **0.9083** | +0.0090 AUC (−1.27% T1) |
+
+3. **30-case controlled message-visibility ablation ([`benchmarks/results/stage3_message_ablation_30.json`](results/stage3_message_ablation_30.json))**: Paired stateless Gemini 2.5 Flash packet replay (`--adjudicate-top 5`, `fix_commit` zeroed) comparing message-blind packets against packets carrying the SHA-/`Fixes:`-stripped fix message in `failure_summary`, validated through the compiled Rust `parse_and_validate_adjudication_for_packet` + `apply_adjudication` pipeline:
+
+| Condition (`n=30` stratified) | Top-1 | Top-3 / Top-5 | MRR | H2H vs Blame (W / L) | Abstain Verdicts | Guardrail Warnings | Grounding Downgrades |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Plain `git blame` | 20 (66.7%) | 22 / 24 | 0.715 | — | — | — | — |
+| Deterministic only | 22 (73.3%) | 27 / 27 | 0.800 | 3 / 1 | — | — | — |
+| `message_blind` adjudicated | **24 (80.0%)** | 27 / 28 | **0.847** | **4 / 0** | 6 | 0 | **0** |
+| `sha_redacted_message` adjudicated | **26 (86.7%)** | 27 / 28 | **0.884** | **6 / 0** | 5 | 1 | **0** |
+
+Zero false citation-grounding downgrades occurred across all 60 replayed packets; the single guardrail warning in the message-visible arm cleanly ignored an unrecognized candidate SHA. Paired flips: `message_blind` vs. deterministic `+3 / -1`; `sha_redacted_message` vs. `message_blind` `+2 / -0` (`fish_shell-1f18b9715f86` `3 → 1`, `aya-96f19734b282` `2 → 1`).
 
 ## Honest Caveats
 
@@ -145,6 +204,6 @@ The Holdout was unsealed once for this change (3 cases improved, 0 worsened) and
 - **TypeScript organic coverage**: Major TypeScript repositories we probed (`vite`, `rollup`, `prettier`) primarily cite `#PR` numbers rather than commit SHAs. TypeScript/TSX shares the JS/TS tree-sitter engine with JavaScript (`codemirror5`, `express`, `eslint`) and is covered in the synthetic integration suite (`scenario_09`).
 - **Selective precision vs. abstention**: Plain `git blame` shows higher selective precision on `liburing` (80.7% vs. 78.8%) because it abstains on 27 of 28 pure-addition fixes. `git-cause` recovers **26/40 (65.0%)** pure-addition fixes at Top-1 overall and places the true cause in Top-3 **83.3%** of the time (Top-5 **85.8%**) — the candidate window handed to worktree verification and LLM adjudication.
 - **LLM benchmark model note**: Because no local `claude` login or external API key was configured on the benchmark host, LLM adjudication was executed via Gemini Flash over exact `git-cause`-emitted `AdjudicationPacket`s (redacted `fix_commit`, zero repo/file tools) and replayed through `git-cause bench --adjudicate --provider claude-cli --adjudicate-top 5`. Live `--provider claude-cli` / Anthropic / OpenAI / Gemini models may vary slightly in absolute lift.
-- **Security-benchmark labels**: 200 of 228 security cases are labeled by keyword (`overflow`, `bypass`, `crash`, ...) rather than a CVE id (28 cases), so some are hardening or robustness fixes rather than exploitable vulnerabilities. The security miner also accepts three citation phrasings the main miner does not (`introduced since/with/through`, `bug introduced in`, `regression since/introduced`); 3 of 228 cases come from those. Every label is the developer's own claim, not an independent audit.
-- **Security coverage is C-only and generic**: the six security projects are all C, and the ranking uses the same signals as the main benchmark (no vulnerability-specific modelling). 9 of 228 cases abstain.
+- **Security-benchmark labels**: 389 of 470 developer-SHA `v2` cases are labeled by keyword (`overflow`, `bypass`, `crash`, ...) rather than a CVE id (81 cases), so some are hardening or robustness fixes rather than exploitable vulnerabilities. Every developer-SHA label is the developer's own claim, while the separate external `D-SZZ` set (`tcpdump` + `vim`, `n=206`) provides independent manual CVE labels without `Fixes:` selection bias (note `tcpdump` alone trails blame on Top-1 18 vs. 20 while leading Top-3 44 vs. 29 and MRR 0.422 vs. 0.313).
+- **Security coverage is C-only and generic**: all 11 mined developer-SHA security projects are C (`rustls` yielded 0 SHA-citing security fixes under our miner), and the ranking uses generic history signals (no vulnerability-specific modelling). `v2` records 0 abstentions and 31 absent candidates (14 on CVE-tagged cases).
 - Raw per-case outputs are committed under [`benchmarks/results/`](results/).

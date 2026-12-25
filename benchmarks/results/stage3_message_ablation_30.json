@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "subset": "stratified_30 (same cases as stage3_stratified_30.json)",
+  "model": "gemini-2.5-flash (stateless packet replay via GIT_CAUSE_CLAUDE_BIN, redacted fix_commit)",
+  "adjudicate_top": 5,
+  "framing": "<untrusted_repo_data> escaping + packet-grounded citation verification",
+  "plain_blame": {
+    "total": 30,
+    "top1_hits": 20,
+    "top1_rate": 0.6667,
+    "top3_hits": 22,
+    "top5_hits": 24,
+    "mrr": 0.715,
+    "pure_addition_total": 1,
+    "pure_addition_top1_hits": 0,
+    "cause_wins_vs_blame": 0,
+    "blame_wins": 0,
+    "ties_hit": 20,
+    "ties_miss": 10
+  },
+  "deterministic_only": {
+    "total": 30,
+    "top1_hits": 22,
+    "top1_rate": 0.7333,
+    "top3_hits": 27,
+    "top5_hits": 27,
+    "mrr": 0.8,
+    "pure_addition_total": 1,
+    "pure_addition_top1_hits": 1,
+    "cause_wins_vs_blame": 3,
+    "blame_wins": 1,
+    "ties_hit": 19,
+    "ties_miss": 7
+  },
+  "message_blind_adjudicated": {
+    "total": 30,
+    "top1_hits": 24,
+    "top1_rate": 0.8,
+    "top3_hits": 27,
+    "top5_hits": 28,
+    "mrr": 0.847222,
+    "pure_addition_total": 1,
+    "pure_addition_top1_hits": 1,
+    "cause_wins_vs_blame": 4,
+    "blame_wins": 0,
+    "ties_hit": 20,
+    "ties_miss": 6,
+    "abstain_verdicts": 6,
+    "guardrail_warnings": 0,
+    "citation_grounding_downgrades": 0
+  },
+  "sha_redacted_message_adjudicated": {
+    "total": 30,
+    "top1_hits": 26,
+    "top1_rate": 0.8667,
+    "top3_hits": 27,
+    "top5_hits": 28,
+    "mrr": 0.884444,
+    "pure_addition_total": 1,
+    "pure_addition_top1_hits": 1,
+    "cause_wins_vs_blame": 6,
+    "blame_wins": 0,
+    "ties_hit": 20,
+    "ties_miss": 4,
+    "abstain_verdicts": 5,
+    "guardrail_warnings": 1,
+    "citation_grounding_downgrades": 0
+  },
+  "paired_flips": {
+    "blind_vs_deterministic_improved_to_top1": 3,
+    "blind_vs_deterministic_regressed_from_top1": 1,
+    "msg_vs_blind_improved_to_top1": 2,
+    "msg_vs_blind_regressed_from_top1": 0
+  },
+  "cases": [
+    {
+      "repo": "liburing",
+      "id": "mined-9fe931bdba6e",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "02b642b87f71313ca23b79fe0a55f3c2b52ae2f4",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "02b642b87f71313ca23b79fe0a55f3c2b52ae2f4",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "liburing",
+      "id": "mined-cafcc7298752",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "fa56f1885f3a4579b5a64ec3cbf1344362a660c9",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "fa56f1885f3a4579b5a64ec3cbf1344362a660c9",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "libbpf",
+      "id": "mined-93f360cf4b46",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "168630f852d078268fa96ce1b9605a5bc868355e",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "168630f852d078268fa96ce1b9605a5bc868355e",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "libbpf",
+      "id": "mined-4884bf3dbd08",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "385b2d1738170cb2e4c1b86f175fd2ff89af11b9",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "385b2d1738170cb2e4c1b86f175fd2ff89af11b9",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-e45e146ce036",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "abaf54f0f8e2f331e4c3038c1cfb21cfbdcc7a04",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "abaf54f0f8e2f331e4c3038c1cfb21cfbdcc7a04",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fish_shell",
+      "id": "fish_shell-1f18b9715f86",
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "deterministic_rank": 3,
+      "message_blind": {
+        "rank": 3,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "2f6b1eaaf9ca609a3425000b6c35ce282a26b4a1",
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "aya",
+      "id": "aya-96f19734b282",
+      "is_pure_addition": false,
+      "blame_rank": 5,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 2,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "low",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "aya",
+      "id": "aya-3d03c8a8e0a9",
+      "is_pure_addition": true,
+      "blame_rank": null,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "5d13fd5acaa90efedb76d371b69431ac9a262fdd",
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-ac40b39e12c8",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "46478fad53774fad76d829f51679824d0131a0b3",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "46478fad53774fad76d829f51679824d0131a0b3",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "pytest",
+      "id": "pytest-f36b07a43210",
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "deterministic_rank": null,
+      "message_blind": {
+        "rank": null,
+        "verdict": "introduced",
+        "cause_commit": "76667b24b86e5fa3c976640b1120dda6855fa8a8",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": null,
+        "verdict": "introduced",
+        "cause_commit": "76667b24b86e5fa3c976640b1120dda6855fa8a8",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-5180d1e0edc9",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "70c615c5ff7d25e91dd50190945ef295b9ce7f09",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "70c615c5ff7d25e91dd50190945ef295b9ce7f09",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "codemirror5",
+      "id": "codemirror5-28fe151c63cf",
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "deterministic_rank": null,
+      "message_blind": {
+        "rank": null,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": null,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "express",
+      "id": "express-f53686a2f3d9",
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "deterministic_rank": 3,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "1c2e9a476c50640ea4a15700727156b8da9008dd",
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "1c2e9a476c50640ea4a15700727156b8da9008dd",
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "express",
+      "id": "express-9ff2f81a10d0",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "1bc9a1af6a9eb007415cb58bc9f079f55648a21c",
+        "confidence": "low",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "low",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "eslint",
+      "id": "eslint-25db3d225d87",
+      "is_pure_addition": false,
+      "blame_rank": null,
+      "deterministic_rank": 3,
+      "message_blind": {
+        "rank": 3,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 3,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "ebpf",
+      "id": "ebpf-b56cdb8d8268",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "61fea719f583d994a8ce3fb87bcda9e7231cb174",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "61fea719f583d994a8ce3fb87bcda9e7231cb174",
+        "confidence": "high",
+        "warnings": [
+          "LLM returned unrecognized candidate commit '8a3d7e51c614f7431def3d58d3389ec124a2aaae'; ignored"
+        ]
+      }
+    },
+    {
+      "repo": "ebpf",
+      "id": "ebpf-04f5d394e9dd",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "b6738990cfa30326ea1b5a0916a85d50f2c3e528",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "b6738990cfa30326ea1b5a0916a85d50f2c3e528",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fzf",
+      "id": "fzf-069d71a84015",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "cdcab267660473de1621b4a1d8c8f2d4d43f05ae",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "cdcab267660473de1621b4a1d8c8f2d4d43f05ae",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fzf",
+      "id": "fzf-5ed87ffcb920",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "4811e52af3ed7f89e82baa908f9a8a25fb593361",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "4811e52af3ed7f89e82baa908f9a8a25fb593361",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fmt",
+      "id": "fmt-fc723fd6c707",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "11f2f30f0b9e07363dd6dfc8d62891c68ec7cc4b",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "11f2f30f0b9e07363dd6dfc8d62891c68ec7cc4b",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fmt",
+      "id": "fmt-18af1dc460ae",
+      "is_pure_addition": false,
+      "blame_rank": 4,
+      "deterministic_rank": 6,
+      "message_blind": {
+        "rank": 4,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 5,
+        "verdict": "cannot_tell",
+        "cause_commit": null,
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "nlohmann_json",
+      "id": "nlohmann_json-35b47c2793d1",
+      "is_pure_addition": false,
+      "blame_rank": 2,
+      "deterministic_rank": 2,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "0f073e26eb62df4743b8da03679ed8e43cc95583",
+        "confidence": "low",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "0f073e26eb62df4743b8da03679ed8e43cc95583",
+        "confidence": "low",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "nlohmann_json",
+      "id": "nlohmann_json-bb1b4c934e72",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "6e4910d5c5638bedbc3ff650d1b6b91249a927a3",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "6e4910d5c5638bedbc3ff650d1b6b91249a927a3",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-433da211857c",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "c3d43f413ee35882547777c1606159e91f030f33",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "c3d43f413ee35882547777c1606159e91f030f33",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "jgit",
+      "id": "jgit-86d06851da54",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "ab51fe2bdb9d7f05287b686e75be7afc46d0c8f5",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "ab51fe2bdb9d7f05287b686e75be7afc46d0c8f5",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "junit5",
+      "id": "junit5-dc5b6d7d7816",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "58d455c6da6ce482e079d27892c058dd759cc6a7",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "58d455c6da6ce482e079d27892c058dd759cc6a7",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-3948354070b9",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 3,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "1bb9dad31922f7557acddabaed5de1faac24d7df",
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "1bb9dad31922f7557acddabaed5de1faac24d7df",
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "gitextensions",
+      "id": "gitextensions-fce1fd0e50d8",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "f8c035302bba1351d88b5159e5ec93bfbbc5933d",
+        "confidence": "medium",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "f8c035302bba1351d88b5159e5ec93bfbbc5933d",
+        "confidence": "medium",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-20d36cd9a22b",
+      "is_pure_addition": false,
+      "blame_rank": 1,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "aacc71e58520309027fd39e30038e6c42bdc9a2f",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "aacc71e58520309027fd39e30038e6c42bdc9a2f",
+        "confidence": "high",
+        "warnings": []
+      }
+    },
+    {
+      "repo": "fish_shell_cpp",
+      "id": "fish_shell_cpp-6df09b375321",
+      "is_pure_addition": false,
+      "blame_rank": 2,
+      "deterministic_rank": 1,
+      "message_blind": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "a2d816710fc336e0a964e11b798cd5fb19043760",
+        "confidence": "high",
+        "warnings": []
+      },
+      "sha_redacted_message": {
+        "rank": 1,
+        "verdict": "introduced",
+        "cause_commit": "a2d816710fc336e0a964e11b798cd5fb19043760",
+        "confidence": "high",
+        "warnings": []
+      }
+    }
+  ]
+}
