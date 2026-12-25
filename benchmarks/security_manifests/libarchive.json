@@ -1,0 +1,14 @@
+[
+  {
+    "id": "libarchive-52efa50c6965",
+    "fix_commit": "52efa50c69653029687bfc545703b7340b7a51e2",
+    "expected_causes": [
+      "01a2d329dfc71741892e2b590cf9fb25092474a0"
+    ],
+    "category": "fixes_trailer",
+    "description": "RAR reader: fix heap-use-after-free in RAR (v4) filter code",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  }
+]

@@ -11,7 +11,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-120665"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-aed986f07b58",
@@ -22,7 +23,8 @@
     "category": "fixes_trailer",
     "description": "ssl: do not use stale SSL_CTX after stateless cookie callbacks",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-6a9d4acb5f7c",
@@ -33,7 +35,8 @@
     "category": "fixes_trailer",
     "description": "rsa_kem: check secretlen before writing the RSASVE secret",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-7c3d99088bdf",
@@ -44,7 +47,8 @@
     "category": "fixes_trailer",
     "description": "include/internal/safe_math.h: fix unsigned limits for narrow integer types",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-c576d35a85d9",
@@ -55,7 +59,8 @@
     "category": "fixes_trailer",
     "description": "include/internal/safe_math.h: allow minimum signed products in the portable helper",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-83eed255aa53",
@@ -66,7 +71,8 @@
     "category": "fixes_trailer",
     "description": "include/internal/safe_math.h: fix unsigned multiplication overflow results",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-84782b18e404",
@@ -77,7 +83,8 @@
     "category": "fixes_trailer",
     "description": "include/internal/safe_math.h: extend the domain of safe fused multiply and divide",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-d6e619527993",
@@ -91,7 +98,8 @@
     "cves": [
       "CVE-2026-107494",
       "CVE-2026-84784"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-bd9b7d799a87",
@@ -102,7 +110,8 @@
     "category": "fixes_trailer",
     "description": "safe_math.h: avoid undefined behaviour in OSSL_SAFE_MATH_MINS/MAXS",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-1d5bda32ce1e",
@@ -113,7 +122,8 @@
     "category": "fixes_trailer",
     "description": "providers/.../digests/kt_prov.c: make kt_length_encode() bound explicit",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-b4ed1a8163d1",
@@ -126,7 +136,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-124709"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-8a7d94bd8357",
@@ -137,7 +148,8 @@
     "category": "fixes_trailer",
     "description": "providers/implementations/kem/ml_kem_kem.c: do FIPS self-test before context allocation",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-c02973aa85b9",
@@ -148,7 +160,8 @@
     "category": "fixes_trailer",
     "description": "ssl/t1_lib.c: always initialize sig.ctx in tls1_set_sigalgs_list()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-12a903f25738",
@@ -159,7 +172,8 @@
     "category": "fixes_trailer",
     "description": "fuzz/test-corpus.c: fix time-of-check time-of-use filesystem race condition",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-6cfe188ea9ae",
@@ -172,7 +186,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-88822"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-5dbd6501ee6c",
@@ -183,7 +198,8 @@
     "category": "fixes_trailer",
     "description": "Fix missing bounds check in GCM setivinv()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-ce58c02c5ba3",
@@ -196,7 +212,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-88823"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-fd41cfc4a140",
@@ -207,7 +224,8 @@
     "category": "fixes_trailer",
     "description": "crypto/bio/bf_readbuff.c: fix signed integer overflow in readbuffer BIO resize",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-97e3ce610ba8",
@@ -218,7 +236,8 @@
     "category": "fixes_trailer",
     "description": "crypto/x509/x509_vpm.c: copy string verify parameters as strings",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-fdab63f53859",
@@ -229,7 +248,8 @@
     "category": "fixes_trailer",
     "description": "apps/pkcs12.c: fix double free when -jdktrust OID is used",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-1a97d4178935",
@@ -240,7 +260,8 @@
     "category": "fixes_trailer",
     "description": "Fix use-after-free of PSK binder pointer on packet growth",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-0e2a7f23387c",
@@ -251,7 +272,8 @@
     "category": "fixes_trailer",
     "description": "apps/lib/cmp_mock_srv.c: Fix NULL dereference of ASN1_INTEGER in refcert_cmp()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-4c49f3f1103f",
@@ -262,7 +284,8 @@
     "category": "fixes_trailer",
     "description": "Fix use-after-free in EC_GROUP_get_ecpkparameters()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-b86b1098fd7e",
@@ -273,7 +296,8 @@
     "category": "fixes_trailer",
     "description": "crypto/x509/x509_lu.c: avoid freeing X509_OBJECTs in X509_STORE_get0_objects()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-aee3523489be",
@@ -284,7 +308,8 @@
     "category": "fixes_trailer",
     "description": "Fix double free in server client-certificate parse error path",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-f2924392d329",
@@ -295,7 +320,8 @@
     "category": "fixes_trailer",
     "description": "BIO_vprintf: fix off-by-one at 512-byte buffer boundary",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-1f5a44a66df4",
@@ -306,7 +332,8 @@
     "category": "fixes_trailer",
     "description": "crypto/x509/pcy_cache.c: fix ext_pcons leak in policy_cache_new()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-ea7dbd4fee74",
@@ -317,7 +344,8 @@
     "category": "fixes_trailer",
     "description": "rec_layer_s3.c: prevent max_early_data overflow in ossl_early_data_count_ok()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-25b37961f734",
@@ -328,7 +356,8 @@
     "category": "fixes_trailer",
     "description": "Prevent integer overflow in ASN1_mbstring_ncopy",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-4d9e2a5797ec",
@@ -339,7 +368,8 @@
     "category": "fixes_trailer",
     "description": "ssl/quic/quic_ackm.c: fix use after free for apkt in ackm_on_pkts_acked()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-78dd79823215",
@@ -350,7 +380,8 @@
     "category": "fixes_trailer",
     "description": "rsa_sig: reject short buffers in raw verify_recover",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-a21f77dbc99c",
@@ -361,7 +392,8 @@
     "category": "fixes_trailer",
     "description": "crypto/evp: fix double free of tmp_keymgmt in sig/kem/asym init",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-ecb4757b377f",
@@ -372,7 +404,8 @@
     "category": "fixes_trailer",
     "description": "crypto/evp/m_sigver.c: fix potential double free on error path in do_sigver_init",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-82befaf246e9",
@@ -383,7 +416,8 @@
     "category": "fixes_trailer",
     "description": "providers: Nullify BIO pointer after free to prevent double free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-7f98abc730f7",
@@ -394,7 +428,8 @@
     "category": "fixes_trailer",
     "description": "crypto/dso/dso_win32.c: fix win32_joiner buffer sizing for dir-only paths",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-2f3704f3b684",
@@ -405,7 +440,8 @@
     "category": "fixes_trailer",
     "description": "Fix OOB read in EC_GROUP_new_from_params() with zero-length generator",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-aeea7dfaff44",
@@ -416,7 +452,8 @@
     "category": "fixes_trailer",
     "description": "Fix double-free in mlx_kem_dup() default case",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-78ced6c88ae3",
@@ -427,7 +464,8 @@
     "category": "fixes_trailer",
     "description": "quic_channel.c: avoid integer overflow in ossl_quic_channel_set_max_data_request",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-1d2d30377017",
@@ -438,7 +476,8 @@
     "category": "fixes_trailer",
     "description": "quic: fix NULL deref in ossl_quic_new_from_listener()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-18097ee96131",
@@ -449,7 +488,8 @@
     "category": "fixes_trailer",
     "description": "apps/lib/apps.c: use fstat on an opened fd in app_mmap_file()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-b9cd3ae9af17",
@@ -460,7 +500,8 @@
     "category": "fixes_trailer",
     "description": "crypto/property/property.c: avoid NULL dereference in impl_cache_free()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-a24fbf403a89",
@@ -471,7 +512,8 @@
     "category": "fixes_trailer",
     "description": "SLH-DSA: Fix Integer overflow in msg_encode leading to buffer overflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-6cdcfd710600",
@@ -483,7 +525,8 @@
     "category": "fixes_trailer",
     "description": "Fix ECDSA sig CTX dup \"sig\" aliasing, error paths",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-d8ea426e0931",
@@ -494,7 +537,8 @@
     "category": "fixes_trailer",
     "description": "ech: fix off-by-one in hpke_decrypt_encch extensions length bounds check",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-3a5fa572bec5",
@@ -505,7 +549,8 @@
     "category": "fixes_trailer",
     "description": "ssl/ech/ech_store.c: avoid NULL dereference in ech_decode_one_entry()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-9fe7bf38822b",
@@ -516,7 +561,8 @@
     "category": "fixes_trailer",
     "description": "ssl/ech/ech_internal.c: avoid NULL dereference in ossl_ech_get_ch_offsets",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-3dc9834fb0da",
@@ -527,7 +573,8 @@
     "category": "fixes_trailer",
     "description": "ssl/ech/ech_internal.c: avoid memory leak in ossl_ech_get_retry_configs()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-2bd2451da269",
@@ -538,7 +585,8 @@
     "category": "fixes_trailer",
     "description": "apps/s_server.c: call OPENSSL_DIR_end after directory traversal in ech_load_dir",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-63f62bf4e551",
@@ -549,7 +597,8 @@
     "category": "fixes_trailer",
     "description": "srtpkdf.c: avoid ctx NULL dereference kdf_srtpkdf_set_ctx_params()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-7ad410d6c6a2",
@@ -560,7 +609,8 @@
     "category": "fixes_trailer",
     "description": "crypto/bio/bf_buff.c: drop extraneous ctx NULL check in buffer_ctrl()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-f7f2874c8a8e",
@@ -571,7 +621,8 @@
     "category": "fixes_trailer",
     "description": "apps/storeutl.c: avoid signed integer overflow in indent_printf()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-eb851cc1fb98",
@@ -582,7 +633,8 @@
     "category": "fixes_trailer",
     "description": "apps/enc.c: avoid signed integer overflow on bufsize assignment",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-29864f2b0f10",
@@ -593,7 +645,8 @@
     "category": "fixes_trailer",
     "description": "Fix P-384 curve on lower-than-P9 PPC64 targets",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-4a5088259e78",
@@ -604,7 +657,8 @@
     "category": "fixes_trailer",
     "description": "ssl_cipher_get_overhead(): Replace size_t with int and add the checks",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-48e3cf25a80d",
@@ -616,7 +670,8 @@
     "category": "fixes_trailer",
     "description": "ssl/statem: Replace size_t with int and add the checks",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-f4174b6db416",
@@ -627,7 +682,8 @@
     "category": "fixes_trailer",
     "description": "signature/dsa_sig.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-df0ee35b53a6",
@@ -638,7 +694,8 @@
     "category": "fixes_trailer",
     "description": "signature/ecdsa_sig.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-882a387d0dc1",
@@ -649,7 +706,8 @@
     "category": "fixes_trailer",
     "description": "rsa/rsa_pmeth.c: Add the checks for the EVP_MD_CTX_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-165797c7d829",
@@ -660,7 +718,8 @@
     "category": "fixes_trailer",
     "description": "ssl/ssl_lib.c: Add the check before cast from int to unsigned",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-bcf81f742dde",
@@ -672,7 +731,8 @@
     "category": "fixes_trailer",
     "description": "ssl/tls13_enc.c: Replace size_t with int and add the checks",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-9f6a48749afd",
@@ -684,7 +744,8 @@
     "category": "fixes_trailer",
     "description": "ssl/t1_lib.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-68d6dd335459",
@@ -695,7 +756,8 @@
     "category": "fixes_trailer",
     "description": "rands/drbg_hash.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-81f2b0420aba",
@@ -706,7 +768,8 @@
     "category": "fixes_trailer",
     "description": "rands/drbg_hmac.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-e97f468589e8",
@@ -717,7 +780,8 @@
     "category": "fixes_trailer",
     "description": "macs/kmac_prov.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-6c0f154750a3",
@@ -728,7 +792,8 @@
     "category": "fixes_trailer",
     "description": "signature/rsa_sig.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-7638f4016a94",
@@ -739,7 +804,8 @@
     "category": "fixes_trailer",
     "description": "kdfs/hmacdrbg_kdf.c: Add checks for the EVP_MD_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-18a30b5637cf",
@@ -750,7 +816,8 @@
     "category": "fixes_trailer",
     "description": "store/store_lib.c: Add the checks for the EVP_MD_CTX_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-15e06b12ee9d",
@@ -761,7 +828,8 @@
     "category": "fixes_trailer",
     "description": "dsa/dsa_pmeth.c: Add the checks for the EVP_MD_CTX_get_size()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-02b1636fe3db",
@@ -774,7 +842,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2021-3449"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-a5a95f8d65c2",
@@ -785,7 +854,8 @@
     "category": "introduced_by_sha",
     "description": "crypto/sparcv9cap.c: fix overstep in getisax.",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "openssl-392fa7a952e9",
@@ -798,6 +868,7 @@
     "security_label": "cve",
     "cves": [
       "CVE-2014-3569"
-    ]
+    ],
+    "source": "developer_sha"
   }
 ]

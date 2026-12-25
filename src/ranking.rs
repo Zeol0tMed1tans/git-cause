@@ -28,6 +28,9 @@ pub struct FixProfile {
     pub test_seed_count: usize,
     /// `true` when every relevant seed is a pure addition (zero deleted lines).
     pub pure_addition_only: bool,
+    /// `true` when every relevant substantive seed is a pure deletion (zero added lines).
+    #[serde(default)]
+    pub delete_only: bool,
     /// Distinct files touched by extracted seeds.
     pub files: Vec<String>,
     /// Distinct symbols enclosing extracted seeds.
@@ -249,14 +252,14 @@ pub fn rank_candidates(
     }
 }
 
-/// Fuses a [`VerificationReport`] into a deterministic [`CauseReport`].
+/// Fuses a worktree [`VerificationReport`] into a deterministic [`CauseReport`].
 ///
 /// If pre-flight checks failed (`status != Completed`), deterministic scores and ranking
 /// remain untouched and the verification warnings are appended.
 ///
 /// # Errors
 ///
-/// Propagates git metadata errors if an `ExactFirstBad` commit absent from the report must be loaded.
+/// Propagates git metadata errors if an `ExactFirstBad` commit absent from deterministic analysis must be loaded.
 pub fn apply_verification(
     mut report: CauseReport,
     verification: VerificationReport,
@@ -346,9 +349,9 @@ pub fn apply_verification(
     Ok(report)
 }
 
-/// Fuses an [`AdjudicationReport`] into a [`CauseReport`].
+/// Fuses a LLM [`AdjudicationReport`] into a [`CauseReport`].
 ///
-/// Preserves worktree-verification ground-truth tier primacy and caps LLM-only confidence below `High`
+/// Preserves worktree ground-truth tier primacy and caps LLM-only confidence below `High`
 /// when deterministic evidence alone was not already strong.
 #[must_use]
 pub fn apply_adjudication(
@@ -1272,6 +1275,7 @@ const fn empty_fix_profile() -> FixProfile {
         production_seed_count: 0,
         test_seed_count: 0,
         pure_addition_only: false,
+        delete_only: false,
         files: Vec::new(),
         symbols: Vec::new(),
     }
@@ -1299,6 +1303,7 @@ fn build_fix_profile(seed_set: &SeedSet) -> FixProfile {
         production_seed_count,
         test_seed_count,
         pure_addition_only: seed_set.has_pure_addition_only,
+        delete_only: seed_set.has_pure_deletion_only,
         files: files.into_iter().collect(),
         symbols: symbols.into_iter().collect(),
     }

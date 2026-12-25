@@ -89,7 +89,7 @@ pub fn schema_document() -> Value {
             "bench": {
                 "json_report": "EvalReport",
                 "exit_codes": [0, 1],
-                "key_fields": ["schema_version", "git_cause", "plain_blame", "cause_wins", "blame_wins", "ties_hit", "ties_miss", "abstain_reasons", "total_elapsed_ms", "cases"]
+                "key_fields": ["schema_version", "git_cause", "plain_blame", "cause_wins", "blame_wins", "ties_hit", "ties_miss", "abstain_reasons", "slices", "total_elapsed_ms", "cases"]
             },
             "symbols": {
                 "json_report": "SymbolInfo[]",
@@ -221,6 +221,7 @@ mod tests {
             ties_hit: 0,
             ties_miss: 0,
             abstain_reasons: std::collections::BTreeMap::new(),
+            slices: std::collections::BTreeMap::new(),
             total_elapsed_ms: 0,
             cases: Vec::new(),
         };

@@ -1,0 +1,971 @@
+[
+  {
+    "id": "ovs-935ed06a239c",
+    "fix_commit": "935ed06a239c13d2702dfb456db8f4fed0bb568e",
+    "expected_causes": [
+      "7dc18ae96d33813a68367e72da5edbdd95d1a35a"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-native-tnl: Check ERSPAN header length before reading it.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-c7e811e0dfc1",
+    "fix_commit": "c7e811e0dfc1f32df532bf133dea7baa3c755efe",
+    "expected_causes": [
+      "f6c8a6b163af343c66aea54953553d84863835f7"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-execute: Check ARP header length in set_arp().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-f2211f8cf427",
+    "fix_commit": "f2211f8cf427cbabeccda98307f0fbeb72ca5858",
+    "expected_causes": [
+      "6c2a93064afe8d812e4506880d1fd8f96108f92a",
+      "501f665a5a4b3eafa75f020ab77c1d62f7840172"
+    ],
+    "category": "fixes_trailer",
+    "description": "packets: Don't update the checksum of a truncated TCP or SCTP header.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-9e67de73af2f",
+    "fix_commit": "9e67de73af2f9298f0d84fe4ad988dc226dd0306",
+    "expected_causes": [
+      "aaca4fe0ce9e90a41b3f4db84be7d05823c733e4"
+    ],
+    "category": "fixes_trailer",
+    "description": "dp-packet: Store the number of bytes to preserve in cutlen.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-61666320df35",
+    "fix_commit": "61666320df35517e9d5ede08262baaf53783c339",
+    "expected_causes": [
+      "23c01b196ff77e15fd83e27fad638ac93eaacaff"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-dpdk: Propagate error for QoS queue stats.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-9f8ad1ae697f",
+    "fix_commit": "9f8ad1ae697f4d4a65783554d4dec1de2169468a",
+    "expected_causes": [
+      "e9f8f9367e9e654b9582279608af86ea3744a2a0"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb: Fix divide-by-zero and overflow detection in mul_int().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-f450e1b23298",
+    "fix_commit": "f450e1b2329878ba524b1e50e8c0567ec0f51724",
+    "expected_causes": [
+      "bd5e81a0e596dd012d11824cce69b7c80ae107c5"
+    ],
+    "category": "fixes_trailer",
+    "description": "conntrack: Handle FTP buffer overflow during NAT ALG rewrite.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-26ac5c74a267",
+    "fix_commit": "26ac5c74a26740c716e694c855f19e2b46c24153",
+    "expected_causes": [
+      "1b1d2e6daa563cc91f974ffdc082fb3a8b424801"
+    ],
+    "category": "fixes_trailer",
+    "description": "raft: Reject append_request with log index overflow.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-10fb3d831ad2",
+    "fix_commit": "10fb3d831ad29851e7b9bcf9ed5bc29d8d5cf76e",
+    "expected_causes": [
+      "323ae1e808e6ac503f5c7ddd50a79d908fdd0e41"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-xlate: Evict stale recirc datapath flows.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-0a1303287f64",
+    "fix_commit": "0a1303287f6450b5e923fbd664affefe9378a71d",
+    "expected_causes": [
+      "e60e935b1f37058e8a3e1a57d6a8fdd566df304c"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-execute: Validate ND option length in odp_set_nd().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-40eb60108e0f",
+    "fix_commit": "40eb60108e0ff3caeb79d519e9df1b16bbdc266d",
+    "expected_causes": [
+      "ff1d2c1626b2623c066f49e698077152db443831"
+    ],
+    "category": "fixes_trailer",
+    "description": "process: Check return value of get_raw_process_info().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-7c31be6d6c34",
+    "fix_commit": "7c31be6d6c34fc8432a93e2e184fe8bb71907d22",
+    "expected_causes": [
+      "bd5e81a0e596dd012d11824cce69b7c80ae107c5"
+    ],
+    "category": "fixes_trailer",
+    "description": "conntrack: Fix replace_substring to handle larger packets.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-851017f799ee",
+    "fix_commit": "851017f799eeb52a5eb7d2dba3537c6595a7a195",
+    "expected_causes": [
+      "51946d22274cd591dc061358fb507056fbd91420"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-idl: Check ovsdb_datum_find_key() return value before using pos.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-a0453832f42d",
+    "fix_commit": "a0453832f42d2b2d9e3891935893bf82d4f20688",
+    "expected_causes": [
+      "1fc11c5948cf83b47588ec1eaa4eef437c2df373"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-util: Fix Coverity warning in commit_encap_decap_action().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-a225a311b33c",
+    "fix_commit": "a225a311b33c7d932d9520506fdb23615dde41a0",
+    "expected_causes": [
+      "b847adc620063f873e66f9c75c18b803941d9c99"
+    ],
+    "category": "fixes_trailer",
+    "description": "fatal-signal: Add mutex protection to fatal_signal_atexit_handler().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-e150d4099333",
+    "fix_commit": "e150d40993335f845ef1bf5abdc3a33747dea6da",
+    "expected_causes": [
+      "e60e935b1f37058e8a3e1a57d6a8fdd566df304c"
+    ],
+    "category": "fixes_trailer",
+    "description": "packets: Validate ND option length in packet_set_nd().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-fc3d3dc300c2",
+    "fix_commit": "fc3d3dc300c20065c5e340b5b0ffbd1cd361b24e",
+    "expected_causes": [
+      "a489b16854b590004e3234573721fd0f676b3295"
+    ],
+    "category": "fixes_trailer",
+    "description": "conntrack: Fix Coverity warning in conn_key_hash().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-e03eac274d82",
+    "fix_commit": "e03eac274d828c00752b82a449fc1acd814711c6",
+    "expected_causes": [
+      "e2a2415600806c805ffafee19dba3c3e35274506"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovs-router: Fix potential integer overflow.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-b5e6e609c98c",
+    "fix_commit": "b5e6e609c98c7cadb89cdd58534bfdbef561b49f",
+    "expected_causes": [
+      "d8836302400ff061b46fc97cc64cf7d17bdb8ffc"
+    ],
+    "category": "fixes_trailer",
+    "description": "packets: Rework outer checksum helper for Coverity.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-c34c21bb0184",
+    "fix_commit": "c34c21bb0184fab6856ca332b2d678941fb691ba",
+    "expected_causes": [
+      "1b1d2e6daa563cc91f974ffdc082fb3a8b424801"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb: raft: Actually suppress the disruptive server.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-7f33eed25a81",
+    "fix_commit": "7f33eed25a81d9c003833b98e71afa19d8728a01",
+    "expected_causes": [
+      "0d9dc8e9ca4a67b1c89d0f7e8af7bde39958c2c8",
+      "27130224cd5c3e5d49771d0284edc4042d2cf520",
+      "0442bfb11d6ccbf11754ef1d6de603b970465302",
+      "f9d30390392c120ed7e57a84bf00b3935f35f39d"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif: Maintain upcall_pid, mtu and hash.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-5d0c98d1c235",
+    "fix_commit": "5d0c98d1c2356f4c5d9f9cad92577c0d060bda9b",
+    "expected_causes": [
+      "1579cf677fcb481b30d821ad07e45dd58c70f67d"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netlink: Fix memory leak when re-add vport channel.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-6a61a70fcb61",
+    "fix_commit": "6a61a70fcb614e7e81afa9ddbb3bab81ec6d6a75",
+    "expected_causes": [
+      "f358a2cb2e545bd3ec3390892477441797f9a351"
+    ],
+    "category": "fixes_trailer",
+    "description": "classifier: Fix race for prefix tree configuration.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-40ba3fc93612",
+    "fix_commit": "40ba3fc93612c5bbafa693f460cecf525921c1eb",
+    "expected_causes": [
+      "e7e9973b80d3e2370e9a0072b34ec7591dc3f7f8"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-native-tnl: Fix use of uninitialized RSS hash.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-e6844c646003",
+    "fix_commit": "e6844c64600385278a65969990cd8ac3451324f0",
+    "expected_causes": [
+      "11990a5274f7411eb5a07f6accef9f17d32eb7e4"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-idl: Fix use of uninitialized datum for graph consistency check.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-cd922bdd1b52",
+    "fix_commit": "cd922bdd1b52daee807c791088b1ceb9522f7e2a",
+    "expected_causes": [
+      "485ac63d10f8af22030c8b71de77094eee4f0672"
+    ],
+    "category": "fixes_trailer",
+    "description": "db-ctl-base: Fix uninitialized datum fields while checking conditions.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-a20e2c8ce289",
+    "fix_commit": "a20e2c8ce289a47c8f745986c10fc0e367cd55c1",
+    "expected_causes": [
+      "e0e4266a90a28c2313cde6951d32d70680af327d"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-types: Fix use of uninitialized reference type.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-464bc6f9c4c9",
+    "fix_commit": "464bc6f9c4c9a119693f2e69104b2dc83c5969d8",
+    "expected_causes": [
+      "180ab2fd635e03ffab5381bb1c22dda3f13aea7c"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-upcall: Fix use of uninitialized missed dumps counter.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-54c4fd2209c7",
+    "fix_commit": "54c4fd2209c7ad2b06dbc1b84cc9173cb01d20b6",
+    "expected_causes": [
+      "fae1ae0434cd530f1487caa22edf093691504278"
+    ],
+    "category": "fixes_trailer",
+    "description": "stream: replay: Fix potential NULL dereference on write failure.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-da12d3d9c45a",
+    "fix_commit": "da12d3d9c45aa0627e088beb3ba4d057234e8ecd",
+    "expected_causes": [
+      "933aaf9444a6e109d360425a98aac6cd0891ef60"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofp-actions: Fix use of uninitialized padding in set-field.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-4a9c06ba0a57",
+    "fix_commit": "4a9c06ba0a571bb6fbd1d02caff85314c18e58b5",
+    "expected_causes": [
+      "03fc1ad78521544c7269355ec72fec8c2373b96d"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-native-tnl: Fix Coverity integer overflows report.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-01769004c498",
+    "fix_commit": "01769004c498b05f3c50f5a4b0ed0ce04cc86ed5",
+    "expected_causes": [
+      "e85e8a7541cbe7d9c57bd34ae99d47edad92f111"
+    ],
+    "category": "fixes_trailer",
+    "description": "hash: Fix integer overflow before widen in hash_finish32().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-9f0c6e16e309",
+    "fix_commit": "9f0c6e16e309076ef03bff9965e31d89cb841f9c",
+    "expected_causes": [
+      "be48173310718f09e77fe377e3b901658eb8f06d"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-dpdk: Fix race condition in mempool information dump.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-f9078407a9d8",
+    "fix_commit": "f9078407a9d8dffffc391ccfe144de823436cae6",
+    "expected_causes": [
+      "516569d31fbff5c8febd388ac3ad752e8402ebe4"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-xlate: Initialize observe_offset for sample actions.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-16f6885353c2",
+    "fix_commit": "16f6885353c2820adc3c217bd2588d35748f0849",
+    "expected_causes": [
+      "4ea96698f66792302b88b06c756862e24cc5b88e"
+    ],
+    "category": "fixes_trailer",
+    "description": "ipf: Handle common case of ipf defragmentation.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-f2e4195b0c87",
+    "fix_commit": "f2e4195b0c87e4c80d7e4031516beea7133d1338",
+    "expected_causes": [
+      "3337e6d91c5b5657b3e91cff091289c4eb0aeba9"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-linux: Fix uninitialized gso_type case.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-d97eee88e580",
+    "fix_commit": "d97eee88e58013b608ce134521c40e537509c939",
+    "expected_causes": [
+      "07ff77ccb82a42c5187636b309132a602af027d5"
+    ],
+    "category": "fixes_trailer",
+    "description": "db-ctl-base: Initialize the output variable in the ctx structure.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-b253d74d48e0",
+    "fix_commit": "b253d74d48e0cbf51bb46b99dc145d62a0565ea2",
+    "expected_causes": [
+      "5767a79a40599e5e6e70662833b27ffdbdab7e37"
+    ],
+    "category": "fixes_trailer",
+    "description": "cfm: Fix possible integer overflow in tc_add_matchall_policer().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-18436bed853c",
+    "fix_commit": "18436bed853c8e8178c77857408974bb170c5195",
+    "expected_causes": [
+      "ed2300cca0d335900fcdca6c7389428e04781a34"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-linux: Fix possible int overflow in tc_add_matchall_policer().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-4837b5fed310",
+    "fix_commit": "4837b5fed31037d57fec1ae21adf210a07449fd3",
+    "expected_causes": [
+      "08e9e5337383afd16a225334cb2549a027280537",
+      "5f219af8b3c723d7117c075941ab80fe6a6c768f"
+    ],
+    "category": "fixes_trailer",
+    "description": "socket: Fix uninitialized values in inet_parse_ functions.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-51a2476bc231",
+    "fix_commit": "51a2476bc2311fe26ac98af92d188a762a208457",
+    "expected_causes": [
+      "bbe2e39287476e7ba3e71d064adb8c0735cf0e95"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpctl: Fix uninitialized value when deleting flows.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-8359cc422e65",
+    "fix_commit": "8359cc422e6541af58d306803a13225b2d01265f",
+    "expected_causes": [
+      "03fc1ad78521544c7269355ec72fec8c2373b96d"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-native-tnl: Fix use of uninitialized offset on SRv6 header pop.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-3833506db0de",
+    "fix_commit": "3833506db0de7a9c7e72b82323bc1c355d2c03b3",
+    "expected_causes": [
+      "1116459b3ba813ca0e5f458f436309688dfcd1e5"
+    ],
+    "category": "fixes_trailer",
+    "description": "conntrack: Fully initialize conn struct before insertion.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-bf7c0b0a90b2",
+    "fix_commit": "bf7c0b0a90b2b6154088ec990ec21e41702c015d",
+    "expected_causes": [
+      "77ab5fd2a95ba2fef5bbe25aaa429776b9e29ea3"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-xlate: Fix continuations with associated metering.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-24520a401e06",
+    "fix_commit": "24520a401e061e7289411a3b29d5c8824d1054f8",
+    "expected_causes": [
+      "fe13ccdca6a223eec605041f77acfabd21e1fcb2"
+    ],
+    "category": "fixes_trailer",
+    "description": "vswitchd: Wait for a bridge exit before replying to exit unixctl.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-469e98e16db1",
+    "fix_commit": "469e98e16db1a67765bffd23d62c47b69dfa73cd",
+    "expected_causes": [
+      "07c27226ee96a3715126c50e1dbf6d8a1886b305"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb: monitor: Destroy initial change set when new columns added.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-14773af4b28f",
+    "fix_commit": "14773af4b28fd3c30832cd1cb05711fd9b345fbf",
+    "expected_causes": [
+      "fed8962aff57f552163ef718cc1b0db582f2295e"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-xlate: Fix use-after-free when xlate_actions().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-c3559dffcb04",
+    "fix_commit": "c3559dffcb0436a3ab56bee35d4823c349cfbbc6",
+    "expected_causes": [
+      "b841e3cd4a282f917f55fa9c6fcefebefe06cde8"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netlink: Fix memory leak dpif_netlink_open().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-306583b56868",
+    "fix_commit": "306583b56868edc5f9bcc2a21ac07e334891a6c7",
+    "expected_causes": [
+      "8f7620e6a406df7212400ba5d25ef789d1df33e6"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-tc-offloads: Fix misaligned 8 byte read.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-e24b68fa708c",
+    "fix_commit": "e24b68fa708c1c31388bee24ebe781dc49b284da",
+    "expected_causes": [
+      "3b29286db1c5908aab25f613e5fab0a4e731e5a9"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-dpdk: Fix deadlock due to virtqueue stats retrieval.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-76ab364ea8fa",
+    "fix_commit": "76ab364ea8facd73366411916d7d0f5ff611daed",
+    "expected_causes": [
+      "6e50c1651869de0335eb4b7fd0960059c5505f5c"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-offload: Set 'miss_api_supported' to be under netdev.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-dc5410452603",
+    "fix_commit": "dc54104526030123fc8390e6106782c6a3aca2f3",
+    "expected_causes": [
+      "3cd2cbd684e023682d04dd11d2640b53e4725790"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb: Fix race for datum JSON string reference counter.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-4628be9ff801",
+    "fix_commit": "4628be9ff8014a2678b68fefcea3104cc334233f",
+    "expected_causes": [
+      "53a540e5311c836b58c7b27a1afb68b6f52bdb75"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-idl: Fix use-after-free when destroying an IDL loop.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-7d8b6ab64d57",
+    "fix_commit": "7d8b6ab64d57ae340d4f74391399e714b317b868",
+    "expected_causes": [
+      "241bad15d99a422dce71a6ec6116a2d7b9c31796"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netdev: Fix a race condition in deletion of offloaded flows.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-6207205e5835",
+    "fix_commit": "6207205e58354c1d1f0a56e2abc873f9ea96520e",
+    "expected_causes": [
+      "d8043da7182aa0700e8e85a7c53929f3be054ef9"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovs-thread: Fix barrier use-after-free.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-3b489a3b1beb",
+    "fix_commit": "3b489a3b1bebe469572d0f8e3dfe226600edfadb",
+    "expected_causes": [
+      "250ceddcc2d0b14cb40db1fb52d1f155e078ce1c"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netdev: Improve loading of packet data for undersized packets.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-c1fdb83471b0",
+    "fix_commit": "c1fdb83471b0713c61dd1cd2c26edc394a41386c",
+    "expected_causes": [
+      "07659514c3c1e8998a4935a998b627d716c559f9"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif-xlate: Fix zone set from non-frozen-metadata fields.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-02aebad3fba6",
+    "fix_commit": "02aebad3fba6c4be3766ce91ee9029208f1f423e",
+    "expected_causes": [
+      "7e6b41ac8d9d183655be96795b529adeb33aeb47"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netdev: Fix use-after-free on PACKET_OUT of IP fragments.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-803ed12e31b0",
+    "fix_commit": "803ed12e31b0377c37d7aa8c94b3b92f2081e349",
+    "expected_causes": [
+      "640d4db788eda96bb904abcfc7de2327107bafe1",
+      "4ea96698f66792302b88b06c756862e24cc5b88e"
+    ],
+    "category": "fixes_trailer",
+    "description": "ipf: release unhandled packets from the batch",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-6f69e0e30b23",
+    "fix_commit": "6f69e0e30b2385a3146c358f6d1fe29dad9747ea",
+    "expected_causes": [
+      "3c7330ebf036511a8215cdd2612c82797c50c6c7"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netdev: Fix offloads of modified flows.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-d2e97030eda5",
+    "fix_commit": "d2e97030eda5dfafc875ec056788c49e2570d2ef",
+    "expected_causes": [
+      "c2567e533f8a83cf705f008c4a6688e457d8f756"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-linux: fix compile error in nl_msg_put_act_police",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-640d4db788ed",
+    "fix_commit": "640d4db788eda96bb904abcfc7de2327107bafe1",
+    "expected_causes": [
+      "4ea96698f66792302b88b06c756862e24cc5b88e",
+      "0b3ff31d35f56c9401d868613581b4d35bb42724"
+    ],
+    "category": "fixes_trailer",
+    "description": "ipf: Fix a use-after-free error, and remove the 'do_not_steal' flag.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-a4b04276ab59",
+    "fix_commit": "a4b04276ab5934d087669ff2d191a23931335c87",
+    "expected_causes": [
+      "993cae678bca283cf0ef553bed5df99c7bb15b13"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto: Fix potential NULL dereference in ofproto_ct_*_zone_timeout_policy().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-dd0f59783e39",
+    "fix_commit": "dd0f59783e397a6ffa03cc5bfc6f2182b0004f49",
+    "expected_causes": [
+      "27501802d09f782b8133031c1eae3394ae5ce147"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto: Fix potential NULL dereference in ofproto_get_datapath_cap().",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-13c0eaa7b4fc",
+    "fix_commit": "13c0eaa7b4fc2694a8c6cc8e6487ec6538c607e4",
+    "expected_causes": [
+      "906ff9d229eee93c4824cacefcb4f601f58d5866"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netlink: Fix send of uninitialized memory in ct limit requests.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-328d20e0f8d0",
+    "fix_commit": "328d20e0f8d0cfc8c80079784bff07219f687bf0",
+    "expected_causes": [
+      "993cae678bca283cf0ef553bed5df99c7bb15b13"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofproto-dpif: Fix use of uninitialized attributes of timeout policy.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-577b9a8169b8",
+    "fix_commit": "577b9a8169b8c3ac417acf9b37443ca7dcebcf1c",
+    "expected_causes": [
+      "d22f8927c3c9034128df3859e98e486ba1f06d60"
+    ],
+    "category": "fixes_trailer",
+    "description": "netdev-linux: Fix use of uninitialized LAG master name.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-f9d30390392c",
+    "fix_commit": "f9d30390392c120ed7e57a84bf00b3935f35f39d",
+    "expected_causes": [
+      "0442bfb11d6ccbf11754ef1d6de603b970465302"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif: Fix use of uninitialized execute hash.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-4a6be85c8d2e",
+    "fix_commit": "4a6be85c8d2e9c04e2a1d70370f5f814c894ee25",
+    "expected_causes": [
+      "98514eea21f405b2cdafc0f3370623a8cec5ad50"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-util: Fix use of uninitialized erspan metadata.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-0c147fb4e57c",
+    "fix_commit": "0c147fb4e57c620205de7a36c614074209248d7b",
+    "expected_causes": [
+      "65b84d4a32bdcb6ed8605988f4cedb58a753e184"
+    ],
+    "category": "fixes_trailer",
+    "description": "dpif-netlink: Fix using uninitialized info.tc_modify_flow_deleted in out label.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-ac09cbfcb70a",
+    "fix_commit": "ac09cbfcb70ac6f443f039d5934448bd80f74493",
+    "expected_causes": [
+      "1c337c43ac1c876d1a5c204884fbc949882c12c2"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-cs: Fix use-after-free for the request id.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-77cccc74deed",
+    "fix_commit": "77cccc74deede443e8b9102299efc869a52b65b2",
+    "expected_causes": [
+      "f839892a206abd7adbc0845f772b9f3c58945af5"
+    ],
+    "category": "fixes_trailer",
+    "description": "ofp-actions: Fix use-after-free while decoding RAW_ENCAP.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-79349cbab0b2",
+    "fix_commit": "79349cbab0b2a755140eedb91833ad2760520a83",
+    "expected_causes": [
+      "fa8d9001a624d87413ca5e2baa08c22bd553cf10"
+    ],
+    "category": "fixes_trailer",
+    "description": "flow: Support extra padding length.",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2020-35498"
+    ]
+  },
+  {
+    "id": "ovs-55f2b065acd4",
+    "fix_commit": "55f2b065acd477a6810d5279fcace8b42bd594f5",
+    "expected_causes": [
+      "e995e3df57ea4e27678bc0bea5eb30872994155b"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-util: Fix netlink message overflow with userdata.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-91a6a4580267",
+    "fix_commit": "91a6a4580267027a051aebcdd88df850dc887dc9",
+    "expected_causes": [
+      "932104f483ef4384d15dec1d26661da8da58de8d"
+    ],
+    "category": "fixes_trailer",
+    "description": "ovsdb-idl: Fix use-after-free when deleting orphaned rows.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-bb5a9937fa8e",
+    "fix_commit": "bb5a9937fa8e04e71052fb50e23894448d19678f",
+    "expected_causes": [
+      "be53a5c447c3ed77ef2d4e1e09ea63de576b90e8"
+    ],
+    "category": "fixes_trailer",
+    "description": "lldp: fix a buffer overflow when handling management address TLV",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-a1d2c5f5d9ed",
+    "fix_commit": "a1d2c5f5d9ed3c7116e76048c042c47dc85aa43c",
+    "expected_causes": [
+      "5eccf359391f7fe2cdb0edbaaf5680895c115218"
+    ],
+    "category": "fixes_trailer",
+    "description": "sha1: Fix algorithm for data bigger than 512 megabytes.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-bb9303899b8b",
+    "fix_commit": "bb9303899b8bd7a9251a723393959c923d0c0196",
+    "expected_causes": [
+      "65da723b40a5fdeff6c63c94758fb4121d89fe8a"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-util: Fix overflow of nested netlink attributes.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-6182c695cb9a",
+    "fix_commit": "6182c695cb9aee1e2a6e672dcf5528a3f467ca1a",
+    "expected_causes": [
+      "3423cd97f88fe6a8de8b649d79fe6ac83bce94d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "raft: Report jsonrpc backlog in kilobytes.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "ovs-1e1a15669e32",
+    "fix_commit": "1e1a15669e324e0971c46a31f3de233e3a0ba5b2",
+    "expected_causes": [
+      "3c6d05a02e0fd2cde2f988a0e41a19f47c3d6947"
+    ],
+    "category": "fixes_trailer",
+    "description": "odp-util: Fix using uninitialized gtpu metadata.",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  }
+]

@@ -8,7 +8,8 @@
     "category": "introduced_by_sha",
     "description": "http: fix crash in rate-limited upload",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "curl-81d135d67155",
@@ -21,7 +22,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2018-16840"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "curl-ca6ea6d9be51",
@@ -34,7 +36,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2017-2629"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "curl-0ab97ba0090f",
@@ -45,6 +48,7 @@
     "category": "introduced_by_sha",
     "description": "chunked decoder: track overflows correctly",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   }
 ]

@@ -8,7 +8,8 @@
     "category": "introduced_by_sha",
     "description": "math-util: do not rely on overflow in xexp10i()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-2eff83757409",
@@ -19,7 +20,8 @@
     "category": "fixes_trailer",
     "description": "dissect-image: cast to uint64_t before *512 for sig lookup",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-f134bca68b5b",
@@ -30,7 +32,8 @@
     "category": "fixes_trailer",
     "description": "dissect-image: fix swallowed open() error in mountfsd_make_directory",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-225dbd61085f",
@@ -41,7 +44,8 @@
     "category": "introduced_by_sha",
     "description": "resolve: fix use-after-free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-008f23b7c5f2",
@@ -52,7 +56,8 @@
     "category": "fixes_trailer",
     "description": "resolved: authenticate bypass queries",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-a2fbe9f3f993",
@@ -63,7 +68,8 @@
     "category": "introduced_by_sha",
     "description": "network/sysctl-monitor: fix use-after-free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-32b8065e876c",
@@ -74,7 +80,8 @@
     "category": "introduced_by_sha",
     "description": "load-fragment: terminate the specifier table (#34421)",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-3b1b2d4e3d54",
@@ -85,7 +92,8 @@
     "category": "introduced_by_sha",
     "description": "machine: fix use-after-free in Rename() DBus method",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-632d321050f5",
@@ -96,7 +104,8 @@
     "category": "introduced_by_sha",
     "description": "network/tc: fix stack overflow when dropping tclass or qdisc",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-73f77f38cf8d",
@@ -108,7 +117,8 @@
     "category": "fixes_trailer",
     "description": "resolve: really always initialize aux",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-16290f50e9f9",
@@ -119,7 +129,8 @@
     "category": "fixes_trailer",
     "description": "ndisc: clear ndisc captive portal value on bogus zero-len option",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-9b032f932c41",
@@ -130,7 +141,8 @@
     "category": "introduced_by_sha",
     "description": "coredump: use unaligned_read_ne{32,64}() to parse auxv",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-eb18e7b7825e",
@@ -141,7 +153,8 @@
     "category": "introduced_by_sha",
     "description": "sd-device: fix double-free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-4473cd7f61b9",
@@ -152,7 +165,8 @@
     "category": "introduced_by_sha",
     "description": "dhcp: fix potential buffer overflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-5862e5561c9b",
@@ -163,7 +177,8 @@
     "category": "introduced_by_sha",
     "description": "analyze-security: always save syscall name",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-0cb09bcb825a",
@@ -174,7 +189,8 @@
     "category": "introduced_by_sha",
     "description": "logind: fix crash in logind on user-specified message string",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-e4d294c46d9c",
@@ -185,7 +201,8 @@
     "category": "fixes_trailer",
     "description": "macro: fix ALIGN_TO() to use ULLONG_MAX instead of ULONGLONG_MAX",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-7f1238bd0400",
@@ -196,7 +213,8 @@
     "category": "introduced_by_sha",
     "description": "basic/unit-file: fix use-after-free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-0c2c0fd256d2",
@@ -207,7 +225,8 @@
     "category": "introduced_by_sha",
     "description": "resolve: fix use after free in DnsAnswer",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-1835a8a1055f",
@@ -218,7 +237,8 @@
     "category": "fixes_trailer",
     "description": "sd-dhcp-client: avoid \"maybe-uninitialized\" warning in client_timeout_resend()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-85fbebe61a1a",
@@ -229,7 +249,8 @@
     "category": "introduced_by_sha",
     "description": "journal: fix buffer overrun when urlifying",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-86a3d44de532",
@@ -240,7 +261,8 @@
     "category": "introduced_by_sha",
     "description": "network: fix use-of-uninitialized-value or null dereference",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-67577508d8de",
@@ -251,7 +273,8 @@
     "category": "introduced_by_sha",
     "description": "curl-util: fix use after free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-8217ed5ec34e",
@@ -262,7 +285,8 @@
     "category": "fixes_trailer",
     "description": "network: fix handling of uninitialized and zero IAID setting",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-e8596ca5c401",
@@ -273,7 +297,8 @@
     "category": "introduced_by_sha",
     "description": "backlight: do not unref parent device",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-2e016b98c37e",
@@ -284,7 +309,8 @@
     "category": "fixes_trailer",
     "description": "dhcp6: fix uninitialized variable in returning from client_parse_message() (#8187)",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-1330648562c6",
@@ -295,7 +321,8 @@
     "category": "introduced_by_sha",
     "description": "core: double free in bus_timer_set_transient_property",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-1893972894c1",
@@ -306,7 +333,8 @@
     "category": "introduced_by_sha",
     "description": "run: double free",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-9ac8e913246d",
@@ -317,7 +345,8 @@
     "category": "fixes_trailer",
     "description": "lldp: avoid compiler warnings in lldp_tfl_package_read* functions",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-e40872fc538f",
@@ -328,7 +357,8 @@
     "category": "introduced_by_sha",
     "description": "path-util: fix breakage in path_is_mount_point",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "systemd-2667cc25896a",
@@ -339,6 +369,7 @@
     "category": "introduced_by_sha",
     "description": "timedatectl: avoid using uninitialized var",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   }
 ]

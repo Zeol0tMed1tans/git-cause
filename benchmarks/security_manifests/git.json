@@ -8,7 +8,8 @@
     "category": "introduced_by_sha",
     "description": "sequencer: clear saved HEAD OID when picking onto an unborn branch",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-52890fcfd41d",
@@ -19,7 +20,8 @@
     "category": "introduced_by_sha",
     "description": "blame: ignore revs in .git-blame-ignore-revs by default",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-0ad7b239b236",
@@ -30,7 +32,8 @@
     "category": "introduced_by_sha",
     "description": "pack-objects: ensure tree/tag closure with '--stdin-packs=follow'",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-c88341b7e1a5",
@@ -41,7 +44,8 @@
     "category": "introduced_by_sha",
     "description": "test-read-midx: check midx_fill_entry() result",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-237edbc58d77",
@@ -52,7 +56,8 @@
     "category": "introduced_by_sha",
     "description": "oss-fuzz: handle reftable iterator initialization failures",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-c3a6be233371",
@@ -63,7 +68,8 @@
     "category": "introduced_by_sha",
     "description": "midx: validate incremental MIDX pack IDs",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-506a21b3123c",
@@ -74,7 +80,8 @@
     "category": "introduced_by_sha",
     "description": "wrapper: guard writev_in_full() against signed overflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-9f75e7a150ed",
@@ -85,7 +92,8 @@
     "category": "introduced_by_sha",
     "description": "prio-queue: fold lazy_queue into prio_queue for automatic get+put fusion",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-985b38ca6cdb",
@@ -96,7 +104,8 @@
     "category": "introduced_by_sha",
     "description": "safe.bareRepository: default to \"explicit\" with WITH_BREAKING_CHANGES",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-5dbc8c136722",
@@ -108,7 +117,8 @@
     "category": "introduced_by_sha",
     "description": "http: attempt Negotiate auth in http.emptyAuth=auto mode",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-85333aa1af6e",
@@ -119,7 +129,8 @@
     "category": "introduced_by_sha",
     "description": "test-tool: fix leak in delete-gpgsig command",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-98f8854c9483",
@@ -130,7 +141,8 @@
     "category": "introduced_by_sha",
     "description": "index-pack: allow revisiting REF_DELTA chains",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-0ffb5a6bf1b0",
@@ -141,7 +153,8 @@
     "category": "introduced_by_sha",
     "description": "Allow cloning from repositories owned by another user",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-98e40155936e",
@@ -152,7 +165,8 @@
     "category": "introduced_by_sha",
     "description": "builtin/difftool: intialize some hashmap variables",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-63aca3f7f14e",
@@ -163,7 +177,8 @@
     "category": "regression_from_sha",
     "description": "dumb-http: store downloaded pack idx as tempfile",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-c009bc898baf",
@@ -174,7 +189,8 @@
     "category": "introduced_by_sha",
     "description": "config.c: don't assign to \"cf_global\" directly",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-3ef1494685de",
@@ -185,7 +201,8 @@
     "category": "introduced_by_sha",
     "description": "mailinfo -b: fix an out of bounds access",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-7ead46810b50",
@@ -196,7 +213,8 @@
     "category": "introduced_by_sha",
     "description": "builtin/mv.c: fix possible segfault in add_slash()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-d51e1dff980b",
@@ -209,7 +227,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2022-24765"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "git-f40a69345085",
@@ -220,7 +239,8 @@
     "category": "introduced_by_sha",
     "description": "test-tool delta: fix a memory leak",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-34e691288d4e",
@@ -231,7 +251,8 @@
     "category": "introduced_by_sha",
     "description": "test-tool ref-store: fix a memory leak",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-ece3974ba601",
@@ -242,7 +263,8 @@
     "category": "introduced_by_sha",
     "description": "pull: fix a \"struct oid_array\" memory leak",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-4627c67fa68d",
@@ -253,7 +275,8 @@
     "category": "regression_from_sha",
     "description": "object-file: fix a unpack_loose_header() regression in 3b6a8db3b03",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-4369e3a1a398",
@@ -264,7 +287,8 @@
     "category": "regression_from_sha",
     "description": "hooks: fix \"invoked hook\" regression in a8cc5943338",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-77e56d55ba6e",
@@ -275,7 +299,8 @@
     "category": "regression_from_sha",
     "description": "diff.c: fix a double-free regression in a18d66cefb",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-9f6e63b966e9",
@@ -286,7 +311,8 @@
     "category": "introduced_by_sha",
     "description": "merge: don't run post-hook logic on --no-verify",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-eec7f53b3150",
@@ -297,7 +323,8 @@
     "category": "introduced_by_sha",
     "description": "diff --color-moved: stop clearing potential moved blocks",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-465028e0e255",
@@ -308,7 +335,8 @@
     "category": "introduced_by_sha",
     "description": "merge: add missing strbuf_release()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-2ca245f8be56",
@@ -319,7 +347,8 @@
     "category": "introduced_by_sha",
     "description": "csum-file.h: increase hashfile buffer size",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-9c2c0a82560a",
@@ -330,7 +359,8 @@
     "category": "introduced_by_sha",
     "description": "commit-graph: compute generations separately",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-505a27659638",
@@ -341,7 +371,8 @@
     "category": "introduced_by_sha",
     "description": "submodules: fix of regression on fetching of non-init subsub-repo",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-1b7ac4e6d4d4",
@@ -352,7 +383,8 @@
     "category": "introduced_by_sha",
     "description": "submodules: fix of regression on fetching of non-init subsub-repo",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-002933f3fe2b",
@@ -363,7 +395,8 @@
     "category": "introduced_by_sha",
     "description": "line-log: try to use generation number-based topo-ordering",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-f06ab027efd2",
@@ -374,7 +407,8 @@
     "category": "regression_from_sha",
     "description": "rev-list: allow cached objects in existence check",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-715d0c50e1ba",
@@ -385,7 +419,8 @@
     "category": "introduced_by_sha",
     "description": "traverse_bitmap_commit_list(): don't free result",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-1b8132d99d80",
@@ -396,7 +431,8 @@
     "category": "introduced_by_sha",
     "description": "i18n: config: unfold error messages marked for translation",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "git-6680a0874f86",
@@ -407,6 +443,7 @@
     "category": "introduced_by_sha",
     "description": "drop odd return value semantics from userdiff_config",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   }
 ]

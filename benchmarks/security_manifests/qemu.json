@@ -8,7 +8,8 @@
     "category": "fixes_trailer",
     "description": "linux-user: reject a zero length after page rounding in mprotect",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-8bd04290e0fd",
@@ -19,7 +20,8 @@
     "category": "fixes_trailer",
     "description": "hw/intc/arm_gicv3: Don't let NS Group 1 NMI override higher-priority Secure interrupts",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-392df8488a9f",
@@ -30,7 +32,8 @@
     "category": "fixes_trailer",
     "description": "hw/intc/arm_gic: Pass physical CPU id in gic_do_hyp_write()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-ac332a3c25cf",
@@ -43,7 +46,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-149289"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-87d784f6b449",
@@ -56,7 +60,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-141376"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-29daa8a45eb7",
@@ -67,7 +72,8 @@
     "category": "fixes_trailer",
     "description": "hw/block/pflash_cfi02: register VM change state handler once",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4c3e4cd88527",
@@ -78,7 +84,8 @@
     "category": "fixes_trailer",
     "description": "hw/nvram/spapr_nvram: register VM change state handler once",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-93e8960718e5",
@@ -89,7 +96,8 @@
     "category": "fixes_trailer",
     "description": "hw/misc/mac_via: register VM change state handler once",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-d9718fd3cfd3",
@@ -100,7 +108,8 @@
     "category": "fixes_trailer",
     "description": "hw/9pfs/xen-9p-backend: Validate frontend-supplied connect parameters",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2d52226f8029",
@@ -113,7 +122,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-123072"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-de0a9f21b45d",
@@ -126,7 +136,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-123071"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-20233b744d3b",
@@ -137,7 +148,8 @@
     "category": "fixes_trailer",
     "description": "i386/xen: Don't inject event on invalid port in qmp_xen_event_inject()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-41f4a4554a6e",
@@ -150,7 +162,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-123070"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2541bb7d28f0",
@@ -163,7 +176,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-61403"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-363d7b282815",
@@ -174,7 +188,8 @@
     "category": "fixes_trailer",
     "description": "hw/uefi: accept a PK enrolled in setup mode",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-7dcf2a795503",
@@ -185,7 +200,8 @@
     "category": "fixes_trailer",
     "description": "hw/block/pflash_cfi01: Reject out-of-range blk_offset on load",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-fe8c3c714990",
@@ -196,7 +212,8 @@
     "category": "fixes_trailer",
     "description": "hw/display/vmware_vga: Zero-initialize scratch space",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-f2a3eb6bcf80",
@@ -209,7 +226,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2020-29443"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-bbfb3b2b08b4",
@@ -220,7 +238,8 @@
     "category": "fixes_trailer",
     "description": "hw/sd/sdhci: Report Auto CMD12 response timeout in error status",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4bcf8c5b6ec0",
@@ -231,7 +250,8 @@
     "category": "fixes_trailer",
     "description": "hw/sd/sdcard: Fill SPI R1 response for rejected commands",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4ffa12178cfb",
@@ -244,7 +264,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-128868"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-811ec415a63c",
@@ -255,7 +276,8 @@
     "category": "fixes_trailer",
     "description": "net/checksum: Correct handling of checksums when IP options present",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-434b0d52dc8c",
@@ -268,7 +290,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-127233"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-63c965369686",
@@ -279,7 +302,8 @@
     "category": "fixes_trailer",
     "description": "hw/nvme: fix zone descriptor extension allocation overflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2bf4854e7924",
@@ -290,7 +314,8 @@
     "category": "fixes_trailer",
     "description": "linux-user: copy nanosleep's remaining time on EINTR",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-470888ffb022",
@@ -304,7 +329,8 @@
     "cves": [
       "CVE-2022-0485",
       "CVE-2026-126657"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-8a91c8327cc8",
@@ -317,7 +343,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-132127"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e02728395177",
@@ -328,7 +355,8 @@
     "category": "fixes_trailer",
     "description": "intel_iommu: Keep PASID cache consistent with PT fast path",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e777dac72518",
@@ -339,7 +367,8 @@
     "category": "fixes_trailer",
     "description": "block/bochs: validate bitmap size and compute extent_blocks after validation",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-0b9935a84717",
@@ -350,7 +379,8 @@
     "category": "fixes_trailer",
     "description": "hw/nvme: verify source and destination lba size for copy",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e019b94a0bca",
@@ -362,7 +392,8 @@
     "category": "fixes_trailer",
     "description": "hw/nvme: prevent cq_pending underflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e4236a7e877b",
@@ -373,7 +404,8 @@
     "category": "fixes_trailer",
     "description": "hw/net/net_rx_pkt: Check for overflow in _net_rx_pkt_calc_l4_csum()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-d95e10195aca",
@@ -384,7 +416,8 @@
     "category": "fixes_trailer",
     "description": "hw/net/net_tx_pkt: Sanity check virt hdr len in net_tx_tcp_fragment_init",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-bd649f019f4d",
@@ -395,7 +428,8 @@
     "category": "fixes_trailer",
     "description": "hw/net/net_tx_pkt: Sanity check GSO headers in net_tx_pkt_build_vheader()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2dd4094cfb25",
@@ -406,7 +440,8 @@
     "category": "fixes_trailer",
     "description": "net/eth.c: Tighten size checks in eth_get_l3_proto()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-b5e0b450fc9a",
@@ -417,7 +452,8 @@
     "category": "fixes_trailer",
     "description": "net/eth.c: Harden _eth_tcp_has_data() against short lengths",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4828fff27b5b",
@@ -429,7 +465,8 @@
     "category": "fixes_trailer",
     "description": "net/eth.c: In eth_parse_ipv6_hdr(), fix check of input size",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-c27a586b8bd8",
@@ -440,7 +477,8 @@
     "category": "fixes_trailer",
     "description": "net/eth.c: In eth_get_protocols(), don't report TCP data offset off end of packet",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-7149c66149a5",
@@ -451,7 +489,8 @@
     "category": "fixes_trailer",
     "description": "hw/net/net_rx_pkt: Handle bogus l4hdr_off when validating SCTP checksum",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-a378b4701c73",
@@ -462,7 +501,8 @@
     "category": "fixes_trailer",
     "description": "hw/intc/arm_gicv5: Use correct type for value in lpi_cache_get_hppi()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-325b8b75d508",
@@ -475,7 +515,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-125683"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-3ec7bb19359c",
@@ -488,7 +529,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-124559"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-3fe45543bf42",
@@ -499,7 +541,8 @@
     "category": "fixes_trailer",
     "description": "qcow2: fix snapshot data corruption with discard-no-unref=on",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-09153b7e5f8f",
@@ -510,7 +553,8 @@
     "category": "fixes_trailer",
     "description": "block/vmdk: Reject a zero cluster_sectors parameter",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-53c06d5239b4",
@@ -521,7 +565,8 @@
     "category": "fixes_trailer",
     "description": "block/vmdk: Use larger types for byte counts in vmdk_read_extent()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-fe2cbdda07c2",
@@ -532,7 +577,8 @@
     "category": "fixes_trailer",
     "description": "block/vmdk: Avoid reading off the end of descriptor memory",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-94289e796000",
@@ -543,7 +589,8 @@
     "category": "fixes_trailer",
     "description": "vhost: only use config notifier when exists/initialized",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-c8b6ce2fa6d6",
@@ -554,7 +601,8 @@
     "category": "fixes_trailer",
     "description": "hw/dma/xlnx_dpdma: Don't allow DMA off end of host buffers",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-1b70cdf9387e",
@@ -565,7 +613,8 @@
     "category": "fixes_trailer",
     "description": "hw/s390x/ipl: fix short SCSI loadparm buffer over-read",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2a2fc7ea6c72",
@@ -578,7 +627,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-118594"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-3992091713eb",
@@ -589,7 +639,8 @@
     "category": "fixes_trailer",
     "description": "accel/tcg: Do not flush and retry in place in tb_gen_code",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-f9e0f4d949a0",
@@ -600,7 +651,8 @@
     "category": "fixes_trailer",
     "description": "hw/ufs: Check the PRDT size against the transfer length of the CDB",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e91d320a5bbc",
@@ -612,7 +664,8 @@
     "category": "fixes_trailer",
     "description": "s390x/pci: Free FMB timer on zPCI device unplug",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4905143ef8d2",
@@ -623,7 +676,8 @@
     "category": "fixes_trailer",
     "description": "pcie_aer: fix pci_set_long overflow into PCI_EXP_LNKCAP",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-7ad318fe0144",
@@ -634,7 +688,8 @@
     "category": "fixes_trailer",
     "description": "virtio-qmp: Fix out-of-bounds vqs index in vhost queue status",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-7cdfef952196",
@@ -645,7 +700,8 @@
     "category": "fixes_trailer",
     "description": "vhost-user: remove shared object entries during cleanup",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-de8002534892",
@@ -656,7 +712,8 @@
     "category": "fixes_trailer",
     "description": "migration/cpr: forbid saving duplicate CprFds into hash table",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-d033951e5633",
@@ -667,7 +724,8 @@
     "category": "fixes_trailer",
     "description": "libvhost-user: protect against OOB memory table access",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-c341f8ce205f",
@@ -678,7 +736,8 @@
     "category": "fixes_trailer",
     "description": "linux-user/loongarch64: In extframe_alloc, align before subtracting sctx_info size",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-0f0fea61b300",
@@ -691,7 +750,8 @@
     "category": "fixes_trailer",
     "description": "hw/intc: Acess LoongArch irqchip data with align method",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-6ab4cd2f13de",
@@ -702,7 +762,8 @@
     "category": "fixes_trailer",
     "description": "hw/usb/dev-mtp: Fix heap OOB read in usb_mtp_write_metadata()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-a86338565cea",
@@ -713,7 +774,8 @@
     "category": "fixes_trailer",
     "description": "usb-host: delete bottom halves during unrealize",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-59cb51091013",
@@ -724,7 +786,8 @@
     "category": "fixes_trailer",
     "description": "usb-host: free request on libusb submit failure",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-66a7181eedab",
@@ -735,7 +798,8 @@
     "category": "fixes_trailer",
     "description": "igvm/sev: forward the IGVM guest policy to the platform before launch",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-1ce27ff81adc",
@@ -746,7 +810,8 @@
     "category": "fixes_trailer",
     "description": "pr-manager-helper: fix sense buffer overflow",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-f659157103de",
@@ -757,7 +822,8 @@
     "category": "fixes_trailer",
     "description": "dmg: avoid out-of-bounds memory load in dmg_read_mish_block()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-919711cab297",
@@ -768,7 +834,8 @@
     "category": "fixes_trailer",
     "description": "chardev/char: fix use-after-free on mux creation failure",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-2fba8b2298bf",
@@ -779,7 +846,8 @@
     "category": "fixes_trailer",
     "description": "chardev/char-ringbuf: reject zero size with is_power_of_2",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-e44648f035cc",
@@ -790,7 +858,8 @@
     "category": "fixes_trailer",
     "description": "ui/input: fix integer overflow in qemu_input_scale_axis",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-1d01d5883b47",
@@ -801,7 +870,8 @@
     "category": "fixes_trailer",
     "description": "audio/pwaudio: fix integer underflow in qpw_read()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-c826f7d25c09",
@@ -812,7 +882,8 @@
     "category": "fixes_trailer",
     "description": "audio/paaudio: avoid pidfile path truncation",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-4668899d6615",
@@ -825,7 +896,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-101291"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-90fcba23c526",
@@ -836,7 +908,8 @@
     "category": "fixes_trailer",
     "description": "hw/nvme: fix assertion failure on sr-iov capable nvme controller removal",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-a1fb1fefc85c",
@@ -847,7 +920,8 @@
     "category": "fixes_trailer",
     "description": "hw/usb/dev-smartcard-reader: reject oversized responses safely",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-cbf617a4c4ce",
@@ -858,7 +932,8 @@
     "category": "fixes_trailer",
     "description": "hw/usb/dev-smartcard-reader: fix OOB read in atr_get_protocol_num()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-d7f20657e756",
@@ -871,7 +946,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-18410"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-49851e859506",
@@ -884,7 +960,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-18204"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-1847dcd96d7d",
@@ -897,7 +974,8 @@
     "security_label": "cve",
     "cves": [
       "CVE-2026-18609"
-    ]
+    ],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-fb024800d6dd",
@@ -908,7 +986,8 @@
     "category": "fixes_trailer",
     "description": "target/i386: Migrate error code only with an exception",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   },
   {
     "id": "qemu-10a81449a279",
@@ -920,6 +999,7 @@
     "category": "fixes_trailer",
     "description": "s390x/pci: Use qemu_log_mask() for guest-triggered errors in reg_ioat()",
     "security_label": "security_keyword",
-    "cves": []
+    "cves": [],
+    "source": "developer_sha"
   }
 ]

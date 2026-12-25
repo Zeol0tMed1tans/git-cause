@@ -136,6 +136,42 @@ DEFAULT_REPOS: List[Dict[str, object]] = [
         "language": "c",
         "extensions": [".c", ".h"],
     },
+    {
+        "slug": "dpdk",
+        "url": "https://github.com/DPDK/dpdk.git",
+        "language": "c",
+        "extensions": [".c", ".h"],
+    },
+    {
+        "slug": "xen",
+        "url": "https://github.com/xen-project/xen.git",
+        "language": "c",
+        "extensions": [".c", ".h"],
+    },
+    {
+        "slug": "ovs",
+        "url": "https://github.com/openvswitch/ovs.git",
+        "language": "c",
+        "extensions": [".c", ".h"],
+    },
+    {
+        "slug": "mbedtls",
+        "url": "https://github.com/Mbed-TLS/mbedtls.git",
+        "language": "c",
+        "extensions": [".c", ".h"],
+    },
+    {
+        "slug": "libarchive",
+        "url": "https://github.com/libarchive/libarchive.git",
+        "language": "c",
+        "extensions": [".c", ".h"],
+    },
+    {
+        "slug": "rustls",
+        "url": "https://github.com/rustls/rustls.git",
+        "language": "rust",
+        "extensions": [".rs"],
+    },
 ]
 
 GREP_ERE = (
@@ -176,17 +212,26 @@ def is_primary_target_path(rel_path: str, extensions: List[str]) -> bool:
 
 
 def resolve_commits(git_dir: Path, tokens: List[str]) -> Dict[str, str]:
-    """Resolves every distinct token once, returning token -> full SHA."""
+    """Resolves every distinct token via batched `git cat-file --batch-check`."""
+    unique = sorted(set(tokens))
+    if not unique:
+        return {}
+    payload = "".join(f"{token}^{{commit}}\n" for token in unique)
+    proc = subprocess.run(
+        ["git", f"--git-dir={git_dir}", "cat-file", "--batch-check"],
+        input=payload,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+    )
     resolved: Dict[str, str] = {}
-    for token in sorted(set(tokens)):
-        proc = run_git(
-            git_dir,
-            ["rev-parse", "--verify", "--quiet", f"{token}^{{commit}}"],
-            check=False,
-        )
-        sha = proc.stdout.strip().lower()
-        if proc.returncode == 0 and len(sha) == 40:
-            resolved[token] = sha
+    if proc.returncode == 0:
+        for token, line in zip(unique, proc.stdout.splitlines()):
+            parts = line.split()
+            if len(parts) >= 2 and parts[1] == "commit" and len(parts[0]) == 40:
+                resolved[token] = parts[0].lower()
     return resolved
 
 
@@ -299,6 +344,7 @@ def mine_repo(
                 "category": matched_category or "causal_sha",
                 "description": subject.strip(),
                 "security_label": "cve" if cves else "security_keyword",
+                "source": "developer_sha",
                 "cves": cves,
             }
         )
@@ -344,6 +390,13 @@ def main() -> int:
         wanted = set(args.repos)
         specs = [s for s in specs if s["slug"] in wanted]
 
+    index_path = out_dir / "index.json"
+    existing_by_slug: Dict[str, Dict[str, object]] = {}
+    if args.repos and index_path.exists():
+        for entry in json.loads(index_path.read_text(encoding="utf-8")):
+            if isinstance(entry, dict) and "slug" in entry:
+                existing_by_slug[str(entry["slug"])] = entry
+
     index: List[Dict[str, object]] = []
     for spec in specs:
         slug = str(spec["slug"])
@@ -372,7 +425,13 @@ def main() -> int:
             f"[mined] {slug:10s} head={str(meta['head'])[:12]} cases={len(cases):3d} cve={cve_cases:3d}"
         )
 
-    (out_dir / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    if args.repos and existing_by_slug:
+        for meta in index:
+            existing_by_slug[str(meta["slug"])] = meta
+        ordered_slugs = [str(s["slug"]) for s in DEFAULT_REPOS if str(s["slug"]) in existing_by_slug]
+        index = [existing_by_slug[s] for s in ordered_slugs]
+
+    index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

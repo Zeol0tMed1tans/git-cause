@@ -40,6 +40,9 @@ pub enum Seed {
         enclosing_symbol: Option<SymbolInfo>,
         /// `true` when at least one deleted line is neither blank nor comment-only.
         substantive: bool,
+        /// `true` when the hunk deleted lines without adding any lines.
+        #[serde(default)]
+        pure_deletion: bool,
         /// Production vs. test classification.
         origin: SeedOrigin,
         /// Distinctive identifier tokens extracted from deleted/added lines.
@@ -167,6 +170,9 @@ pub struct SeedSet {
     /// `true` if at least one substantive production deleted-line seed exists.
     #[serde(default)]
     pub has_substantive_production_deleted_seeds: bool,
+    /// `true` if every relevant substantive seed is a deletion-only hunk (zero added lines).
+    #[serde(default)]
+    pub has_pure_deletion_only: bool,
 }
 
 /// Extracts causal seeds from `diffs` by inspecting pre-fix blobs at `parent`.
@@ -255,6 +261,21 @@ pub fn extract_seeds(
     };
     let has_pure_addition_only =
         !relevant.is_empty() && relevant.iter().all(|s| s.is_pure_addition());
+    let relevant_substantive: Vec<&Seed> = relevant
+        .iter()
+        .copied()
+        .filter(|s| s.is_substantive())
+        .collect();
+    let has_pure_deletion_only = !relevant_substantive.is_empty()
+        && relevant_substantive.iter().all(|s| {
+            matches!(
+                s,
+                Seed::DeletedLines {
+                    pure_deletion: true,
+                    ..
+                }
+            )
+        });
 
     Ok(SeedSet {
         seeds,
@@ -264,6 +285,7 @@ pub fn extract_seeds(
         has_substantive_production_seeds,
         has_substantive_deleted_seeds,
         has_substantive_production_deleted_seeds,
+        has_pure_deletion_only,
     })
 }
 
@@ -327,6 +349,7 @@ fn seed_from_hunk(
             range,
             enclosing_symbol: sym,
             substantive,
+            pure_deletion: hunk.added.is_empty() && !hunk.deleted.is_empty(),
             origin,
             tokens,
         }));

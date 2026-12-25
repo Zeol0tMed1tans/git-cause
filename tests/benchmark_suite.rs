@@ -1350,6 +1350,8 @@ fn record_case(
         expected_causes: vec![bug],
         category: None,
         description: None,
+        security_label: None,
+        source: None,
     };
     let report = evaluate_benchmark(&git, &[case], cfg)?;
     let case_eval = report.cases.first().ok_or_else(|| CauseError::ParseError {

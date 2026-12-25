@@ -209,28 +209,48 @@ pub fn write_eval_report(out: &mut impl Write, report: &EvalReport, json: bool) 
             .collect();
         writeln!(out, "  abstain reasons: {}", parts.join(", "))?;
     }
+    for (key, s) in &report.slices {
+        let denom = if s.total == 0 {
+            1.0
+        } else {
+            usize_to_f64(s.total)
+        };
+        let pct = (usize_to_f64(s.top1_hits) / denom) * 100.0;
+        let lo = s.top1_ci95_low * 100.0;
+        let hi = s.top1_ci95_high * 100.0;
+        writeln!(
+            out,
+            "  slice {key}: Top-1 {}/{} ({pct:.1}%, 95% CI [{lo:.1}%, {hi:.1}%]), Top-3 {}/{}, MRR {:.3} (blame {}/{})",
+            s.top1_hits, s.total, s.top3_hits, s.total, s.mrr, s.blame_top1_hits, s.total
+        )?;
+    }
 
-    if !report.cases.is_empty() {
-        writeln!(out, "\nPer-case results:")?;
-        for case in &report.cases {
-            let outcome = match case.outcome {
-                CaseOutcome::CauseWin => "WIN",
-                CaseOutcome::BlameWin => "LOSS",
-                CaseOutcome::TieHit => "TIE+",
-                CaseOutcome::TieMiss => "MISS",
-            };
-            let cause_r = case
-                .cause_rank
-                .map_or_else(|| "-".to_owned(), |r| format!("#{r}"));
-            let blame_r = case
-                .blame_rank
-                .map_or_else(|| "-".to_owned(), |r| format!("#{r}"));
-            writeln!(
-                out,
-                "  [{outcome:<4}] {:<24} cause={cause_r:<4} blame={blame_r:<4} conf={:?}",
-                case.id, case.cause_confidence
-            )?;
-        }
+    write_eval_case_rows(out, &report.cases)
+}
+
+fn write_eval_case_rows(out: &mut impl Write, cases: &[crate::eval::CaseEval]) -> Result<()> {
+    if cases.is_empty() {
+        return Ok(());
+    }
+    writeln!(out, "\nPer-case results:")?;
+    for case in cases {
+        let outcome = match case.outcome {
+            CaseOutcome::CauseWin => "WIN",
+            CaseOutcome::BlameWin => "LOSS",
+            CaseOutcome::TieHit => "TIE+",
+            CaseOutcome::TieMiss => "MISS",
+        };
+        let cause_r = case
+            .cause_rank
+            .map_or_else(|| "-".to_owned(), |r| format!("#{r}"));
+        let blame_r = case
+            .blame_rank
+            .map_or_else(|| "-".to_owned(), |r| format!("#{r}"));
+        writeln!(
+            out,
+            "  [{outcome:<4}] {:<24} cause={cause_r:<4} blame={blame_r:<4} conf={:?}",
+            case.id, case.cause_confidence
+        )?;
     }
     Ok(())
 }
@@ -745,4 +765,9 @@ fn write_json<T: serde::Serialize>(out: &mut impl Write, value: &T) -> Result<()
     serde_json::to_writer(&mut *out, value)?;
     writeln!(out)?;
     Ok(())
+}
+
+#[allow(clippy::cast_precision_loss)]
+const fn usize_to_f64(value: usize) -> f64 {
+    value as f64
 }

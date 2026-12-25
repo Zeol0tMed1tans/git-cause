@@ -1,0 +1,1063 @@
+[
+  {
+    "id": "xen-ea22f3e4900c",
+    "fix_commit": "ea22f3e4900c72197545d0134cb15b3b59edc9cc",
+    "expected_causes": [
+      "63d077ede470ae7c5ca94eb1a1fc0e6a3621d811"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/pdx: check the region in PFN units with mask compression",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-bc0508cfb96d",
+    "fix_commit": "bc0508cfb96d858aa792aa18c8bcad1c9324c4d6",
+    "expected_causes": [
+      "05238012b86d7b9072b65533b5a37a302e69949a"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: its: avoid truncating BASER table sizes",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-70a968463ad4",
+    "fix_commit": "70a968463ad4def52c04a0d7f05b0747ff624893",
+    "expected_causes": [
+      "a11452f2d3302da35dcf57adc9b0e7ff54d518d6"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: vgic: fix INTID calculation in GICv2 SGIPENDR handlers",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-63ff34b475b8",
+    "fix_commit": "63ff34b475b8efb55a93891c474d699874d981e5",
+    "expected_causes": [
+      "60e544a8c58fdc720de05f6a721178f9516436d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/time: pause a remote vCPU when updating it's time area",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142569"
+    ]
+  },
+  {
+    "id": "xen-0f55dac2b9df",
+    "fix_commit": "0f55dac2b9df47b5fd776be745d76983cf284ec4",
+    "expected_causes": [
+      "d5df44275e7af690ef18b56cc58762ce33a37149",
+      "60e544a8c58fdc720de05f6a721178f9516436d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen: restrict registration of guest physical areas to the current vCPU",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142569"
+    ]
+  },
+  {
+    "id": "xen-217b999d4264",
+    "fix_commit": "217b999d4264f412794ad3712332cd0b6a567434",
+    "expected_causes": [
+      "c66af0ea5dd6c4fc1227ffa58f2786270077e68f"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: Properly validate the gfn in replace_grant_host_mapping()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142562"
+    ]
+  },
+  {
+    "id": "xen-d2cb35d1b1cc",
+    "fix_commit": "d2cb35d1b1cce215a6ddb2a5c8bad81471d33a7b",
+    "expected_causes": [
+      "38bfcc165dda5f4284d7c218b91df9e144ddd88d"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/gnttab: do not free v2 status frames for the lifetime of the domain",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142560"
+    ]
+  },
+  {
+    "id": "xen-1c8c7a3039b2",
+    "fix_commit": "1c8c7a3039b2421e7d9fac755786ce9eb1b7dda7",
+    "expected_causes": [
+      "bfa33afa52f4c1a96620cd961dce1e32e33becb4"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/libxl: Map the Generation ID fully if it crosses a page boundary",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119788"
+    ]
+  },
+  {
+    "id": "xen-366ad1900b11",
+    "fix_commit": "366ad1900b11415631f1b52dbc75516a6007199e",
+    "expected_causes": [
+      "49f7c7364e0acbc44604e0315599782096eee522"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/p2m: Add missing bounds check for gfns in p2m_pt_set_entry()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119787"
+    ]
+  },
+  {
+    "id": "xen-1de334a3ef7a",
+    "fix_commit": "1de334a3ef7a5a9f79e3fa111bf6668645e2abad",
+    "expected_causes": [
+      "cbe21fd047c54d255023c67b602459f0bec7c2a8",
+      "2d1bb66d87c2bec712643593584821d056e3b97e",
+      "0f91f75eb7ec589700c2c651b03d606bb19471dc",
+      "00c400edd7f5fed59f109b38522a47cae9943b22",
+      "3eb5c23542fabeeaff3c20a1fb1f6dddc2874890"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/iommu: force full IOMMU TLB flush in xenmem_add_to_physmap()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119786"
+    ]
+  },
+  {
+    "id": "xen-6bf3f89805c0",
+    "fix_commit": "6bf3f89805c07f9bb4eb545d9ab5488b6e61b3dd",
+    "expected_causes": [
+      "ec53e0c4ea94c4442fe31e91170df4cca9f49fbe"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/init-dom0less: fix owners of Xenstore entries",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119784"
+    ]
+  },
+  {
+    "id": "xen-7676fb07b125",
+    "fix_commit": "7676fb07b125bd1a7e08e3c82666b319ad132154",
+    "expected_causes": [
+      "bcec59cf7ff4c3dfa1a417332b59e7e87c0f1f71"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/xen-9pfsd: avoid one copy of data for write",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119785"
+    ]
+  },
+  {
+    "id": "xen-d33b42329faa",
+    "fix_commit": "d33b42329faac36252d24a594eafc3bbf8c99737",
+    "expected_causes": [
+      "dbb948110a0e23a8081882a980038e9c0f6aab88"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: Set MDCR_EL2.HPMN for domains with vPMU enabled",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-2bd1a40c2a34",
+    "fix_commit": "2bd1a40c2a3405c2cebdd92c60bcf3ad2c08fdbb",
+    "expected_causes": [
+      "a934a600c45486b7acfe8abc3658e284e64e5dd5",
+      "346666c4bdf72ca1d908bbcdb9185981aac7e749"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pv: Always provide addr_size and policy for emulation",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142568"
+    ]
+  },
+  {
+    "id": "xen-5bbc5247c3fb",
+    "fix_commit": "5bbc5247c3fbef55e1e30b5446c4edfb4fb282d5",
+    "expected_causes": [
+      "d18627583df28facd9af473ea1ac4a56e93e6ea9"
+    ],
+    "category": "fixes_trailer",
+    "description": "compat/memory: Skip copy-out for translated guests in XENMEM_increase_reservation",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142567"
+    ]
+  },
+  {
+    "id": "xen-0822fd6794ae",
+    "fix_commit": "0822fd6794ae258ba4c9c716ad572ce03b6febbc",
+    "expected_causes": [
+      "1e0d090f9df43910bc25defd1bc19519cee2d4d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/HVM: don't accept MMIO accesses which fail the last-byte check",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142566"
+    ]
+  },
+  {
+    "id": "xen-13bb384d4a1e",
+    "fix_commit": "13bb384d4a1ebd8cc5463f3ef0aec3ff384d0e1f",
+    "expected_causes": [
+      "3235cbfe803048f9c0b513b362ecda47771c33d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/hvm: fix possible shared_info page reference imbalance on soft-reset",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142565"
+    ]
+  },
+  {
+    "id": "xen-a1bb3efd35c2",
+    "fix_commit": "a1bb3efd35c2ea04c861f53df602795abb52038a",
+    "expected_causes": [
+      "b37d30c8fc5226203f5bb71fe79789cd8545f09b"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/hvm: check the type of grant mappings on unmap",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142564"
+    ]
+  },
+  {
+    "id": "xen-6cae30581854",
+    "fix_commit": "6cae30581854518226de946acffb3fad20a8a976",
+    "expected_causes": [
+      "0af0e764852633ef5afda467c215621987262fb3",
+      "4037a62ef93e4becdc8744cf659193328c42bd47"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86emul: add get_fpu() to VCVTPS2PH handling",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-142563"
+    ]
+  },
+  {
+    "id": "xen-193f78719f5a",
+    "fix_commit": "193f78719f5a8584bad8e6e5f455ad4ab54f4e2b",
+    "expected_causes": [
+      "d4676a1398bc50717e1ef1f39da95b885b404c3e"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/riscv: build the target hart index via aplic_hart_index()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-6019959aecb1",
+    "fix_commit": "6019959aecb1a78227c8773d7b0dccdc74a9f28b",
+    "expected_causes": [
+      "09fc40ed3054fe58528c3847d2fcb77d8249b726",
+      "e1604ea8270096e5bb15866a1db75fbe56a730c7"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/mm: reorder page vs gfn release order in guest_remove_page()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-119781"
+    ]
+  },
+  {
+    "id": "xen-13d4a6776b93",
+    "fix_commit": "13d4a6776b931481984e0c1caf5a228ace3ec701",
+    "expected_causes": [
+      "af87a609c79d30950150e8a3adecee8beff3169e"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/riscv: don't decrement total_pages on failed paging_alloc_page()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-b8348ac0fb7c",
+    "fix_commit": "b8348ac0fb7c9840af0a7bfade469e0837a46504",
+    "expected_causes": [
+      "81da4016bfeb5bde06b79004bf5df8738259b1a3"
+    ],
+    "category": "fixes_trailer",
+    "description": "EFI: avoid use-after-free when chaining config files",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-3b65ff9f372f",
+    "fix_commit": "3b65ff9f372fb85a453a952977cc033298cba8b5",
+    "expected_causes": [
+      "69082e1c210d7bdba082e75c89951d9a320d88e1"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: its: unlink the guest device when mapping fails",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-cd4d68f86cb1",
+    "fix_commit": "cd4d68f86cb111e2ea0a17cfb4fb8cd9c6c69e83",
+    "expected_causes": [
+      "d28f42f2703e483116bafd2b0b76a32af67d83ad"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: move \"only local domain may copy by frame\" check",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-102704"
+    ]
+  },
+  {
+    "id": "xen-266df0688c8a",
+    "fix_commit": "266df0688c8a4fc243cd2bfd1f4cb09164f99bff",
+    "expected_causes": [
+      "d28f42f2703e483116bafd2b0b76a32af67d83ad"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: complete checking in gnttab_copy_buf_valid()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-102703"
+    ]
+  },
+  {
+    "id": "xen-df8d101a3854",
+    "fix_commit": "df8d101a3854725fd3db3c52f074808e6b3cc539",
+    "expected_causes": [
+      "c989ff614f6bad48b3bd4b32694f711b31c7b2d6"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/svm: Work around VMRUN's corruption of VMCB.INTR_SHADOW",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-6b30eca0e388",
+    "fix_commit": "6b30eca0e388e5aaa4319c647a777d703d7ee752",
+    "expected_causes": [
+      "db98de120cb829f1827b8056df3b53f440b95186"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/xenstored: fix live update with watches specifying depth",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79607"
+    ]
+  },
+  {
+    "id": "xen-c89185286cbe",
+    "fix_commit": "c89185286cbe74f584e2ddca9bfa6654a8600502",
+    "expected_causes": [
+      "18e8d22fe750c8c7b2830fa37961352693425cf1"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/gnttab: Prevent GNTTABOP_cache_flush from corrupting RO grants",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-102702"
+    ]
+  },
+  {
+    "id": "xen-4b8a11b421e9",
+    "fix_commit": "4b8a11b421e9d0f4c9d899fe7e5eebb1f18bb60d",
+    "expected_causes": [
+      "9a216e92de9f9011097e4f1fb55ff67ba0a21704"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: Fix size underflow in invalidate_dcache_va_range()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-102699"
+    ]
+  },
+  {
+    "id": "xen-1017562ac0f2",
+    "fix_commit": "1017562ac0f2e6885cc9ec904bb75a5c29abe6b7",
+    "expected_causes": [
+      "1d3eb8259804e5bec991a3462d69ba6bd80bb40e"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/vmx: Rework #DB intercept logic to fix VMEntry failure with BTF",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79611"
+    ]
+  },
+  {
+    "id": "xen-e0a0823ee0a9",
+    "fix_commit": "e0a0823ee0a97f7e3c43dd7307b008eeb6120cbf",
+    "expected_causes": [
+      "96dfeb41774ab50c74a01483726db8bb17a31a69"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: address fallout from XSA-501",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79610"
+    ]
+  },
+  {
+    "id": "xen-288fb615858e",
+    "fix_commit": "288fb615858ef9a55b327ba61973a99329809183",
+    "expected_causes": [
+      "5784de3e2067ed73efc2fe42e62831e8ae7f46c4"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pv: map each vCPU's root page table in its per-domain area",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79609"
+    ]
+  },
+  {
+    "id": "xen-0c5ec39d9106",
+    "fix_commit": "0c5ec39d9106e6a06bf153400e8e1e324e457583",
+    "expected_causes": [
+      "d0c75dc4c028bc32fd9cf1d4358973929548de54"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/amd: Fix inverted condition in zenbleed_use_chickenbit()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79608"
+    ]
+  },
+  {
+    "id": "xen-671168282b30",
+    "fix_commit": "671168282b301342f5b62d9e9774c5237ad23c72",
+    "expected_causes": [
+      "07b9acea116e8329d613004766b8606756986db5",
+      "8f81064a07c64952931eafdd9a9a3017ed6ffd26"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: derive GIC CPU interface ID fields from the vGIC",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-4835c078e5cf",
+    "fix_commit": "4835c078e5cf52fbcf842f4e8a2e61808b8ff869",
+    "expected_causes": [
+      "70fadc41635b9b620de63f83cdf578d7ccf00a2b"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/sched: core: skip missing vcpu slots in sched_move_domain()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-ed7e656e6c18",
+    "fix_commit": "ed7e656e6c18c1f5e6c7d0332fdaa8eeeee1b24e",
+    "expected_causes": [
+      "24f1a58d1954f56f28e494f45e2ea9aa7f78f5fb"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/page_alloc: ensure TLB flush is done ahead of page scrubbing",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-79603"
+    ]
+  },
+  {
+    "id": "xen-328a1461430f",
+    "fix_commit": "328a1461430f82d5f0318511e71b7143cdbca872",
+    "expected_causes": [
+      "7a26b541a202e88c3745d949f2c210755852963c"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pass-through: disallow pt_irq_create_bind() on dying domains",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62437"
+    ]
+  },
+  {
+    "id": "xen-b4a671acf151",
+    "fix_commit": "b4a671acf151dec87bc99bc2547e73149bd3c55e",
+    "expected_causes": [
+      "300bb048ca313da7edbf0cef8e6998ca3be5dc2c"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pci: Perform XSM checks on the correct device in pci_conf_write_intercept()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-0345b835dc97",
+    "fix_commit": "0345b835dc97dcd995e24df21c5ad6183907926e",
+    "expected_causes": [
+      "49f7c7364e0acbc44604e0315599782096eee522"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pagewalk: Read guest PTEs with ACCESS_ONCE()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-c447b7308b13",
+    "fix_commit": "c447b7308b1330ec6dcfef37220736c28f41daa0",
+    "expected_causes": [
+      "98af565b1e614dd14631199826f385f2ab77ed53"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: ffa: Harden SEND2 against invented loads",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-dc5a77c6c495",
+    "fix_commit": "dc5a77c6c4951e8ad75c884b3b6b87a1ba46c488",
+    "expected_causes": [
+      "7126b7f806d54c41cbb2b828fefd49fd1d0a8bb9"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/nmi: Fix mis-classification of watchdog NMIs",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-f38e8cb85aa7",
+    "fix_commit": "f38e8cb85aa7e04b737482b2f4eeb9d6d40a2e61",
+    "expected_causes": [
+      "f855dd962523b6cb47a92037bdd28b1485141abe"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/sched: fix schedule_dump() handling of free cpus",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-ea1d785a5f66",
+    "fix_commit": "ea1d785a5f660ec52ec70454a0410c2f7fb2930a",
+    "expected_causes": [
+      "78be3dbbfefa43c4ff4a19ae84342b907e0cef4a"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/credit: fix race with schedule_cpu_rm() in csched_timer()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-372497ce42bd",
+    "fix_commit": "372497ce42bdd56f8f7052c9154e9201d7ecf8fd",
+    "expected_causes": [
+      "41aa0b62699ecc9ac49ef3456b165c218aaeaaca"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/pod: do not reclaim special pages for PoD cache",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62434"
+    ]
+  },
+  {
+    "id": "xen-aef948a300da",
+    "fix_commit": "aef948a300da3f10ca5d033177dbd794afc45e2b",
+    "expected_causes": [
+      "e3b93b3c595447db34d0b55f45cbd85aa636f31a",
+      "85cb15dfe4d13b9b8b0f39a9cb257525c0b74c60"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/dmop: check number of input buffers",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62433"
+    ]
+  },
+  {
+    "id": "xen-0e9d647aca8a",
+    "fix_commit": "0e9d647aca8a535f7c02dfb62c38b4d320cc7878",
+    "expected_causes": [
+      "400b3bd6426f3334e47f16d55fd42f438d7fe6fa"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/evtchn: fix race between FIFO expand and reset operations",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62432"
+    ]
+  },
+  {
+    "id": "xen-ff7d9aa77e4d",
+    "fix_commit": "ff7d9aa77e4d2126d0b1732627038f1438c7bccc",
+    "expected_causes": [
+      "26fba3c85571354ecb1a1a3dde77fb38633515d3"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/viridian: ensure count is always set when starting a timer",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62431"
+    ]
+  },
+  {
+    "id": "xen-52350da92619",
+    "fix_commit": "52350da92619a77472ebb87f20f6a1fea49eebfd",
+    "expected_causes": [
+      "34bef0e6d5f4db553c68bd482e5e0f9487dea300"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/vrtc: fix race in CMOS index checking",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62430"
+    ]
+  },
+  {
+    "id": "xen-2afa6fea9d9e",
+    "fix_commit": "2afa6fea9d9e31792e62a4ec42a8a070c7c9e8c3",
+    "expected_causes": [
+      "9695014966b57c5ca004c7ec3154e7e30bdb0800"
+    ],
+    "category": "fixes_trailer",
+    "description": "vNUMA: close race window in domain cleanup",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62429"
+    ]
+  },
+  {
+    "id": "xen-96dfeb41774a",
+    "fix_commit": "96dfeb41774ab50c74a01483726db8bb17a31a69",
+    "expected_causes": [
+      "a98dc13703e091bb94e86a537d5c7a0ef9ffb62f"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: cope with version changes racing other operations",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62435",
+      "CVE-2026-62436"
+    ]
+  },
+  {
+    "id": "xen-61b0a59ce26d",
+    "fix_commit": "61b0a59ce26dfb157cc0347ebf32d0a0df17710e",
+    "expected_causes": [
+      "d8cbecb1eeed023b5c314dca9fd605e6284cc080"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: check values against active entry when copying an already-pinned one",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-62428"
+    ]
+  },
+  {
+    "id": "xen-40c59b6c29b1",
+    "fix_commit": "40c59b6c29b1317707a94194f8121c0d7445b89c",
+    "expected_causes": [
+      "f94360a7fe9b98728c25b0a5eba76dcb16c6aa24"
+    ],
+    "category": "fixes_trailer",
+    "description": "evtchn: evtchn_bind_virq() error path unconditionally calls domain_deinit_states()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-42492"
+    ]
+  },
+  {
+    "id": "xen-3845d3854d69",
+    "fix_commit": "3845d3854d699feabf637580f0aa9701f209b6a7",
+    "expected_causes": [
+      "192c4dabc34472e49375e72764ebe2e73fd46a68"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/domctl: don't imply I/O port permissions from I/O port mapping",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-3b717f57dca5",
+    "fix_commit": "3b717f57dca508f546303dd34067b7b906ba459e",
+    "expected_causes": [
+      "40f2ea3df2e2980750ffa99bed3d877993c47254"
+    ],
+    "category": "fixes_trailer",
+    "description": "bootfdt: Fix infinite loop in device_tree_for_each_node()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-622c9a5ba95d",
+    "fix_commit": "622c9a5ba95dae9b1084f16d0557ec64d1d12eaa",
+    "expected_causes": [
+      "fb0ff49fe9f784bfee0370c2a3c5f20e39d7a1cb"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/mm: accurately track which vCPU page-tables are loaded",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-42488"
+    ]
+  },
+  {
+    "id": "xen-7787f8e9396d",
+    "fix_commit": "7787f8e9396d06026f72d3db13e836f365e085f8",
+    "expected_causes": [
+      "192c4dabc34472e49375e72764ebe2e73fd46a68"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/HVM: add locking to I/O port translation list traversal",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-42487"
+    ]
+  },
+  {
+    "id": "xen-c0e548d9206b",
+    "fix_commit": "c0e548d9206b3a281f9d30a2670be543fb383223",
+    "expected_causes": [
+      "c1488502c949923a41707f8ea302dcfe0b9eab36"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/gnttab: Fix TOCTOU race in gnttab_set_version()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-410d44fcf391",
+    "fix_commit": "410d44fcf3911679c19af24a9b4f3ddfb4788f42",
+    "expected_causes": [
+      "463b958317789db2bf9da0d9c3cd1f12a021957d"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/sched: rtds: prevent extratime priority_level wraparound",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-acfd2631b95e",
+    "fix_commit": "acfd2631b95e29fd68b98d902a1663e07474ed5f",
+    "expected_causes": [
+      "b60ab42db2f04dcf56ebbfedfb9b0c65a75e4bac"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/boot: Disable interrupts when establishing SSP",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-6f00fd9d6c1d",
+    "fix_commit": "6f00fd9d6c1d6f08ab21f16c0406b3bb2c1e3b01",
+    "expected_causes": [
+      "5e40a1b4351e7f6460ed065585ad56a19c488a51"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/arm: gic-v2: disable interrupt bypass on CPU shutdown",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-cd0413bfacf2",
+    "fix_commit": "cd0413bfacf262b258029cbccbeadf99a7fef2b4",
+    "expected_causes": [
+      "7126b7f806d54c41cbb2b828fefd49fd1d0a8bb9"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/cpu: identify uninitialized CPU data using BAD_APICID",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-8783601593fb",
+    "fix_commit": "8783601593fb4a9b7fb0c84c73da26087be48902",
+    "expected_causes": [
+      "4c733873b5c2dbe7620365eacb399ab885011279"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/dt-overlay: fix double-free of rangesets on attach failure",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-02708d3b51b0",
+    "fix_commit": "02708d3b51b04aeeaa4b127637d7fec8d8c5b1d8",
+    "expected_causes": [
+      "5ce8fafa947c186e7ce002cfa05cfb730cdab408",
+      "a98dc13703e091bb94e86a537d5c7a0ef9ffb62f"
+    ],
+    "category": "fixes_trailer",
+    "description": "gnttab: split gnttab_map_frame()",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-23558"
+    ]
+  },
+  {
+    "id": "xen-e88031d1fe5f",
+    "fix_commit": "e88031d1fe5f5bbacc31b838c2a544de58c9bf45",
+    "expected_causes": [
+      "1f9d04fb021cbf35cc420d401a88c696d6524c14"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/xenstored: make conn_delete_all_transactions() idempotent",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-23557"
+    ]
+  },
+  {
+    "id": "xen-4f14d97a620c",
+    "fix_commit": "4f14d97a620c3a005ad0604ae47ee6091281cda0",
+    "expected_causes": [
+      "9062553a0dc188eaf5f0fa001dbe92e64a7d64e9",
+      "b95beb185810484d5afe91b994d2c2d1670af74c"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/APIC: handle overflow in TMICT calculation",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-dc28f531e6a2",
+    "fix_commit": "dc28f531e6a29a6fdd58f24073dfb48af06b8334",
+    "expected_causes": [
+      "cba8a584de171c8c4510709c2edc9f1cf86b21ab"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/common: llc-coloring: Fix off-by-one in parse_color_config()",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-cba8a584de17",
+    "fix_commit": "cba8a584de171c8c4510709c2edc9f1cf86b21ab",
+    "expected_causes": [
+      "6cdea3444eafd6e4f293882ab3bf4dfb8bffaf64"
+    ],
+    "category": "fixes_trailer",
+    "description": "llc-coloring: improve checking while parsing",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-36522685435f",
+    "fix_commit": "36522685435ff7e5731310665929df158a017519",
+    "expected_causes": [
+      "83a784a15b479827ad21a519b4b685b65ee6d781"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/mm: do not assign pages to a domain until they are scrubbed",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-5ebd4dd14118",
+    "fix_commit": "5ebd4dd14118e4eb24f1d409a7ca3773f77e7e41",
+    "expected_causes": [
+      "bb502a8ca59252dfd5a7170cc59321b59ac8c2b7"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/S3: restore MCE (APs) init",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-4bc2e5333abb",
+    "fix_commit": "4bc2e5333abb37b9a67e44d7d6c712247e5e5146",
+    "expected_causes": [
+      "4a59e6bb3a96f5ebca95d162b2a81b3e68b076a2"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/p2m: issue a sync flush before freeing paging pages",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-23554"
+    ]
+  },
+  {
+    "id": "xen-7c24d58a6e64",
+    "fix_commit": "7c24d58a6e641e2979978c5abb312bff877dede3",
+    "expected_causes": [
+      "ee2eb6849d501419ac5a7067cccd49d0d13280ed"
+    ],
+    "category": "fixes_trailer",
+    "description": "vpci/msix: check for BARs enabled in vpci_make_msix_hole",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-4b71a86eaa7a",
+    "fix_commit": "4b71a86eaa7aa2249d4434c808102f5e301e2c8d",
+    "expected_causes": [
+      "a5dbdcf6743ac032b53df645e2aab6251d667923"
+    ],
+    "category": "fixes_trailer",
+    "description": "tools/xl: Fix when config \"cpus\" is set, but \"vcpus\" is missing",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-1ee8b11c1106",
+    "fix_commit": "1ee8b11c1106dca6b8fe0d54c0e79146bb6545f0",
+    "expected_causes": [
+      "d046f361dc937d8fc179cc2da168f571726cb5a0"
+    ],
+    "category": "fixes_trailer",
+    "description": "xen/kexec: return error code for unknown hypercalls",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-7beadd61197a",
+    "fix_commit": "7beadd61197a959d5fa9d310fdeb7db3148f0c0d",
+    "expected_causes": [
+      "a2ed643ed783020f885035432e9c0919756921d1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/spec-ctrl: Fix incomplete IBPB flushing during context switch",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-23553"
+    ]
+  },
+  {
+    "id": "xen-a6626b613a84",
+    "fix_commit": "a6626b613a843c6d4c3c453e45f84046f2d10302",
+    "expected_causes": [
+      "9a86ac1aa3d2ebe1be05dc7fe78dd6759aa3241d"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/shadow: don't overrun trace_emul_write_val",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2025-58150"
+    ]
+  },
+  {
+    "id": "xen-fb0e37df71a3",
+    "fix_commit": "fb0e37df71a31318c61e0715ffed3e149ca8a4aa",
+    "expected_causes": [
+      "ec40d3fe2147d7671d512d22b1dd418eff0124b1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/vhpet: Fix sanitization of legacy IRQ route",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-ea87662c7781",
+    "fix_commit": "ea87662c7781c5abeddcd62923eb405d10522ae9",
+    "expected_causes": [
+      "34097f0d30802ecdc6da79658090fab9479a0c1c"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/msix: fix incorrect refcount decrease in msixtlb",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "xen-c2529496d073",
+    "fix_commit": "c2529496d07326f7a234c0c8e565bc8ec87d7836",
+    "expected_causes": [
+      "630e8875ab368b97cc7231aaf3809e3d7d5687e1"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/ucode: Refine the boundary checks for Entrysign",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2024-36347"
+    ]
+  },
+  {
+    "id": "xen-e0bb712a28a9",
+    "fix_commit": "e0bb712a28a93e5acd8b0ea5e7336a92d42bb740",
+    "expected_causes": [
+      "5ed12565aa32399e118f5020fa995263eeedb01a"
+    ],
+    "category": "fixes_trailer",
+    "description": "x86/ucode: Abort parallel load early on any control thread error",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  }
+]

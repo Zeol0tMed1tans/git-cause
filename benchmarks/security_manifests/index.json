@@ -64,5 +64,70 @@
     ],
     "head": "096b0687e608d8b29fb16768af27c46bb4a44da1",
     "cases": 80
+  },
+  {
+    "slug": "dpdk",
+    "url": "https://github.com/DPDK/dpdk.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "8aac6306706263a42b6ca3dc5489d008556e6b40",
+    "cases": 80
+  },
+  {
+    "slug": "xen",
+    "url": "https://github.com/xen-project/xen.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "a98c766891fd47d513570b8bce8fd40cbeb1fa40",
+    "cases": 80
+  },
+  {
+    "slug": "ovs",
+    "url": "https://github.com/openvswitch/ovs.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "64638dac3fc5d122e01a1236fb8a2d959b9e82e4",
+    "cases": 80
+  },
+  {
+    "slug": "mbedtls",
+    "url": "https://github.com/Mbed-TLS/mbedtls.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "597f3930559bc7826fec0452b39cbabf7e73ccc1",
+    "cases": 1
+  },
+  {
+    "slug": "libarchive",
+    "url": "https://github.com/libarchive/libarchive.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "2d3a853910193791ca11e71784542603e17f4924",
+    "cases": 1
+  },
+  {
+    "slug": "rustls",
+    "url": "https://github.com/rustls/rustls.git",
+    "language": "rust",
+    "extensions": [
+      ".rs"
+    ],
+    "head": "e3b09eeb8ad93913901d20fca08884685a5b364f",
+    "cases": 0
   }
 ]

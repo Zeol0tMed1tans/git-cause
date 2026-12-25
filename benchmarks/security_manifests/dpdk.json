@@ -1,0 +1,997 @@
+[
+  {
+    "id": "dpdk-9cc535e8ef51",
+    "fix_commit": "9cc535e8ef512708fcd5d976e0d03906cb603e98",
+    "expected_causes": [
+      "169ca3db550c3ab05a635a620292dd3df390ca95"
+    ],
+    "category": "fixes_trailer",
+    "description": "crypto/armv8: validate xform auth key length",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-c33771760337",
+    "fix_commit": "c3377176033715a1487228e111cd7129caa00888",
+    "expected_causes": [
+      "7253e3d2a5b6448b35dfd45e171566017239321b"
+    ],
+    "category": "fixes_trailer",
+    "description": "bitops: clarify power-of-two alignment limits",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-e97135a1ed81",
+    "fix_commit": "e97135a1ed81dca1dcd18ca37ee304d27a487fa6",
+    "expected_causes": [
+      "4b01cabfb09b3284826c0134a5f1356c59dea24b",
+      "af75078fece3615088e561357c1e97603e43a5fe"
+    ],
+    "category": "fixes_trailer",
+    "description": "examples/l3fwd: fix RFC 1812 checks",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-4a76203b0513",
+    "fix_commit": "4a76203b05137d59665f2256744894f7734e625c",
+    "expected_causes": [
+      "eaafbad419bf224fe656f5edeb99f5ca33199835"
+    ],
+    "category": "fixes_trailer",
+    "description": "cfgfile: fix undefined behavior in whitespace stripping",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-078d8a39b6aa",
+    "fix_commit": "078d8a39b6aa93b386b5842093cd099aa54c4c45",
+    "expected_causes": [
+      "c3e12e0f0354592c094f6628859c5f2871f9af8b"
+    ],
+    "category": "fixes_trailer",
+    "description": "fib6: fix tbl8 index overflow",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-5565de9f6bf7",
+    "fix_commit": "5565de9f6bf7bfd713ea4465583908a22b348e17",
+    "expected_causes": [
+      "11b5c7daf01993b1582e048d217bde2b0e075afa"
+    ],
+    "category": "fixes_trailer",
+    "description": "raw/ntb: fix double free of Rx mbufs on stop",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-682a585ac0c5",
+    "fix_commit": "682a585ac0c5ee20c487a7cd644676e10565b609",
+    "expected_causes": [
+      "9e34fcc81c005a60c919c572ef83c10ebb0201af"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/mlx5: fix double free of HWS counter pool name",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-609f3d6eafb2",
+    "fix_commit": "609f3d6eafb225ea2a5162b04982f59fafeb46bc",
+    "expected_causes": [
+      "53ff25b1086b1fb1482543d8228507b79055fd9d",
+      "a1b4cc32591db917f7f7fefb73baee55c231aad1"
+    ],
+    "category": "fixes_trailer",
+    "description": "crypto/cnxk: fix AE table get on unprobed device",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-93d07d28186b",
+    "fix_commit": "93d07d28186b23e00d6ce08d3d80928c5f2ef65e",
+    "expected_causes": [
+      "40d466fa9f765b203058b81ce26ded7593df7c1e",
+      "96b25c496aadae16c548ea25c0267a73154dbd64"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice: fix null dereference on ACL init failure",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-346fb7d00fab",
+    "fix_commit": "346fb7d00fab2da4a331e1bcf72f544f26f974dc",
+    "expected_causes": [
+      "9c4f15901ada99635f44fe335f4216f979b16f9a",
+      "7f7cbf80bdb7b57f3f67fe244be4572efa69b374"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice: fix DDP package double free on init failure",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-f77d778dbdfe",
+    "fix_commit": "f77d778dbdfef588c8a8e5792188f5ab0b5a0013",
+    "expected_causes": [
+      "04c3e44b4aeeeb97e68e7f6db485e5768aeb8453"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ixgbe: fix EEPROM callback checks",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-f5e02a008975",
+    "fix_commit": "f5e02a008975584851898f6a4802daf23e8c3952",
+    "expected_causes": [
+      "162c77c18838e394f829a6116f8dafe0008e57c6"
+    ],
+    "category": "fixes_trailer",
+    "description": "common/cnxk: check representor count before copying map",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-9e927e99e7e5",
+    "fix_commit": "9e927e99e7e58fa8d961c1e83a8d194e3e037782",
+    "expected_causes": [
+      "78fb5efed8694bab81625d5bd540821c74cda93e"
+    ],
+    "category": "fixes_trailer",
+    "description": "common/cnxk: check Rx queue before configuring flow control",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-97e00631e09f",
+    "fix_commit": "97e00631e09f46deac411676069d26bd174f5a01",
+    "expected_causes": [
+      "f752780f30dc2ef6dbbf0cc4236fb19bc144a90f"
+    ],
+    "category": "fixes_trailer",
+    "description": "common/cnxk: fix use-after-free during MACsec teardown",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-ab551c64497b",
+    "fix_commit": "ab551c64497b22bd729f4a8f9a63ab9ee9dd5954",
+    "expected_causes": [
+      "a7cc84c6e9e57dc3637d0ddd97328eba84d60db5"
+    ],
+    "category": "fixes_trailer",
+    "description": "common/cnxk: initialize pointers in NPA context dump",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-5cc6769ae4ed",
+    "fix_commit": "5cc6769ae4ed5b3952455b1d145a01c71c6b175c",
+    "expected_causes": [
+      "c663018eb7f3b13edfb4e9745b6749cfb7ec4abc"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/tap: fix use after free on interrupt handle",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-5e22ad52c2ba",
+    "fix_commit": "5e22ad52c2ba8aa5b1f8b2ab41698b0d9e1eb52c",
+    "expected_causes": [
+      "31e84e37c0b91edf2c696204134381e1854a3b20"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/xsc: fix return value in QP modify",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-e942f59d72a8",
+    "fix_commit": "e942f59d72a886556cae60013a5d4cfdcaf276d4",
+    "expected_causes": [
+      "eeefaecba00027fc6522a6f7e966a5ebc445da3f"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: fix hot upgrade lock handling",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d4d048300ba6",
+    "fix_commit": "d4d048300ba6fac51779963557b0f3c4fff0012d",
+    "expected_causes": [
+      "7281511c2cfaa379bc90bf266543f56e7007d55e"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/memif: fix use after free on listener socket close",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-4a9ce38c891e",
+    "fix_commit": "4a9ce38c891e91590b1a77ec3dff4e4581d8f8df",
+    "expected_causes": [
+      "0aa31d7a5929a95580f6a54765a618d2b2615f4b"
+    ],
+    "category": "fixes_trailer",
+    "description": "ip_frag: fix IPv6 fragmentation of short packets",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-6fa8203453a5",
+    "fix_commit": "6fa8203453a53f274e50848b05149c0d09c24169",
+    "expected_causes": [
+      "fb131e295ea838f062278fa63f21c89a4f080d21"
+    ],
+    "category": "fixes_trailer",
+    "description": "ethdev: prevent overflow in indirect flow action conversion",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-0db1d71a1e53",
+    "fix_commit": "0db1d71a1e532aba82454ed8f985bc8f9ca9aa68",
+    "expected_causes": [
+      "ea230dda16ad65574b94408f43a92a9263cb7f37"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/txgbe: fix Rx packet buffer size with flow director",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-76594ee1d104",
+    "fix_commit": "76594ee1d104260ca663cbec8ed27cda92715b59",
+    "expected_causes": [
+      "f023d059769fb7bf8cb4b9111f51d550ece7e07d"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/dpaa2: fix integer overflow in CCSR region mapping",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-b65461c20c0c",
+    "fix_commit": "b65461c20c0c37f87ad48438c6b8410e79ba211d",
+    "expected_causes": [
+      "403c671a46b64b6a22a0959e40b46eb6e4f05a42",
+      "be8f0eb81f987cbd64c2d37fe6f8b2e888328f23"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/gve: enforce DQO TSO header and length limits",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d256429276d4",
+    "fix_commit": "d256429276d47b78eb404ed5082d4e22992f593a",
+    "expected_causes": [
+      "4022f9999f5688971a8caddfb44dc3685b8fa2c7"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/gve: enforce DQO Tx packet length limits",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-da1e5fabf8d0",
+    "fix_commit": "da1e5fabf8d080e86004f25102fb9d7da9d9bfad",
+    "expected_causes": [
+      "b5613c8f9d0aac5d3c14f2513668bc250df2a0aa"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/memif: guard against empty Tx burst",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-67cbab0ab30e",
+    "fix_commit": "67cbab0ab30e259665373d0cc1682aa0ecd836cd",
+    "expected_causes": [
+      "376fb49ecfca1f686f28b5326bd934bb5fc4f1e7"
+    ],
+    "category": "fixes_trailer",
+    "description": "mempool/dpaa: fix use-after-free during pool cleanup",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-ee71ea9bd68b",
+    "fix_commit": "ee71ea9bd68b8c1de3b869ec5da18a2342d68242",
+    "expected_causes": [
+      "78ea4b4fcb52f786aeb1c470c730ea3e54e239d5"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/dpaa: fix double close and null deref on remove",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-3c54e976d0ad",
+    "fix_commit": "3c54e976d0ad020de1e0ca462713515775332a41",
+    "expected_causes": [
+      "51d04e4933e382dd429736a1ebecf8fae98ef9be",
+      "f035feb47458e6c714e3210acc77a7a8904dc0e3",
+      "c4afa96e4de1f9da0379022ad3f86ff2e34bc12b",
+      "ed3066a3b1b0737e8bbe463d10d05dc205108dd3"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice/base: fix out-of-bounds accesses in DDP and NVM code",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-a3a2c900f87a",
+    "fix_commit": "a3a2c900f87a17319b7030989538ef4e07a64f8f",
+    "expected_causes": [
+      "93e84b1bfc9249a04357235c5cc70164732c5743"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice/base: fix integer overflow in RL profile calculation",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-99f371f25bfb",
+    "fix_commit": "99f371f25bfb55bd1268769320f4629cf28a0b9d",
+    "expected_causes": [
+      "e783da175250095e65d39bc8a97631f1725f3256"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/iavf: fix null engine for egress security flows",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-8053f0c92c57",
+    "fix_commit": "8053f0c92c572c321431503b8674127da3b99006",
+    "expected_causes": [
+      "0b6ff09a1f1978d91d131d2cedaf97c86033e61e"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice: fix max number of descriptors for E830",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-3ba3f96f8f71",
+    "fix_commit": "3ba3f96f8f7113b7db4c1d44720ffa36875fb0ac",
+    "expected_causes": [
+      "72c135a89f80f01e5fd0460e360ef461131aad4b"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ixgbe: make ethertype filter table dynamic",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-8be41609183e",
+    "fix_commit": "8be41609183e6da0ca2bc02b29fe442926232bf0",
+    "expected_causes": [
+      "98487d729b4aecb1c7cd73641d894c3aa23fff29"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_core: prevent buffer overflow in messages",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-224682d49f12",
+    "fix_commit": "224682d49f12b28b49ae939e1987c250fc63fe37",
+    "expected_causes": [
+      "0001cc58d362ac521f5b3273a9ca306fb5dfd2b7"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_ulp: fix bit allocator out-of-bounds read",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-242965acd785",
+    "fix_commit": "242965acd7855e2b7bcd61c6f8d37107ee0d601d",
+    "expected_causes": [
+      "d58c6c077cc26894e54c496af579b45adafa3278"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: prevent out-of-bounds access in AVX2 CRx",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-397f223c86aa",
+    "fix_commit": "397f223c86aa7b58ac2486b8615c0683ef18c64f",
+    "expected_causes": [
+      "c4e4c18963b0c686d990e067787b9944a6330a9c"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: prevent out-of-bounds access in AVX2 v2 Rx",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-bfa18313b962",
+    "fix_commit": "bfa18313b962d9a51aa34dce573d9eb1e73ce65e",
+    "expected_causes": [
+      "ae347ed1b27dec7c72404bf1afbf81677535a989"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: prevent out-of-bounds access in Thor2 AVX2 v3 Rx",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-c1b23e9980d1",
+    "fix_commit": "c1b23e9980d18549c32c71bdedd9c953195af42d",
+    "expected_causes": [
+      "0f20acbf5edaeab8e4c9d400e443679d48008569"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/mlx5: fix out-of-bounds stride index in vector Rx",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-f2a09cc28dc0",
+    "fix_commit": "f2a09cc28dc0c236c014de8ec39a446d9b97637c",
+    "expected_causes": [
+      "13273250eec58ef1b5026f1fa05bd1dabd870548"
+    ],
+    "category": "fixes_trailer",
+    "description": "crypto/dpaa2_sec: fix GCM decrypt buffer overflow",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-53a8703e4aad",
+    "fix_commit": "53a8703e4aad40922bec80d2057c17862b647125",
+    "expected_causes": [
+      "3fdf3e53f3c43d3eb69e0b947db163a15fe4520b"
+    ],
+    "category": "fixes_trailer",
+    "description": "common/cnxk: fix null deref and IRQ ack in CPT CQ handler",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d3292057e388",
+    "fix_commit": "d3292057e388bb8730693144e650fdac9d21aaec",
+    "expected_causes": [
+      "5856f23129bb084e5d5028a736802288bcbb2416",
+      "edd0d5f3c299ab7790d82e3e80aaae51faad857c"
+    ],
+    "category": "fixes_trailer",
+    "description": "drivers: fix CN20K mbuf size truncation",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-e3e29edb3868",
+    "fix_commit": "e3e29edb3868b14051a3d2f9a52652e5962c1a94",
+    "expected_causes": [
+      "5433956d51859fa8a9d4d76e2877ee20c8fc6002"
+    ],
+    "category": "fixes_trailer",
+    "description": "event/dlb2: fix race condition during dynamic linking",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-106a9ca55564",
+    "fix_commit": "106a9ca5556455f09caba60459a2b0c00aa3ab94",
+    "expected_causes": [
+      "8021917293d03d83d55e7ee4c40dada6b39cae44"
+    ],
+    "category": "fixes_trailer",
+    "description": "bpf/validate: fix mask calculation for 32-bit operations",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-5c13ad91908b",
+    "fix_commit": "5c13ad91908ba53e380e8b0f473a6d0183185a11",
+    "expected_causes": [
+      "17509d474226fcfa4372498b353238458bf37e2a"
+    ],
+    "category": "fixes_trailer",
+    "description": "bpf: avoid uninitialized data warning",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-e3149599865f",
+    "fix_commit": "e3149599865f123bc4582d845311dc384c3da7dd",
+    "expected_causes": [
+      "9f4469d9e83ab091f664278f581f65a231c1e0da"
+    ],
+    "category": "fixes_trailer",
+    "description": "bpf/arm64: mask shift count per RFC 9669",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-0edc5614ee6c",
+    "fix_commit": "0edc5614ee6c2e2d5edc17699ed75731396799b5",
+    "expected_causes": [
+      "45e8e1d406b7a5ecd2698f9977e63fcdc4acb145"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_ulp: check bounds for FW-supplied IDs",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-57c816b08412",
+    "fix_commit": "57c816b0841241de463eb43480ddbc4033c6f352",
+    "expected_causes": [
+      "bdf4a3c6316b3e7b7a850efe5facf158cd658ee8"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_ulp: fix tunnel list memory corruption",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-39bfd56ba625",
+    "fix_commit": "39bfd56ba625cf83c0f4483f3e8ceb8ce94a25d3",
+    "expected_causes": [
+      "80317ff6adfde7f618a100098e068ad5512e8e22"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: validate index in pool manager API",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-6a1fd29eb67d",
+    "fix_commit": "6a1fd29eb67d9a2144300fc9247e8779edf080fb",
+    "expected_causes": [
+      "05b405d581486651305551a9f7295f40388d95db",
+      "19f3ac618ab2d309e24a3034fcfdacaa6f31c718",
+      "a46bbb57605b40201c2bab6386a7890451224836"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_core: fix out-of-bounds accesses",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-dcd7cc960b8a",
+    "fix_commit": "dcd7cc960b8ab5cc6b1b0b8d7392606dee5548ca",
+    "expected_causes": [
+      "f634204b7ad8b58fd8bbbf644ba4bd52d565baf8"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_ulp: enforce bounds in bitstream extraction",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-4d4b53f3e148",
+    "fix_commit": "4d4b53f3e1488538aca037cb723361e120d04750",
+    "expected_causes": [
+      "3ed6fb5edc8ef8faa67812f20ae6d9cb9a5d8dc1"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_ulp: fix meter stats race with cache thread",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-0f8bc313ac1d",
+    "fix_commit": "0f8bc313ac1d49b6a8d0125366dd251262eeefbd",
+    "expected_causes": [
+      "80317ff6adfde7f618a100098e068ad5512e8e22"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_core: fix race in TFC memory release",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d743f666ffbb",
+    "fix_commit": "d743f666ffbbd7bc13204655807b71710278c550",
+    "expected_causes": [
+      "80317ff6adfde7f618a100098e068ad5512e8e22"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt/tf_core: fix out-of-bounds read in TCAM get",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-38e0e3278135",
+    "fix_commit": "38e0e327813554029e5806bfb779dee690561910",
+    "expected_causes": [
+      "65d2b0557ba3b6bb4faeff53c70a0caa5633183c"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: check packet type indexing for v3 completion",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-bab951eb89d4",
+    "fix_commit": "bab951eb89d4657710ba022b41b1f699fc9de282",
+    "expected_causes": [
+      "adc0f81c6552d18be4d0ebc964c38bfe5fc26b2a",
+      "fe2f715ca580c1b94d4ed269a203699a375f23bf"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: check RSS queues and context init offset",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-b2c95eacbcdb",
+    "fix_commit": "b2c95eacbcdbe03b7cdae7133b1f3faba300f99b",
+    "expected_causes": [
+      "19e6af01bb36d72538ce1086559ccd268985d366"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: fix NVRAM directory integer overflow",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d9f372bf8d71",
+    "fix_commit": "d9f372bf8d713db351ad1dab8ee1b0cac6170a07",
+    "expected_causes": [
+      "20ef524432dd0afb221457d69624007f634f7096"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: fix VNIC filter list walk stopping early",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-1b26f4d828f5",
+    "fix_commit": "1b26f4d828f5102af78f04e0a26de70e8e97a45e",
+    "expected_causes": [
+      "2691827e82c0d5ea95bd1e936a00376c632a0797",
+      "80bf6811fa0fc704dc7ad4c3107f5ea5e4d6284c"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: fix bounds on firmware-reported resource counts",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-af6aa0ad434b",
+    "fix_commit": "af6aa0ad434b663ef6588e6a4dbc6dc26e70c1b8",
+    "expected_causes": [
+      "f2a768d4d186754f5fed173b1e1656c0b38f2abf"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: add VF ID boundary check before usage",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-cf4fc5219ac8",
+    "fix_commit": "cf4fc5219ac80d5762dfe599e3564b1addd6595f",
+    "expected_causes": [
+      "b150a7e7ee66e6ac4c8d96edb614a920f3198900",
+      "0fe613bb87b2c2c1070c6fee6cb38d13dd317bda",
+      "cbcd375d37d2f9cf4cb27016140fd4c161f9a6ae"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: fix TPA agg Rx descriptor and VNIC query bounds",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-2d9cb324a0bf",
+    "fix_commit": "2d9cb324a0bf9ea9b70407c254ea20cd277db5af",
+    "expected_causes": [
+      "79cc1efd99c6d9659a30f3b3c7fbc558343645a2"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/bnxt: harden sprintf bounds for device memory names",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-bb066d5f7758",
+    "fix_commit": "bb066d5f77585b88aca3441b98c9b54082772d90",
+    "expected_causes": [
+      "ddcd4d4dbbe084668a3c719068a5b479ba3dfc24"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/i40e: fix ethertype filter restore diagnostics",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d1254df9a1e8",
+    "fix_commit": "d1254df9a1e82ade34b9720ce49b3b5c30aa41d9",
+    "expected_causes": [
+      "28a1a72eac267ffdd43f048ab0403f98dcf24f8e"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/iavf: fix reset race condition",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-04c3e44b4aee",
+    "fix_commit": "04c3e44b4aeeeb97e68e7f6db485e5768aeb8453",
+    "expected_causes": [
+      "316637762a5f3fe1604d5feabf5359f256c59e0e"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ixgbe: fix null dereference on EEPROM write for E610",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-9ff9c3144f7c",
+    "fix_commit": "9ff9c3144f7c2e70c5e757af483d922d3eb56514",
+    "expected_causes": [
+      "df539aaf35cbcfadb8492fb845cf5a2dc16246c9"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice: fix storing field offset arg",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-69b7cd8f2970",
+    "fix_commit": "69b7cd8f29700f7cb1a5f5587f3847e71ae87a49",
+    "expected_causes": [
+      "603beeb970b5d87fa740fb66c25de6e5dbd0aaf1"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/ice: fix overflow on storing devargs",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-2a58f6ea787a",
+    "fix_commit": "2a58f6ea787ad47e97790fc77ec0fe8e17d615c0",
+    "expected_causes": [
+      "119583797b6ae44990934d7b965e76463530ca7a"
+    ],
+    "category": "fixes_trailer",
+    "description": "gso: fix overflow when writing to very small buffers",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-100236"
+    ]
+  },
+  {
+    "id": "dpdk-b053a220786f",
+    "fix_commit": "b053a220786fca7915fae98cb41942804456bbe5",
+    "expected_causes": [
+      "d0c24508e1f7173612dc9ebc5b36f417284568d7",
+      "2f3225a7d69b38ac8c457474fc7322c5152f859e"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost: fix indirect descriptor table double fetch",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-93683"
+    ]
+  },
+  {
+    "id": "dpdk-342238357f16",
+    "fix_commit": "342238357f1684449ce6e399dc6cfd82c45d9658",
+    "expected_causes": [
+      "10421b0d90751552709498ca15fa25dfa3135495"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost: check number of queues for vDPA",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-86856"
+    ]
+  },
+  {
+    "id": "dpdk-6c183fef85af",
+    "fix_commit": "6c183fef85af85f9f05fb6158a757421a5405ab7",
+    "expected_causes": [
+      "cd1e8f03abf0323e6210ae89a80b89b242a35260"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost/crypto: fix write back chains termination",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-86847"
+    ]
+  },
+  {
+    "id": "dpdk-714b873be374",
+    "fix_commit": "714b873be37405ba7986bebd97071850fd00f753",
+    "expected_causes": [
+      "939066d96563377e69a916f20e150e6acfae7e3a"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost/crypto: drop crypto session cache",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-86845"
+    ]
+  },
+  {
+    "id": "dpdk-4310d1316307",
+    "fix_commit": "4310d1316307ad6132e874d618cb39a34b2a004e",
+    "expected_causes": [
+      "3bb595ecd6829b4019f281d56036acf4d1ccddc2"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost/crypto: catch incorrect request length",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2020-14376",
+      "CVE-2020-14378",
+      "CVE-2026-86849"
+    ]
+  },
+  {
+    "id": "dpdk-baf01488fcee",
+    "fix_commit": "baf01488fcee9733ee0881a7f27221bfb2e7ca63",
+    "expected_causes": [
+      "bdd96d8ac76ca412165b2d1bbd3701e978246d8e"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost: fix log base address mapping offset",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-86563"
+    ]
+  },
+  {
+    "id": "dpdk-a9be1f10fe03",
+    "fix_commit": "a9be1f10fe03dfee32956efd997192d940fec10a",
+    "expected_causes": [
+      "939066d96563377e69a916f20e150e6acfae7e3a"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost/crypto: fix TOCTOU OOB write in finalize path",
+    "security_label": "cve",
+    "source": "developer_sha",
+    "cves": [
+      "CVE-2026-86846",
+      "CVE-2026-86848"
+    ]
+  },
+  {
+    "id": "dpdk-3217d3e4a9f5",
+    "fix_commit": "3217d3e4a9f58b8c898bed4060da905ffb80e83b",
+    "expected_causes": [
+      "0caf7f376b088fcfc1980ac6d79dd3b3df96d324"
+    ],
+    "category": "fixes_trailer",
+    "description": "ethdev: fix SFF-8472 calibration overflow",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-60019bbb9dd5",
+    "fix_commit": "60019bbb9dd5a0b8814606a93bdb6a30702c0912",
+    "expected_causes": [
+      "43b815d881885a63d8d4691f07f7a93e1a01f6d4"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/memif: validate descriptor length in zero-copy mode",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-70eb59ee8aa0",
+    "fix_commit": "70eb59ee8aa050686aa6a6e4a5cc74b81b87ff9a",
+    "expected_causes": [
+      "4fc65615b274701070c67f8c424d93aef8bf7483"
+    ],
+    "category": "fixes_trailer",
+    "description": "pcapng: revert use of reciprocal divide for timestamps",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-d305404d22b4",
+    "fix_commit": "d305404d22b4837379baa7dc07e582a13f15c08c",
+    "expected_causes": [
+      "c42754fd581a4298b9db54aa063285a4ead5e23a"
+    ],
+    "category": "fixes_trailer",
+    "description": "ethdev: fix out-of-bounds read of SFF-8636 thresholds",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  },
+  {
+    "id": "dpdk-e24a7ccb39fa",
+    "fix_commit": "e24a7ccb39fa1b59170c772ea541364801b1e641",
+    "expected_causes": [
+      "28dde5da503ed09f10cdfb295e390b114df7330a"
+    ],
+    "category": "fixes_trailer",
+    "description": "app/crypto-perf: reset mbuf state for IPsec outbound",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  }
+]

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Reproduces the security-labeled causal benchmark: developer-labeled bug-introducing
 # commits for security fixes (CVE-tagged or memory-safety / injection / auth keyword)
-# in six security-critical C projects, with a frozen 60/40 Tune/Holdout split.
+# in twelve security-critical C/Rust projects, with frozen 60/40 Tune/Holdout splits.
 #
 # Usage: ./benchmarks/run_security_bench.sh [work_dir] [max_per_repo]
 
@@ -37,6 +37,12 @@ clone_if_missing libxml2 https://gitlab.gnome.org/GNOME/libxml2.git
 clone_if_missing git https://github.com/git/git.git
 clone_if_missing systemd https://github.com/systemd/systemd.git
 clone_if_missing qemu https://github.com/qemu/qemu.git
+clone_if_missing dpdk https://github.com/DPDK/dpdk.git
+clone_if_missing xen https://github.com/xen-project/xen.git
+clone_if_missing ovs https://github.com/openvswitch/ovs.git
+clone_if_missing mbedtls https://github.com/Mbed-TLS/mbedtls.git
+clone_if_missing libarchive https://github.com/libarchive/libarchive.git
+clone_if_missing rustls https://github.com/rustls/rustls.git
 
 echo "=== Mining security manifests ==="
 python3 "$SCRIPT_DIR/mine_security_oss.py" \
@@ -44,7 +50,7 @@ python3 "$SCRIPT_DIR/mine_security_oss.py" \
   --max-per-repo "$MAX_PER_REPO"
 
 echo "=== Running deterministic benchmark per repo ==="
-for slug in curl openssl libxml2 git systemd qemu; do
+for slug in curl openssl libxml2 git systemd qemu dpdk xen ovs mbedtls libarchive rustls; do
   manifest="$SCRIPT_DIR/security_manifests/$slug.json"
   [[ -f "$manifest" ]] || continue
   "$BIN" bench --repo "$WORK_DIR/$slug.git" --manifest "$manifest" --json \

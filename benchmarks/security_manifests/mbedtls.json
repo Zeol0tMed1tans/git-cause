@@ -1,0 +1,14 @@
+[
+  {
+    "id": "mbedtls-a6b2f60b4c2c",
+    "fix_commit": "a6b2f60b4c2ce28991e2b5f1f860c901ab6f8ab8",
+    "expected_causes": [
+      "ff5f0e7221d54e5a11db13c5198093a6b6bf4d53"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Fix double free in psa_generate_key when psa_generate_random fails",
+    "security_label": "security_keyword",
+    "source": "developer_sha",
+    "cves": []
+  }
+]
