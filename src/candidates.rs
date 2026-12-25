@@ -9,8 +9,11 @@ use crate::diff::{FileDiff, FileStatus, parse_unified_diff};
 use crate::error::Result;
 use crate::git::{GitRepo, LineHistoryEntry};
 use crate::metadata::{CommitClassification, CommitMeta, classify_commit};
-use crate::seed::{Seed, SeedOrigin, SeedSet, token_specificity_key};
-use crate::symbols::{ParsedFile, events_are_rename_only, is_whitespace_only_equivalent};
+use crate::seed::{AddedGuardSpec, Seed, SeedOrigin, SeedSet, token_specificity_key};
+use crate::symbols::{
+    ParsedFile, events_are_rename_only, is_line_cosmetic_only, is_whitespace_only_equivalent,
+    slice_line_span,
+};
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
 const MAX_PICKAXE_QUERIES_PER_RUN: usize = 24;
@@ -106,6 +109,24 @@ pub enum EvidenceKind {
         matched_path: RepoPath,
         /// Token searched.
         token: String,
+    },
+    /// Commit deleted a guard, cleanup call, or state reset restored by a pure-addition fix.
+    GuardRemoved {
+        /// File path where the guard/cleanup line was deleted.
+        path: RepoPath,
+        /// Distinctive token matched in the deleted statement.
+        token: String,
+        /// Trimmed deleted line text.
+        guard_text: String,
+    },
+    /// Commit introduced an unchecked operand or member field that a pure-addition fix now guards.
+    OperandIntroduced {
+        /// File path where the operand first appeared.
+        path: RepoPath,
+        /// Distinctive operand token introduced.
+        token: String,
+        /// `true` when the operand first appeared inside an existing enclosing symbol.
+        in_existing_symbol: bool,
     },
     /// Blame on the narrow context anchor around a pure-addition fix resolved here.
     ContextAnchorBlame {
@@ -280,10 +301,11 @@ enum SymbolCommitOutcome {
 
 #[derive(Default)]
 struct CandidateWorkCache {
-    line_history: BTreeMap<(RepoPath, LineRange, usize), Vec<LineHistoryEntry>>,
+    line_history: BTreeMap<(CommitId, RepoPath, LineRange, usize), Vec<LineHistoryEntry>>,
     pickaxe: BTreeMap<(RepoPath, String, usize), Vec<CommitId>>,
     pickaxe_queries_run: usize,
     parsed_blobs: BTreeMap<(CommitId, RepoPath), Option<Rc<ParsedFile>>>,
+    commit_paths: BTreeMap<(CommitId, RepoPath), Option<RepoPath>>,
     path_lang_hints: BTreeMap<RepoPath, Language>,
     file_assessments: BTreeMap<(CommitId, RepoPath), Rc<FileChangeAssessmentInfo>>,
     symbol_assessments: BTreeMap<(CommitId, RepoPath, String), SymbolCommitOutcome>,
@@ -343,13 +365,29 @@ impl CandidateWorkCache {
         range: LineRange,
         limit: usize,
     ) -> Result<Vec<LineHistoryEntry>> {
-        let key = (path.clone(), range, limit);
+        let key = (target.clone(), path.clone(), range, limit);
         if let Some(cached) = self.line_history.get(&key) {
             return Ok(cached.clone());
         }
         let entries = repo.log_line_range(target, path, range, limit)?;
         self.line_history.insert(key, entries.clone());
         Ok(entries)
+    }
+
+    fn resolve_commit_path_cached(
+        &mut self,
+        repo: &impl GitRepo,
+        commit: &CommitId,
+        first_parent: Option<&CommitId>,
+        seed_path: &RepoPath,
+    ) -> Result<Option<RepoPath>> {
+        let key = (commit.clone(), seed_path.clone());
+        if let Some(cached) = self.commit_paths.get(&key) {
+            return Ok(cached.clone());
+        }
+        let resolved = resolve_commit_path(repo, commit, first_parent, seed_path)?;
+        self.commit_paths.insert(key, resolved.clone());
+        Ok(resolved)
     }
 
     fn log_pickaxe_cached(
@@ -433,6 +471,7 @@ fn process_seed(
         Seed::PureAdditionSymbol {
             symbol,
             anchor_range,
+            added_guards,
             ..
         } => {
             if is_test_with_prod {
@@ -444,14 +483,20 @@ fn process_seed(
                 path,
                 Some(symbol),
                 *anchor_range,
+                added_guards,
                 seed_index,
                 origin,
+                seed_set,
                 config,
                 cache,
                 acc,
             )?;
         }
-        Seed::PureAdditionAnchor { anchor_range, .. } => {
+        Seed::PureAdditionAnchor {
+            anchor_range,
+            added_guards,
+            ..
+        } => {
             if is_test_with_prod {
                 return Ok(());
             }
@@ -461,8 +506,10 @@ fn process_seed(
                 path,
                 None,
                 *anchor_range,
+                added_guards,
                 seed_index,
                 origin,
+                seed_set,
                 config,
                 cache,
                 acc,
@@ -497,12 +544,19 @@ fn process_pure_addition_seed(
     path: &RepoPath,
     symbol: Option<&SymbolInfo>,
     anchor_range: LineRange,
+    added_guards: &[AddedGuardSpec],
     seed_index: usize,
     origin: SeedOrigin,
+    seed_set: &SeedSet,
     config: &CandidateConfig,
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
+    let pickaxe_limit = if seed_set.seeds.len() > 6 {
+        config.max_pickaxe_commits.min(8)
+    } else {
+        config.max_pickaxe_commits
+    };
     if let Some(sym) = symbol {
         collect_symbol_history(
             repo,
@@ -530,7 +584,7 @@ fn process_pure_addition_seed(
             false,
             cache,
             acc,
-        )
+        )?;
     } else {
         collect_peeled_blame(
             repo,
@@ -556,8 +610,26 @@ fn process_pure_addition_seed(
             config.max_line_history,
             cache,
             acc,
-        )
+        )?;
     }
+    if seed_set.has_pure_addition_only
+        && origin == SeedOrigin::Production
+        && !added_guards.is_empty()
+    {
+        collect_guard_and_operand_evidence(
+            repo,
+            parent,
+            path,
+            symbol,
+            added_guards,
+            seed_index,
+            origin,
+            pickaxe_limit,
+            cache,
+            acc,
+        )?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1047,40 +1119,86 @@ fn collect_symbol_history(
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
-    let (query_range, query_limit) =
-        if !symbol.kind.is_callable() && symbol.span.len() > GIANT_CONTAINER_LINES {
-            if !from_pure_addition {
-                return Ok(());
-            }
-            (
-                expand_range_within(seed_range, 25, symbol.span),
-                limit.min(12),
-            )
-        } else if symbol.kind.is_callable() && symbol.span.len() > GIANT_CALLABLE_LINES {
-            (expand_range_within(seed_range, 60, symbol.span), limit)
-        } else {
-            (symbol.span, limit)
+    const MAX_RENAME_HOPS: usize = 2;
+    let mut cur_commit = target_commit.clone();
+    let mut cur_path = seed_path.clone();
+    let mut cur_sym = symbol.clone();
+    let mut cur_range = seed_range;
+    let mut remaining_limit = limit;
+
+    for hop in 0..=MAX_RENAME_HOPS {
+        let Some((query_range, query_limit)) =
+            symbol_query_window(&cur_sym, cur_range, remaining_limit, from_pure_addition)
+        else {
+            return Ok(());
         };
-
-    let entries =
-        cache.log_line_range_cached(repo, target_commit, seed_path, query_range, query_limit)?;
-
-    for entry in entries {
-        classify_symbol_entry(
-            repo,
-            &entry,
-            seed_path,
-            symbol,
-            seed_range,
-            seed_index,
-            origin,
-            from_pure_addition,
-            cache,
-            acc,
-        )?;
+        let entries =
+            cache.log_line_range_cached(repo, &cur_commit, &cur_path, query_range, query_limit)?;
+        for entry in &entries {
+            classify_symbol_entry(
+                repo,
+                entry,
+                seed_path,
+                &cur_path,
+                &cur_sym,
+                cur_range,
+                seed_index,
+                origin,
+                from_pure_addition,
+                cache,
+                acc,
+            )?;
+        }
+        if hop == MAX_RENAME_HOPS || entries.len() >= query_limit {
+            break;
+        }
+        let Some(oldest) = entries.last() else {
+            break;
+        };
+        let Some(first_parent) = oldest.parents.first() else {
+            break;
+        };
+        let Some(prev_path) = repo.renamed_from(first_parent, &oldest.commit, &cur_path)? else {
+            break;
+        };
+        let Some(prev_parsed) = cache.parsed_blob_cached(repo, first_parent, &prev_path)? else {
+            break;
+        };
+        let Some(prev_sym) = prev_parsed
+            .find_symbol(&cur_sym.qualified_name, &cur_sym.name)
+            .cloned()
+        else {
+            break;
+        };
+        remaining_limit = query_limit.saturating_sub(entries.len()).max(1);
+        cur_commit = first_parent.clone();
+        cur_path = prev_path;
+        cur_range = prev_sym.span;
+        cur_sym = prev_sym;
     }
 
     Ok(())
+}
+
+fn symbol_query_window(
+    symbol: &SymbolInfo,
+    seed_range: LineRange,
+    limit: usize,
+    from_pure_addition: bool,
+) -> Option<(LineRange, usize)> {
+    if !symbol.kind.is_callable() && symbol.span.len() > GIANT_CONTAINER_LINES {
+        if !from_pure_addition {
+            return None;
+        }
+        Some((
+            expand_range_within(seed_range, 25, symbol.span),
+            limit.min(12),
+        ))
+    } else if symbol.kind.is_callable() && symbol.span.len() > GIANT_CALLABLE_LINES {
+        Some((expand_range_within(seed_range, 60, symbol.span), limit))
+    } else {
+        Some((symbol.span, limit))
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1088,6 +1206,7 @@ fn classify_symbol_entry(
     repo: &impl GitRepo,
     entry: &LineHistoryEntry,
     seed_path: &RepoPath,
+    query_path: &RepoPath,
     symbol: &SymbolInfo,
     seed_range: LineRange,
     seed_index: usize,
@@ -1101,7 +1220,7 @@ fn classify_symbol_entry(
     let file_path = matched_file
         .and_then(FileDiff::new_or_base_path)
         .cloned()
-        .unwrap_or_else(|| seed_path.clone());
+        .unwrap_or_else(|| query_path.clone());
     let old_file_path = matched_file
         .and_then(|f| f.old_path.clone())
         .unwrap_or_else(|| file_path.clone());
@@ -1183,12 +1302,20 @@ fn evaluate_symbol_commit(
     let Some(first_parent) = entry.parents.first() else {
         return Ok(SymbolCommitOutcome::Introduced { file_created: true });
     };
-    if is_new_file {
+    let after_parsed = cache.parsed_blob_cached(repo, &entry.commit, file_path)?;
+    let mut before_parsed = if is_new_file {
+        None
+    } else {
+        cache.parsed_blob_cached(repo, first_parent, old_file_path)?
+    };
+    if before_parsed.is_none()
+        && let Some(real_old) = repo.renamed_from(first_parent, &entry.commit, file_path)?
+    {
+        before_parsed = cache.parsed_blob_cached(repo, first_parent, &real_old)?;
+    }
+    if is_new_file && before_parsed.is_none() {
         return Ok(SymbolCommitOutcome::Introduced { file_created: true });
     }
-
-    let after_parsed = cache.parsed_blob_cached(repo, &entry.commit, file_path)?;
-    let before_parsed = cache.parsed_blob_cached(repo, first_parent, old_file_path)?;
 
     if let (Some(before), Some(after)) = (before_parsed.as_ref(), after_parsed.as_ref()) {
         if before.is_ast_cosmetic_equivalent(after)?
@@ -1252,6 +1379,372 @@ fn collect_anchor_history(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn collect_guard_and_operand_evidence(
+    repo: &impl GitRepo,
+    target_commit: &CommitId,
+    seed_path: &RepoPath,
+    symbol: Option<&SymbolInfo>,
+    added_guards: &[AddedGuardSpec],
+    seed_index: usize,
+    origin: SeedOrigin,
+    pickaxe_limit: usize,
+    cache: &mut CandidateWorkCache,
+    acc: &mut CandidateAccumulator,
+) -> Result<()> {
+    let mut queried_tokens: BTreeSet<String> = BTreeSet::new();
+    for spec in added_guards {
+        let anchors: Vec<String> = guard_anchor_tokens(spec)
+            .into_iter()
+            .filter(|tok| {
+                if spec.primary_callee.as_deref() == Some(tok.as_str()) {
+                    return true;
+                }
+                let (is_compound, len) = token_specificity_key(tok);
+                is_compound || len >= 6
+            })
+            .collect();
+        let mut found_guard_removed = false;
+        for anchor_tok in anchors {
+            if queried_tokens.len() >= 2 && !queried_tokens.contains(&anchor_tok) {
+                continue;
+            }
+            queried_tokens.insert(anchor_tok.clone());
+            let Some(commits) = cache.log_pickaxe_cached(
+                repo,
+                target_commit,
+                seed_path,
+                &anchor_tok,
+                pickaxe_limit,
+            )?
+            else {
+                return Ok(());
+            };
+            for commit in commits {
+                inspect_guard_commit(
+                    repo,
+                    &commit,
+                    seed_path,
+                    symbol,
+                    spec,
+                    &anchor_tok,
+                    seed_index,
+                    origin,
+                    &mut found_guard_removed,
+                    cache,
+                    acc,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn guard_anchor_tokens(spec: &AddedGuardSpec) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(ref callee) = spec.primary_callee {
+        out.push(callee.clone());
+    }
+    for tok in &spec.operand_tokens {
+        if !out.iter().any(|existing| existing == tok) {
+            out.push(tok.clone());
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn inspect_guard_commit(
+    repo: &impl GitRepo,
+    commit: &CommitId,
+    seed_path: &RepoPath,
+    symbol: Option<&SymbolInfo>,
+    spec: &AddedGuardSpec,
+    anchor_tok: &str,
+    seed_index: usize,
+    origin: SeedOrigin,
+    found_guard_removed: &mut bool,
+    cache: &mut CandidateWorkCache,
+    acc: &mut CandidateAccumulator,
+) -> Result<()> {
+    let meta = repo.commit_meta(commit)?;
+    let first_parent = meta.parents.first();
+    let Some(path_at_c) =
+        cache.resolve_commit_path_cached(repo, commit, first_parent, seed_path)?
+    else {
+        return Ok(());
+    };
+    let info = cache.assess_file_cached(repo, commit, &path_at_c)?;
+    if info.assessment.is_peelable() {
+        return Ok(());
+    }
+    let lang = info
+        .after_parsed
+        .as_ref()
+        .map(|p| p.language())
+        .or_else(|| Language::from_path(&path_at_c));
+
+    if let Some(fp) = first_parent
+        && let (Some(before_bytes), Some(after_bytes)) = (
+            repo.read_blob(fp, &info.prev_path)?,
+            repo.read_blob(commit, &path_at_c)?,
+        )
+    {
+        let before_str = String::from_utf8_lossy(&before_bytes);
+        let after_str = String::from_utf8_lossy(&after_bytes);
+        if let Some(deleted_text) =
+            find_unmoved_deleted_guard_in_blobs(&before_str, &after_str, spec, anchor_tok, lang)
+        {
+            *found_guard_removed = true;
+            return acc.record_evidence(
+                repo,
+                commit,
+                EvidenceItem {
+                    seed_index,
+                    origin,
+                    from_pure_addition: true,
+                    kind: EvidenceKind::GuardRemoved {
+                        path: path_at_c,
+                        token: anchor_tok.to_owned(),
+                        guard_text: deleted_text,
+                    },
+                },
+                seed_path,
+                info.assessment == FileChangeAssessment::SubstantiveVerified,
+                info.newly_created,
+            );
+        }
+    }
+
+    if *found_guard_removed
+        || !(spec.is_conditional_guard || spec.has_member_access)
+        || anchor_tok.len() < 5
+        || !(token_specificity_key(anchor_tok).0 || spec.has_member_access)
+    {
+        return Ok(());
+    }
+    if let (Some(bp), Some(ap)) = (info.before_parsed.as_ref(), info.after_parsed.as_ref()) {
+        let in_sym = symbol.is_some_and(|sym| {
+            let Some(sb) = bp.find_symbol(&sym.qualified_name, &sym.name) else {
+                return false;
+            };
+            let Some(sa) = ap.find_symbol(&sym.qualified_name, &sym.name) else {
+                return false;
+            };
+            count_ident_bytes(slice_line_span(bp.source(), sb.span), anchor_tok) == 0
+                && count_ident_bytes(slice_line_span(ap.source(), sa.span), anchor_tok) > 0
+        });
+        let in_file = !in_sym
+            && !info.newly_created
+            && count_ident_bytes(bp.source(), anchor_tok) == 0
+            && count_ident_bytes(ap.source(), anchor_tok) > 0;
+        if in_sym || in_file {
+            acc.record_evidence(
+                repo,
+                commit,
+                EvidenceItem {
+                    seed_index,
+                    origin,
+                    from_pure_addition: true,
+                    kind: EvidenceKind::OperandIntroduced {
+                        path: path_at_c,
+                        token: anchor_tok.to_owned(),
+                        in_existing_symbol: in_sym,
+                    },
+                },
+                seed_path,
+                info.assessment == FileChangeAssessment::SubstantiveVerified,
+                info.newly_created,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn find_unmoved_deleted_guard_in_blobs(
+    before_str: &str,
+    after_str: &str,
+    spec: &AddedGuardSpec,
+    anchor_tok: &str,
+    lang: Option<Language>,
+) -> Option<String> {
+    let secondary = spec
+        .operand_tokens
+        .iter()
+        .find(|t| t.as_str() != anchor_tok)
+        .map(String::as_str);
+    let is_callee = spec.primary_callee.as_deref() == Some(anchor_tok);
+    if !is_callee
+        && spec.is_conditional_guard
+        && !token_specificity_key(anchor_tok).0
+        && secondary.is_none()
+        && anchor_tok.len() < 10
+    {
+        return None;
+    }
+
+    let before_matches =
+        collect_guard_line_matches(before_str, spec, anchor_tok, secondary, is_callee, lang);
+    let after_matches =
+        collect_guard_line_matches(after_str, spec, anchor_tok, secondary, is_callee, lang);
+    if before_matches.len() <= after_matches.len() {
+        return None;
+    }
+
+    let mut before_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for &line in &before_matches {
+        *before_counts.entry(line).or_insert(0) += 1;
+    }
+    let mut after_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for &line in &after_matches {
+        *after_counts.entry(line).or_insert(0) += 1;
+    }
+    let chosen = before_matches
+        .iter()
+        .copied()
+        .find(|line| {
+            before_counts.get(line).copied().unwrap_or(0)
+                > after_counts.get(line).copied().unwrap_or(0)
+        })
+        .or_else(|| before_matches.first().copied())?;
+    Some(truncate_guard_text(chosen, 120))
+}
+
+fn collect_guard_line_matches<'a>(
+    source: &'a str,
+    spec: &AddedGuardSpec,
+    anchor_tok: &str,
+    secondary: Option<&str>,
+    is_callee: bool,
+    lang: Option<Language>,
+) -> Vec<&'a str> {
+    let trimmed_lines: Vec<&'a str> = source.lines().map(str::trim).collect();
+    let mut matches = Vec::new();
+    for (idx, &trimmed) in trimmed_lines.iter().enumerate() {
+        if is_line_cosmetic_only(trimmed, lang) {
+            continue;
+        }
+        let is_match = if is_callee {
+            contains_ident_str(trimmed, anchor_tok) && trimmed.contains('(')
+        } else if !spec.is_conditional_guard {
+            crate::seed::is_state_reset_assignment(trimmed)
+                && trimmed
+                    .split_once('=')
+                    .is_some_and(|(lhs, _)| contains_ident_str(lhs, anchor_tok))
+        } else {
+            contains_ident_str(trimmed, anchor_tok)
+                && secondary.is_none_or(|sec| contains_ident_str(trimmed, sec))
+                && (crate::seed::is_assert_or_check_macro(trimmed)
+                    || ((crate::seed::starts_conditional_guard(trimmed)
+                        || trimmed.contains(" if (")
+                        || trimmed.contains(" if("))
+                        && has_nearby_exit_action(&trimmed_lines, idx, lang)))
+        };
+        if is_match {
+            matches.push(trimmed);
+        }
+    }
+    matches
+}
+
+fn has_nearby_exit_action(
+    trimmed_lines: &[&str],
+    start_idx: usize,
+    lang: Option<Language>,
+) -> bool {
+    let end_idx = (start_idx + 4).min(trimmed_lines.len().saturating_sub(1));
+    for idx in start_idx..=end_idx {
+        let Some(&line) = trimmed_lines.get(idx) else {
+            break;
+        };
+        if is_line_cosmetic_only(line, lang) {
+            continue;
+        }
+        if idx > start_idx
+            && (line.starts_with("else ")
+                || line.starts_with("else{")
+                || line == "else"
+                || line.starts_with("} else"))
+        {
+            return false;
+        }
+        if crate::seed::line_has_exit_action(line) {
+            return true;
+        }
+    }
+    false
+}
+
+fn contains_ident_str(text: &str, needle: &str) -> bool {
+    count_ident_bytes(text.as_bytes(), needle) > 0
+}
+
+fn count_ident_bytes(haystack: &[u8], needle: &str) -> usize {
+    let target = needle.as_bytes();
+    if target.is_empty() || haystack.len() < target.len() {
+        return 0;
+    }
+    let is_ident_byte = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut count = 0usize;
+    let mut idx = 0usize;
+    while idx + target.len() <= haystack.len() {
+        if haystack.get(idx..idx + target.len()) == Some(target) {
+            let before_ok = idx == 0 || !haystack.get(idx - 1).is_some_and(|&b| is_ident_byte(b));
+            let after_ok = haystack
+                .get(idx + target.len())
+                .is_none_or(|&b| !is_ident_byte(b));
+            if before_ok && after_ok {
+                count += 1;
+                idx += target.len();
+                continue;
+            }
+        }
+        idx += 1;
+    }
+    count
+}
+
+fn truncate_guard_text(text: &str, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text.to_owned();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.get(..end).unwrap_or("").to_owned()
+}
+
+fn resolve_commit_path(
+    repo: &impl GitRepo,
+    commit: &CommitId,
+    first_parent: Option<&CommitId>,
+    seed_path: &RepoPath,
+) -> Result<Option<RepoPath>> {
+    if repo.read_blob(commit, seed_path)?.is_some() {
+        return Ok(Some(seed_path.clone()));
+    }
+    let Some(fp) = first_parent else {
+        return Ok(None);
+    };
+    let changed = repo.diff_name_only(fp, commit)?;
+    let seed_base = seed_path
+        .as_str()
+        .rsplit_once('/')
+        .map_or(seed_path.as_str(), |(_, f)| f);
+    if let Some(exact_base) = changed.iter().find(|p| {
+        let b = p.as_str().rsplit_once('/').map_or(p.as_str(), |(_, f)| f);
+        b == seed_base
+    }) {
+        return Ok(Some(exact_base.clone()));
+    }
+    let seed_stem = path_stem(seed_path.as_str());
+    let seed_ext = seed_path.extension();
+    Ok(changed
+        .into_iter()
+        .find(|p| path_stem(p.as_str()) == seed_stem && p.extension() == seed_ext))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn collect_pickaxe(
     repo: &impl GitRepo,
     target_commit: &CommitId,
@@ -1272,7 +1765,11 @@ fn collect_pickaxe(
             break;
         };
         for commit in commits {
-            let info = cache.assess_file_cached(repo, &commit, seed_path)?;
+            let meta = repo.commit_meta(&commit)?;
+            let path_at_commit = cache
+                .resolve_commit_path_cached(repo, &commit, meta.parents.first(), seed_path)?
+                .unwrap_or_else(|| seed_path.clone());
+            let info = cache.assess_file_cached(repo, &commit, &path_at_commit)?;
             if info.assessment == FileChangeAssessment::CosmeticVerified {
                 acc.record_cosmetic(repo, &commit, seed_path, origin, true)?;
                 continue;
@@ -1285,7 +1782,7 @@ fn collect_pickaxe(
                     origin,
                     from_pure_addition,
                     kind: EvidenceKind::PickaxeTokenMatch {
-                        path: seed_path.clone(),
+                        path: path_at_commit,
                         token: token.clone(),
                     },
                 },
@@ -1521,5 +2018,80 @@ mod tests {
         // Exact distance from changed line 6 to seed line 9 is 3, NOT 0 from padded range 3..=9.
         assert_eq!(compute_min_hunk_distance(files.first(), seed_at_9), 3);
         Ok(())
+    }
+
+    #[test]
+    fn deleted_guard_matching_enforces_kind_and_exit_context() {
+        let reset_spec = AddedGuardSpec {
+            is_conditional_guard: false,
+            text: "signature = NULL;".to_owned(),
+            operand_tokens: vec!["signature".to_owned()],
+            primary_callee: None,
+            has_member_access: false,
+        };
+        let reset_before_real = "EVP_SIGNATURE_free(signature);\nsignature = NULL;\n";
+        let reset_after = "EVP_SIGNATURE_free(signature);\n";
+        assert_eq!(
+            find_unmoved_deleted_guard_in_blobs(
+                reset_before_real,
+                reset_after,
+                &reset_spec,
+                "signature",
+                Some(Language::C),
+            )
+            .as_deref(),
+            Some("signature = NULL;")
+        );
+        let reset_before_if = "if (signature != NULL && ctx == NULL) {\n    return -1;\n}\n";
+        assert_eq!(
+            find_unmoved_deleted_guard_in_blobs(
+                reset_before_if,
+                "",
+                &reset_spec,
+                "signature",
+                Some(Language::C),
+            ),
+            None
+        );
+
+        let cond_spec = AddedGuardSpec {
+            is_conditional_guard: true,
+            text: "if (nr_bufs > max_bufs) return -EINVAL;".to_owned(),
+            operand_tokens: vec!["nr_bufs".to_owned()],
+            primary_callee: None,
+            has_member_access: false,
+        };
+        let cond_before_real = "if (nr_bufs > limit)\n    return -EINVAL;\n";
+        assert_eq!(
+            find_unmoved_deleted_guard_in_blobs(
+                cond_before_real,
+                "",
+                &cond_spec,
+                "nr_bufs",
+                Some(Language::C),
+            )
+            .as_deref(),
+            Some("if (nr_bufs > limit)")
+        );
+        assert_eq!(
+            find_unmoved_deleted_guard_in_blobs(
+                "return dm_op(domid, nr_bufs, nat);\n",
+                "",
+                &cond_spec,
+                "nr_bufs",
+                Some(Language::C),
+            ),
+            None
+        );
+        assert_eq!(
+            find_unmoved_deleted_guard_in_blobs(
+                "if (nr_bufs > 0) {\n    total += nr_bufs;\n}\n",
+                "",
+                &cond_spec,
+                "nr_bufs",
+                Some(Language::C),
+            ),
+            None
+        );
     }
 }

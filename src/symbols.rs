@@ -1807,6 +1807,12 @@ fn whitespace_only_equivalent(before: &[u8], after: &[u8]) -> bool {
     left.eq(right)
 }
 
+/// Slices raw UTF-8/byte source lines for the inclusive 1-indexed `span`.
+#[must_use]
+pub fn slice_line_span(source: &[u8], span: LineRange) -> &[u8] {
+    slice_lines(source, span)
+}
+
 fn slice_lines(source: &[u8], span: LineRange) -> &[u8] {
     let start_line = span.start().get() as usize;
     let end_line = span.end().get() as usize;

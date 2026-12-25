@@ -335,6 +335,25 @@ fn format_evidence(item: &EvidenceItem) -> String {
         } => {
             format!("cross-file pickaxe '{token}' ({seed_path} -> {matched_path})")
         }
+        EvidenceKind::GuardRemoved {
+            path,
+            token,
+            guard_text,
+        } => {
+            format!("guard/cleanup removed '{token}' in {path}: {guard_text}")
+        }
+        EvidenceKind::OperandIntroduced {
+            path,
+            token,
+            in_existing_symbol,
+        } => {
+            let scope = if *in_existing_symbol {
+                "symbol"
+            } else {
+                "file"
+            };
+            format!("guarded operand '{token}' introduced in {scope} ({path})")
+        }
         EvidenceKind::ContextAnchorBlame { path, lines } => {
             format!("anchor blame {path}:{lines}")
         }

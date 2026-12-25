@@ -427,6 +427,8 @@ pub fn build_adjudication_packet(
                     | crate::candidates::EvidenceKind::SymbolIntroduced { path, .. }
                     | crate::candidates::EvidenceKind::SymbolBodyModified { path, .. }
                     | crate::candidates::EvidenceKind::PickaxeTokenMatch { path, .. }
+                    | crate::candidates::EvidenceKind::GuardRemoved { path, .. }
+                    | crate::candidates::EvidenceKind::OperandIntroduced { path, .. }
                     | crate::candidates::EvidenceKind::ContextAnchorBlame { path, .. } => {
                         prio.insert(path.as_str().to_owned());
                     }

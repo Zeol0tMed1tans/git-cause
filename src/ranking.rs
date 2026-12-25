@@ -644,6 +644,8 @@ struct EvidenceScores {
     blame: NamedBlameMap,
     sym_mod: SeedTermMap,
     sym_intro: SeedTermMap,
+    guard_removed: SeedTermMap,
+    operand_intro: SeedTermMap,
     anchor: SeedTermMap,
     pickaxe: SeedTermMap,
     cross_pickaxe: SeedTermMap,
@@ -659,6 +661,8 @@ impl EvidenceScores {
             blame: BTreeMap::new(),
             sym_mod: BTreeMap::new(),
             sym_intro: BTreeMap::new(),
+            guard_removed: BTreeMap::new(),
+            operand_intro: BTreeMap::new(),
             anchor: BTreeMap::new(),
             pickaxe: BTreeMap::new(),
             cross_pickaxe: BTreeMap::new(),
@@ -693,6 +697,7 @@ impl EvidenceScores {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn ingest_item(
         &mut self,
         item: &EvidenceItem,
@@ -795,10 +800,83 @@ impl EvidenceScores {
                     origin_weight,
                 );
             }
+            EvidenceKind::GuardRemoved {
+                path,
+                token,
+                guard_text,
+            } => {
+                self.ingest_guard_removed(
+                    item.seed_index,
+                    path,
+                    token,
+                    guard_text,
+                    origin_weight,
+                    counts_for_corroboration,
+                );
+            }
+            EvidenceKind::OperandIntroduced {
+                path,
+                token,
+                in_existing_symbol,
+            } => {
+                self.ingest_operand_intro(
+                    item.seed_index,
+                    path,
+                    token,
+                    *in_existing_symbol,
+                    origin_weight,
+                    counts_for_corroboration,
+                );
+            }
             EvidenceKind::BisectFirstBad
             | EvidenceKind::RevertConfirmedFix
             | EvidenceKind::LlmAdjudicated { .. } => {}
         }
+    }
+
+    fn ingest_guard_removed(
+        &mut self,
+        seed_index: usize,
+        path: &RepoPath,
+        token: &str,
+        guard_text: &str,
+        origin_weight: f64,
+        counts_for_corroboration: bool,
+    ) {
+        self.mark_corroborated(counts_for_corroboration, seed_index);
+        insert_best_pair(
+            &mut self.guard_removed,
+            seed_index,
+            (
+                0.44 * origin_weight,
+                format!("removed guard/cleanup '{token}' in {path}: {guard_text}"),
+            ),
+        );
+    }
+
+    fn ingest_operand_intro(
+        &mut self,
+        seed_index: usize,
+        path: &RepoPath,
+        token: &str,
+        in_existing_symbol: bool,
+        origin_weight: f64,
+        counts_for_corroboration: bool,
+    ) {
+        self.mark_corroborated(counts_for_corroboration, seed_index);
+        let (base, scope_label) = if in_existing_symbol {
+            (0.24, "symbol")
+        } else {
+            (0.14, "file")
+        };
+        insert_best_pair(
+            &mut self.operand_intro,
+            seed_index,
+            (
+                base * origin_weight,
+                format!("introduced guarded operand '{token}' in {scope_label} ({path})"),
+            ),
+        );
     }
 
     fn ingest_cross_file(
@@ -954,6 +1032,8 @@ impl EvidenceScores {
         let has_seed_file_evidence = !self.blame.is_empty()
             || !self.sym_mod.is_empty()
             || !self.sym_intro.is_empty()
+            || !self.guard_removed.is_empty()
+            || !self.operand_intro.is_empty()
             || !self.anchor.is_empty()
             || !self.pickaxe.is_empty();
 
@@ -978,9 +1058,11 @@ impl EvidenceScores {
         } else {
             self.cross_pickaxe
         };
-        let groups: [(&str, SeedTermMap); 5] = [
+        let groups: [(&str, SeedTermMap); 7] = [
             ("symbol_body_modified", self.sym_mod),
             ("symbol_introduced", self.sym_intro),
+            ("guard_removed", self.guard_removed),
+            ("operand_introduced", self.operand_intro),
             ("context_anchor_blame", self.anchor),
             ("pickaxe_token_match", self.pickaxe),
             ("cross_file_token_match", cross_map),
@@ -1000,39 +1082,14 @@ impl EvidenceScores {
                 });
             }
         }
-        let mut total = prod_raw_sum;
-        if effective_seed_count > 1 && prod_raw_sum > 0.0 {
-            let peak = prod_per_seed_totals
-                .values()
-                .copied()
-                .fold(0.0_f64, f64::max);
-            let mean = prod_raw_sum / usize_to_f64(effective_seed_count);
-            let normalized = 0.55_f64.mul_add(mean, 0.45 * peak);
-            let norm_delta = normalized - prod_raw_sum;
-            if norm_delta.abs() > 1e-9 {
-                total += norm_delta;
-                breakdown.push(ScoreComponent {
-                    name: "multi_seed_normalization".to_owned(),
-                    delta: norm_delta,
-                    detail: format!(
-                        "normalized across {effective_seed_count} seeds (peak {peak:.3}, mean {mean:.3})"
-                    ),
-                });
-            }
-        }
-        if split_test && test_raw_sum > TEST_SEED_RAW_CAP {
-            let cap_delta = TEST_SEED_RAW_CAP - test_raw_sum;
-            total += TEST_SEED_RAW_CAP;
-            breakdown.push(ScoreComponent {
-                name: "test_seed_cap".to_owned(),
-                delta: cap_delta,
-                detail: format!(
-                    "capped combined test-seed contribution from {test_raw_sum:.3} to {TEST_SEED_RAW_CAP:.3}"
-                ),
-            });
-        } else {
-            total += test_raw_sum;
-        }
+        let mut total = finalize_seed_totals(
+            prod_raw_sum,
+            test_raw_sum,
+            &prod_per_seed_totals,
+            effective_seed_count,
+            split_test,
+            breakdown,
+        );
         if self.corroborated_seeds.len() > 1 {
             let extra = usize_to_f64(self.corroborated_seeds.len() - 1);
             let bonus = (extra * 0.08).min(0.20);
@@ -1045,6 +1102,50 @@ impl EvidenceScores {
         }
         (total, self.primary_symbol)
     }
+}
+
+fn finalize_seed_totals(
+    prod_raw_sum: f64,
+    test_raw_sum: f64,
+    prod_per_seed_totals: &BTreeMap<usize, f64>,
+    effective_seed_count: usize,
+    split_test: bool,
+    breakdown: &mut Vec<ScoreComponent>,
+) -> f64 {
+    let mut total = prod_raw_sum;
+    if effective_seed_count > 1 && prod_raw_sum > 0.0 {
+        let peak = prod_per_seed_totals
+            .values()
+            .copied()
+            .fold(0.0_f64, f64::max);
+        let mean = prod_raw_sum / usize_to_f64(effective_seed_count);
+        let normalized = 0.55_f64.mul_add(mean, 0.45 * peak);
+        let norm_delta = normalized - prod_raw_sum;
+        if norm_delta.abs() > 1e-9 {
+            total += norm_delta;
+            breakdown.push(ScoreComponent {
+                name: "multi_seed_normalization".to_owned(),
+                delta: norm_delta,
+                detail: format!(
+                    "normalized across {effective_seed_count} seeds (peak {peak:.3}, mean {mean:.3})"
+                ),
+            });
+        }
+    }
+    if split_test && test_raw_sum > TEST_SEED_RAW_CAP {
+        let cap_delta = TEST_SEED_RAW_CAP - test_raw_sum;
+        total += TEST_SEED_RAW_CAP;
+        breakdown.push(ScoreComponent {
+            name: "test_seed_cap".to_owned(),
+            delta: cap_delta,
+            detail: format!(
+                "capped combined test-seed contribution from {test_raw_sum:.3} to {TEST_SEED_RAW_CAP:.3}"
+            ),
+        });
+    } else {
+        total += test_raw_sum;
+    }
+    total
 }
 
 fn apply_penalties(

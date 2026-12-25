@@ -3,39 +3,39 @@
   "dataset": "XSecLab-UTD/D-SZZ (external download, aggregate metrics only; no dataset rows committed)",
   "source_url": "https://github.com/XSecLab-UTD/D-SZZ",
   "license_note": "Repository code is GPL-3.0; dataset license unstated. Only aggregate metrics are stored here.",
-  "total_elapsed_ms": 1420465,
+  "total_elapsed_ms": 1405795,
   "aggregate": {
     "all": {
       "total": 206,
-      "top1_hits": 87,
+      "top1_hits": 88,
       "top3_hits": 144,
       "top5_hits": 163,
-      "mrr": 0.583738,
+      "mrr": 0.586165,
       "abstentions": 0,
       "absent_from_candidates": 0,
       "blame_top1_hits": 71,
       "blame_top3_hits": 101,
       "blame_mrr": 0.421471,
-      "cause_wins": 31,
+      "cause_wins": 32,
       "blame_wins": 15,
       "ties_hit": 56,
-      "ties_miss": 104
+      "ties_miss": 103
     },
     "add_only": {
       "total": 35,
-      "top1_hits": 12,
+      "top1_hits": 13,
       "top3_hits": 29,
       "top5_hits": 31,
-      "mrr": 0.574879,
+      "mrr": 0.589165,
       "abstentions": 0,
       "absent_from_candidates": 0,
       "blame_top1_hits": 0,
       "blame_top3_hits": 0,
       "blame_mrr": 0.0,
-      "cause_wins": 12,
+      "cause_wins": 13,
       "blame_wins": 0,
       "ties_hit": 0,
-      "ties_miss": 23
+      "ties_miss": 22
     },
     "mixed": {
       "total": 171,
@@ -61,7 +61,7 @@
     "tcpdump": {
       "raw_entries": 101,
       "skipped_entries": 20,
-      "elapsed_ms_sum": 220838,
+      "elapsed_ms_sum": 222054,
       "all": {
         "total": 81,
         "top1_hits": 18,
@@ -117,38 +117,38 @@
     "vim": {
       "raw_entries": 125,
       "skipped_entries": 0,
-      "elapsed_ms_sum": 1199627,
+      "elapsed_ms_sum": 1183741,
       "all": {
         "total": 125,
-        "top1_hits": 69,
+        "top1_hits": 70,
         "top3_hits": 100,
         "top5_hits": 108,
-        "mrr": 0.688258,
+        "mrr": 0.692258,
         "abstentions": 0,
         "absent_from_candidates": 0,
         "blame_top1_hits": 51,
         "blame_top3_hits": 72,
         "blame_mrr": 0.492076,
-        "cause_wins": 27,
+        "cause_wins": 28,
         "blame_wins": 9,
         "ties_hit": 42,
-        "ties_miss": 47
+        "ties_miss": 46
       },
       "add_only": {
         "total": 20,
-        "top1_hits": 11,
+        "top1_hits": 12,
         "top3_hits": 20,
         "top5_hits": 20,
-        "mrr": 0.75,
+        "mrr": 0.775,
         "abstentions": 0,
         "absent_from_candidates": 0,
         "blame_top1_hits": 0,
         "blame_top3_hits": 0,
         "blame_mrr": 0.0,
-        "cause_wins": 11,
+        "cause_wins": 12,
         "blame_wins": 0,
         "ties_hit": 0,
-        "ties_miss": 9
+        "ties_miss": 8
       },
       "mixed": {
         "total": 105,

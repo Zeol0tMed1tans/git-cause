@@ -661,6 +661,12 @@ fn summarize_evidence(item: &EvidenceItem) -> String {
             token,
             ..
         } => format!("cross-file '{token}' in {matched_path}"),
+        EvidenceKind::GuardRemoved { path, token, .. } => {
+            format!("guard removed '{token}' in {path}")
+        }
+        EvidenceKind::OperandIntroduced { path, token, .. } => {
+            format!("operand introduced '{token}' in {path}")
+        }
         EvidenceKind::ContextAnchorBlame { path, lines } => format!("anchor {path}:{lines}"),
         EvidenceKind::BisectFirstBad => "bisect exact first-bad".to_owned(),
         EvidenceKind::RevertConfirmedFix => "revert confirmed fix".to_owned(),

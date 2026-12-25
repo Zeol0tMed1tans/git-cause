@@ -26,6 +26,22 @@ pub enum SeedOrigin {
     Test,
 }
 
+/// Structured guard, cleanup call, or state-reset statement added in a pure-addition hunk.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddedGuardSpec {
+    /// `true` for conditional guards or assertion macros, `false` for cleanup/reset statements.
+    pub is_conditional_guard: bool,
+    /// Trimmed representative line text from the added statement.
+    pub text: String,
+    /// Distinctive operand identifiers extracted from the condition, arguments, or LHS.
+    pub operand_tokens: Vec<String>,
+    /// Cleanup helper callee name when the added line calls a teardown function.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary_callee: Option<String>,
+    /// `true` when at least one operand token was extracted from a member access (`->` or `.`).
+    pub has_member_access: bool,
+}
+
 /// An actionable starting point extracted from a fix diff for candidate recovery.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -62,6 +78,9 @@ pub enum Seed {
         origin: SeedOrigin,
         /// Distinctive identifier tokens extracted from the added lines.
         tokens: Vec<String>,
+        /// Guard, cleanup, or state-reset specifications extracted from the added lines.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        added_guards: Vec<AddedGuardSpec>,
     },
     /// Pure-addition hunk with no enclosing tree-sitter symbol (unsupported language or top-level).
     PureAdditionAnchor {
@@ -73,6 +92,9 @@ pub enum Seed {
         origin: SeedOrigin,
         /// Distinctive identifier tokens extracted from the added lines.
         tokens: Vec<String>,
+        /// Guard, cleanup, or state-reset specifications extracted from the added lines.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        added_guards: Vec<AddedGuardSpec>,
     },
 }
 
@@ -126,6 +148,16 @@ impl Seed {
             Self::DeletedLines { tokens, .. }
             | Self::PureAdditionSymbol { tokens, .. }
             | Self::PureAdditionAnchor { tokens, .. } => tokens,
+        }
+    }
+
+    /// Returns structured guard, cleanup, or state-reset specs extracted from a pure addition.
+    #[must_use]
+    pub fn added_guards(&self) -> &[AddedGuardSpec] {
+        match self {
+            Self::DeletedLines { .. } => &[],
+            Self::PureAdditionSymbol { added_guards, .. }
+            | Self::PureAdditionAnchor { added_guards, .. } => added_guards,
         }
     }
 
@@ -227,6 +259,10 @@ pub fn extract_seeds(
         }
     }
 
+    Ok(build_seed_set(seeds))
+}
+
+fn build_seed_set(mut seeds: Vec<Seed>) -> SeedSet {
     let has_production_seeds = seeds.iter().any(|s| s.origin() == SeedOrigin::Production);
     let has_substantive_seeds = seeds.iter().any(Seed::is_substantive);
     let has_substantive_production_seeds = seeds
@@ -276,8 +312,11 @@ pub fn extract_seeds(
                 }
             )
         });
+    if has_pure_addition_only {
+        promote_pure_addition_guard_tokens(&mut seeds);
+    }
 
-    Ok(SeedSet {
+    SeedSet {
         seeds,
         has_production_seeds,
         has_pure_addition_only,
@@ -286,7 +325,7 @@ pub fn extract_seeds(
         has_substantive_deleted_seeds,
         has_substantive_production_deleted_seeds,
         has_pure_deletion_only,
-    })
+    }
 }
 
 pub(crate) fn is_primary_source_change(file: &FileDiff) -> bool {
@@ -370,6 +409,8 @@ fn seed_from_hunk(
         None
     };
 
+    let added_guards = extract_added_guards(hunk, lang);
+
     if let Some(symbol) = sym {
         let anchor_range =
             anchor_within_bounds(insertion_line, symbol.span.start(), symbol.span.end())?;
@@ -380,6 +421,7 @@ fn seed_from_hunk(
             anchor_range,
             origin,
             tokens,
+            added_guards,
         }))
     } else {
         let max_ln = LineNumber::from_non_zero(line_count);
@@ -390,6 +432,7 @@ fn seed_from_hunk(
             anchor_range,
             origin,
             tokens,
+            added_guards,
         }))
     }
 }
@@ -458,6 +501,404 @@ fn count_lines(blob: &[u8]) -> Option<NonZeroU32> {
     };
     let count = u32::try_from(total).ok()?;
     NonZeroU32::new(count)
+}
+
+fn promote_pure_addition_guard_tokens(seeds: &mut [Seed]) {
+    for seed in seeds {
+        if let Seed::PureAdditionSymbol {
+            tokens,
+            added_guards,
+            ..
+        }
+        | Seed::PureAdditionAnchor {
+            tokens,
+            added_guards,
+            ..
+        } = seed
+        {
+            *tokens = promote_guard_tokens(std::mem::take(tokens), added_guards);
+        }
+    }
+}
+
+fn promote_guard_tokens(tokens: Vec<String>, guards: &[AddedGuardSpec]) -> Vec<String> {
+    let mut promoted: Vec<String> = Vec::new();
+    for spec in guards {
+        if let Some(ref callee) = spec.primary_callee
+            && !promoted.iter().any(|t| t == callee)
+        {
+            promoted.push(callee.clone());
+        }
+        for tok in &spec.operand_tokens {
+            if promoted.len() >= 2 {
+                break;
+            }
+            let (is_compound, len) = token_specificity_key(tok);
+            // Only promote distinctive operands so short generic variables never displace
+            // specific API/symbol tokens in pickaxe searches.
+            if (is_compound || len >= 6) && !promoted.iter().any(|t| t == tok) {
+                promoted.push(tok.clone());
+            }
+        }
+        if promoted.len() >= 2 {
+            break;
+        }
+    }
+    if promoted.is_empty() {
+        return tokens;
+    }
+    for existing in tokens {
+        if !promoted.iter().any(|t| t == &existing) {
+            promoted.push(existing);
+        }
+    }
+    promoted.truncate(8);
+    promoted
+}
+
+fn extract_added_guards(hunk: &Hunk, lang: Option<Language>) -> Vec<AddedGuardSpec> {
+    let code_lines: Vec<&str> = hunk
+        .added
+        .iter()
+        .map(|l| l.content.as_str())
+        .filter(|c| !is_line_cosmetic_only(c, lang))
+        .collect();
+    if code_lines.is_empty() {
+        return Vec::new();
+    }
+
+    let has_exit_action = code_lines.iter().any(|line| line_has_exit_action(line));
+    let mut specs = Vec::new();
+
+    for (idx, &line) in code_lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if is_assert_or_check_macro(trimmed) {
+            let (operand_tokens, has_member_access) = extract_condition_operands(trimmed);
+            if !operand_tokens.is_empty() {
+                specs.push(AddedGuardSpec {
+                    is_conditional_guard: true,
+                    text: truncate_chars(trimmed, 120),
+                    operand_tokens,
+                    primary_callee: None,
+                    has_member_access,
+                });
+            }
+        } else if has_exit_action && starts_conditional_guard(trimmed) {
+            let cond_text = collect_condition_span(&code_lines, idx);
+            let (operand_tokens, has_member_access) = extract_condition_operands(&cond_text);
+            if !operand_tokens.is_empty() {
+                specs.push(AddedGuardSpec {
+                    is_conditional_guard: true,
+                    text: truncate_chars(trimmed, 120),
+                    operand_tokens,
+                    primary_callee: None,
+                    has_member_access,
+                });
+            }
+        }
+        if specs.len() >= 2 {
+            return specs;
+        }
+    }
+
+    if specs.is_empty() && code_lines.len() <= 6 {
+        for &line in &code_lines {
+            let trimmed = line.trim();
+            if let Some(spec) = extract_cleanup_or_reset(trimmed) {
+                specs.push(spec);
+                if specs.len() >= 2 {
+                    break;
+                }
+            }
+        }
+    }
+    specs
+}
+
+pub(crate) fn line_has_exit_action(line: &str) -> bool {
+    let trimmed = line.trim();
+    [
+        "return",
+        "goto ",
+        "break;",
+        "break ",
+        "continue;",
+        "continue ",
+        "throw ",
+        "raise ",
+        "panic!",
+        "bail!",
+        "error_setg",
+        "ERR_raise",
+        "vu_panic",
+    ]
+    .iter()
+    .any(|kw| trimmed.contains(kw))
+        || trimmed.contains("?;")
+        || trimmed == "break"
+        || trimmed == "continue"
+}
+
+pub(crate) fn starts_conditional_guard(trimmed: &str) -> bool {
+    trimmed.starts_with("if ")
+        || trimmed.starts_with("if(")
+        || trimmed.starts_with("else if ")
+        || trimmed.starts_with("else if(")
+        || trimmed.starts_with("elif ")
+        || trimmed.starts_with("unless ")
+}
+
+pub(crate) fn is_assert_or_check_macro(trimmed: &str) -> bool {
+    [
+        "assert(",
+        "assert!(",
+        "debug_assert!(",
+        "BUG_ON(",
+        "WARN_ON(",
+        "WARN_ON_ONCE(",
+        "g_return_if_fail(",
+        "requireNonNull(",
+        "ThrowIfNull(",
+    ]
+    .iter()
+    .any(|pat| trimmed.contains(pat))
+}
+
+fn collect_condition_span(code_lines: &[&str], start_idx: usize) -> String {
+    let mut joined = String::new();
+    let mut paren_depth: i32 = 0;
+    let mut saw_open_paren = false;
+    for offset in 0..4usize {
+        let Some(&raw) = code_lines.get(start_idx + offset) else {
+            break;
+        };
+        let trimmed = raw.trim();
+        let before_brace = trimmed.split('{').next().unwrap_or(trimmed);
+        if offset > 0 && is_body_exit_line(before_brace) {
+            break;
+        }
+        if !joined.is_empty() {
+            joined.push(' ');
+        }
+        joined.push_str(before_brace);
+        for ch in before_brace.chars() {
+            if ch == '(' {
+                saw_open_paren = true;
+                paren_depth += 1;
+            } else if ch == ')' {
+                paren_depth -= 1;
+            }
+        }
+        if trimmed.contains('{') || trimmed.ends_with(':') || (saw_open_paren && paren_depth <= 0) {
+            break;
+        }
+    }
+    joined
+}
+
+fn is_body_exit_line(line: &str) -> bool {
+    let t = line.trim();
+    t.starts_with("return")
+        || t.starts_with("goto ")
+        || t.starts_with("error_setg")
+        || t.starts_with("ERR_raise")
+        || t.starts_with("vu_panic")
+        || t.starts_with("rc =")
+        || t.starts_with("ret =")
+}
+
+fn extract_cleanup_or_reset(trimmed: &str) -> Option<AddedGuardSpec> {
+    if let Some((callee, rest)) = match_cleanup_call(trimmed) {
+        let (mut operands, has_member) = extract_condition_operands(rest);
+        operands.retain(|t| t != &callee);
+        return Some(AddedGuardSpec {
+            is_conditional_guard: false,
+            text: truncate_chars(trimmed, 120),
+            operand_tokens: operands,
+            primary_callee: Some(callee),
+            has_member_access: has_member,
+        });
+    }
+    if is_state_reset_assignment(trimmed)
+        && let Some((lhs, _)) = trimmed.split_once('=')
+        && !lhs.contains('!')
+        && !lhs.contains('<')
+        && !lhs.replace("->", "").contains('>')
+    {
+        let (operands, has_member) = extract_condition_operands(lhs);
+        if !operands.is_empty() {
+            return Some(AddedGuardSpec {
+                is_conditional_guard: false,
+                text: truncate_chars(trimmed, 120),
+                operand_tokens: operands,
+                primary_callee: None,
+                has_member_access: has_member,
+            });
+        }
+    }
+    None
+}
+
+fn match_cleanup_call(trimmed: &str) -> Option<(String, &str)> {
+    let open = trimmed.find('(')?;
+    let prefix = trimmed.get(..open)?.trim();
+    let callee = prefix
+        .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .next()?;
+    let is_cleanup = matches!(callee, "free" | "kfree" | "g_free" | "close")
+        || [
+            "_free", "_release", "_put", "_unref", "_unlock", "_cleanup", "_destroy", "_close",
+            "_clear",
+        ]
+        .iter()
+        .any(|suffix| callee.ends_with(suffix));
+    if !is_cleanup || callee.len() < 4 {
+        return None;
+    }
+    let args = trimmed.get(open + 1..)?;
+    Some((callee.to_owned(), args))
+}
+
+pub(crate) fn is_state_reset_assignment(trimmed: &str) -> bool {
+    if trimmed.contains("==") || trimmed.contains("!=") || !trimmed.contains('=') {
+        return false;
+    }
+    let clean = trimmed.trim_end().trim_end_matches(';').trim_end();
+    ["= 0", "= NULL", "= nullptr", "= false", "= None", "= nil"]
+        .iter()
+        .any(|suffix| clean.ends_with(suffix))
+}
+
+fn extract_condition_operands(text: &str) -> (Vec<String>, bool) {
+    let bytes = text.as_bytes();
+    let mut ranked: Vec<(String, bool)> = Vec::new();
+    let mut i = 0usize;
+    while let Some(&b) = bytes.get(i) {
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            i += 1;
+            while bytes
+                .get(i)
+                .is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'_')
+            {
+                i += 1;
+            }
+            let is_member = (start >= 2 && bytes.get(start - 2..start) == Some(b"->"))
+                || (start >= 1 && bytes.get(start - 1) == Some(&b'.'));
+            if let Some(ident) = text.get(start..i)
+                && ident.len() >= 3
+                && !is_noise_token(ident)
+                && !is_guard_error_token(ident)
+            {
+                if let Some(existing) = ranked.iter_mut().find(|(t, _)| t == ident) {
+                    existing.1 |= is_member;
+                } else {
+                    ranked.push((ident.to_owned(), is_member));
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    ranked.sort_by_key(|(tok, is_member)| {
+        std::cmp::Reverse((*is_member, token_specificity_key(tok)))
+    });
+    let has_member = ranked.iter().any(|(_, is_member)| *is_member);
+    let tokens = ranked.into_iter().take(3).map(|(tok, _)| tok).collect();
+    (tokens, has_member)
+}
+
+fn is_guard_error_token(token: &str) -> bool {
+    let lower = token.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "ret"
+            | "err"
+            | "res"
+            | "rc"
+            | "len"
+            | "size"
+            | "flag"
+            | "flags"
+            | "mode"
+            | "kind"
+            | "count"
+            | "index"
+            | "idx"
+            | "head"
+            | "tail"
+            | "next"
+            | "prev"
+            | "node"
+            | "ctx"
+            | "dev"
+            | "req"
+            | "buf"
+            | "ptr"
+            | "pos"
+            | "off"
+            | "val"
+            | "key"
+            | "arg"
+            | "args"
+            | "num"
+            | "tmp"
+            | "out"
+            | "end"
+            | "max"
+            | "min"
+            | "cap"
+            | "cmd"
+            | "msg"
+            | "hdr"
+            | "tag"
+            | "ref"
+            | "obj"
+            | "old"
+            | "new"
+            | "errp"
+            | "errno"
+            | "einval"
+            | "enomem"
+            | "efault"
+            | "erange"
+            | "eoverflow"
+            | "ebusy"
+            | "eperm"
+            | "eacces"
+            | "enoent"
+            | "unlikely"
+            | "likely"
+            | "error_setg"
+            | "err_raise"
+            | "err_raise_data"
+            | "vu_panic"
+            | "bug_on"
+            | "warn_on"
+            | "warn_on_once"
+            | "g_return_if_fail"
+            | "requirenonnull"
+            | "throwifnull"
+            | "debug_assert"
+            | "uint64_max"
+            | "uint32_max"
+            | "int_max"
+            | "int_min"
+            | "size_max"
+            | "ulong_max"
+            | "long_max"
+    )
+}
+
+fn truncate_chars(text: &str, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text.to_owned();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.get(..end).unwrap_or("").to_owned()
 }
 
 fn extract_hunk_tokens(hunk: &Hunk) -> Vec<String> {
@@ -835,6 +1276,80 @@ mod tests {
             make(Some("src/lib.rs"), Some("src/lib.rs"), FileStatus::Modified)?;
         hunkless_source.hunks.clear();
         assert!(!is_primary_source_change(&hunkless_source));
+        Ok(())
+    }
+
+    #[test]
+    fn extracts_conditional_guards_cleanups_and_resets_without_boilerplate() -> Result<()> {
+        let make_add = |lines: &[&str]| -> Result<Hunk> {
+            let mut added = Vec::new();
+            for (idx, &content) in lines.iter().enumerate() {
+                let ln = u32::try_from(idx + 1).unwrap_or(1);
+                added.push(DiffLine {
+                    line_number: LineNumber::new(ln)?,
+                    kind: DiffLineKind::Added,
+                    content: content.to_owned(),
+                });
+            }
+            Ok(Hunk {
+                old_start: 10,
+                old_count: 0,
+                new_start: 11,
+                new_count: u32::try_from(lines.len()).unwrap_or(0),
+                deleted: Vec::new(),
+                added,
+            })
+        };
+
+        let guard_hunk = make_add(&[
+            "    if (pfl->blk_offset != -1",
+            "        && pfl->blk_offset >= size) {",
+            "        error_setg(errp, \"bad offset\");",
+            "        return -EINVAL;",
+            "    }",
+        ])?;
+        let guards = extract_added_guards(&guard_hunk, Some(Language::C));
+        let first = guards
+            .first()
+            .ok_or_else(|| crate::error::CauseError::ParseError {
+                context: "test",
+                detail: "expected conditional guard".to_owned(),
+            })?;
+        assert!(first.is_conditional_guard);
+        assert!(first.has_member_access);
+        assert_eq!(
+            first.operand_tokens.first().map(String::as_str),
+            Some("blk_offset")
+        );
+        assert!(!first.operand_tokens.contains(&"errp".to_owned()));
+        assert!(!first.operand_tokens.contains(&"EINVAL".to_owned()));
+
+        let cleanup_hunk = make_add(&["    fmb_timer_free(pbdev);"])?;
+        let cleanups = extract_added_guards(&cleanup_hunk, Some(Language::C));
+        let c0 = cleanups
+            .first()
+            .ok_or_else(|| crate::error::CauseError::ParseError {
+                context: "test",
+                detail: "expected cleanup guard".to_owned(),
+            })?;
+        assert!(!c0.is_conditional_guard);
+        assert_eq!(c0.primary_callee.as_deref(), Some("fmb_timer_free"));
+        assert!(c0.operand_tokens.contains(&"pbdev".to_owned()));
+
+        let reset_hunk = make_add(&["    entry->irq_ranges = NULL;"])?;
+        let resets = extract_added_guards(&reset_hunk, Some(Language::C));
+        let r0 = resets
+            .first()
+            .ok_or_else(|| crate::error::CauseError::ParseError {
+                context: "test",
+                detail: "expected reset guard".to_owned(),
+            })?;
+        assert!(!r0.is_conditional_guard);
+        assert!(r0.has_member_access);
+        assert_eq!(
+            r0.operand_tokens.first().map(String::as_str),
+            Some("irq_ranges")
+        );
         Ok(())
     }
 }

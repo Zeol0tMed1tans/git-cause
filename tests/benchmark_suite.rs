@@ -1850,3 +1850,257 @@ fn scenario_32_type_swap_is_not_a_rename_sweep() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn scenario_33_guard_removed_and_restored_beats_intro_and_unrelated() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let body = "    int step1 = buf_len + 1;\n    int step2 = step1 + 2;\n    int step3 = step2 + 3;\n    int step4 = step3 + 4;\n";
+    repo.write_file(
+        "src/buf.c",
+        &format!("int check_buf(int buf_len, int max_limit) {{\n    if (buf_len > max_limit) return -1;\n{body}    return step4;\n}}\n"),
+    )?;
+    let _init = repo.commit("init check_buf with bounds check")?;
+
+    repo.write_file(
+        "src/buf.c",
+        &format!("int check_buf(int buf_len, int max_limit) {{\n{body}    return step4;\n}}\n"),
+    )?;
+    let dropped = repo.commit("simplify check_buf")?;
+
+    repo.write_file(
+        "src/buf.c",
+        "int check_buf(int buf_len, int max_limit) {\n    int step1 = buf_len + 10;\n    int step2 = step1 + 2;\n    int step3 = step2 + 3;\n    int step4 = step3 + 4;\n    return step4;\n}\n",
+    )?;
+    let unrelated = repo.commit("adjust step1")?;
+
+    repo.write_file(
+        "src/buf.c",
+        "int check_buf(int buf_len, int max_limit) {\n    if (buf_len > max_limit) return -1;\n    int step1 = buf_len + 10;\n    int step2 = step1 + 2;\n    int step3 = step2 + 3;\n    int step4 = step3 + 4;\n    return step4;\n}\n",
+    )?;
+    let fix = repo.commit("restore bounds check")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+    assert_ne!(blame.candidates.first(), Some(&dropped));
+    assert_eq!(top1_id(&report), Some(&dropped));
+    assert_ne!(top1_id(&report), Some(&unrelated));
+    assert!(report.candidates.first().is_some_and(|c| {
+        c.evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::GuardRemoved { .. }))
+    }));
+    Ok(())
+}
+
+#[test]
+fn scenario_34_dropped_cleanup_call_restored_attributes_split() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let tail = "    int a = 1;\n    int b = a + 2;\n    int c = b + 3;\n    return c;\n";
+    repo.write_file(
+        "src/pci.c",
+        &format!("int teardown_dev(int pbdev) {{\n    fmb_timer_free(pbdev);\n{tail}}}\n"),
+    )?;
+    let _init = repo.commit("init teardown_dev")?;
+
+    repo.write_file(
+        "src/pci.c",
+        &format!("int teardown_dev(int pbdev) {{\n{tail}}}\n"),
+    )?;
+    let split = repo.commit("split unplug handler")?;
+
+    repo.write_file(
+        "src/pci.c",
+        "int teardown_dev(int pbdev) {\n    int a = 9;\n    int b = a + 2;\n    int c = b + 3;\n    return c;\n}\n",
+    )?;
+    let _unrelated = repo.commit("tweak local constant")?;
+
+    repo.write_file(
+        "src/pci.c",
+        "int teardown_dev(int pbdev) {\n    fmb_timer_free(pbdev);\n    int a = 9;\n    int b = a + 2;\n    int c = b + 3;\n    return c;\n}\n",
+    )?;
+    let fix = repo.commit("restore timer free")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert_eq!(top1_id(&report), Some(&split));
+    assert!(report.candidates.first().is_some_and(|c| {
+        c.evidence.iter().any(|e| {
+            matches!(&e.kind, EvidenceKind::GuardRemoved { token, .. } if token == "fmb_timer_free")
+        })
+    }));
+    Ok(())
+}
+
+#[test]
+fn scenario_35_in_file_guard_move_not_reported_as_guard_removed() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/pkt.c",
+        "int handle_pkt(int pkt_len, int max_pkt) {\n    if (pkt_len > max_pkt) return -1;\n    int r = pkt_len + 1;\n    return r;\n}\n",
+    )?;
+    let _init = repo.commit("init handle_pkt")?;
+
+    repo.write_file(
+        "src/pkt.c",
+        "int handle_pkt(int pkt_len, int max_pkt) {\n    int r = pkt_len + 1;\n    if (pkt_len > max_pkt) return -1;\n    return r;\n}\n",
+    )?;
+    let moved = repo.commit("reorder guard inside handle_pkt")?;
+
+    repo.write_file(
+        "src/pkt.c",
+        "int handle_pkt(int pkt_len, int max_pkt) {\n    if (pkt_len > max_pkt) return -1;\n    int r = pkt_len + 1;\n    if (pkt_len > max_pkt) return -1;\n    return r;\n}\n",
+    )?;
+    let fix = repo.commit("re-add early guard")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    assert!(
+        report.candidates.iter().all(|c| {
+            c.commit != moved
+                || c.evidence
+                    .iter()
+                    .all(|e| !matches!(e.kind, EvidenceKind::GuardRemoved { .. }))
+        }),
+        "an in-file guard move must not emit GuardRemoved"
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_36_operand_introduced_attributes_new_unchecked_member() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    let filler = "    int v1 = 1;\n    int v2 = 2;\n    int v3 = 3;\n    int v4 = 4;\n";
+    repo.write_file(
+        "src/flash.c",
+        &format!("struct PFlash {{ int blk_offset; }};\nint load_image(struct PFlash *pfl) {{\n{filler}    return pfl ? 0 : -1;\n}}\n"),
+    )?;
+    let _init = repo.commit("init load_image")?;
+
+    repo.write_file(
+        "src/flash.c",
+        &format!("struct PFlash {{ int blk_offset; }};\nint load_image(struct PFlash *pfl) {{\n    int off = pfl->blk_offset;\n{filler}    return off;\n}}\n"),
+    )?;
+    let add_member = repo.commit("use pfl->blk_offset in load_image")?;
+
+    repo.write_file(
+        "src/flash.c",
+        "struct PFlash { int blk_offset; };\nint load_image(struct PFlash *pfl) {\n    int off = pfl->blk_offset;\n    int v1 = 1;\n    int v2 = 2;\n    int v3 = 3;\n    int v4 = 99;\n    return off + v4;\n}\n",
+    )?;
+    let _unrelated = repo.commit("tweak v4")?;
+
+    repo.write_file(
+        "src/flash.c",
+        "struct PFlash { int blk_offset; };\nint load_image(struct PFlash *pfl) {\n    int off = pfl->blk_offset;\n    int v1 = 1;\n    int v2 = 2;\n    int v3 = 3;\n    int v4 = 99;\n    if (pfl->blk_offset >= 100) return -1;\n    return off + v4;\n}\n",
+    )?;
+    let fix = repo.commit("validate pfl->blk_offset")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    let member_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == add_member)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing add_member candidate".to_owned(),
+        })?;
+    assert!(
+        member_cand.evidence.iter().any(|e| matches!(
+            &e.kind,
+            EvidenceKind::OperandIntroduced {
+                token,
+                in_existing_symbol: true,
+                ..
+            } if token == "blk_offset"
+        )),
+        "expected OperandIntroduced for blk_offset: {:?}",
+        member_cand.evidence
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_37_pure_add_follows_directory_rename_in_symbol_history() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "contrib/vuser/mod.c",
+        "int vu_set_mem(int count) {\n    int a = 1;\n    int b = a + count;\n    return b;\n}\n",
+    )?;
+    let init = repo.commit("add vu_set_mem")?;
+
+    repo.rename_file("contrib/vuser/mod.c", "subprojects/vuser/mod.c")?;
+    let moved = repo.commit("move vuser into subprojects")?;
+
+    repo.write_file(
+        "subprojects/vuser/mod.c",
+        "int vu_set_mem(int count) {\n    if (count > 8) return -1;\n    int a = 1;\n    int b = a + count;\n    return b;\n}\n",
+    )?;
+    let fix = repo.commit("bound count in vu_set_mem")?;
+
+    let report = analyze_commit(&repo.client(), fix.as_str(), &CandidateConfig::default())?;
+    let init_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == init)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "pre-rename init commit missing from candidates".to_owned(),
+        })?;
+    assert!(
+        init_cand
+            .evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::SymbolIntroduced { .. })),
+        "expected SymbolIntroduced on pre-rename commit: {:?}",
+        init_cand.evidence
+    );
+    assert!(
+        report.candidates.iter().all(|c| {
+            c.commit != moved
+                || c.evidence
+                    .iter()
+                    .all(|e| !matches!(e.kind, EvidenceKind::SymbolIntroduced { .. }))
+        }),
+        "directory rename commit must not be marked SymbolIntroduced"
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_38_pure_add_guard_zero_leakage_from_fix_message() -> Result<()> {
+    let mut clean_repo = TestRepo::new()?;
+    let mut noisy_repo = TestRepo::new()?;
+    for repo in [&mut clean_repo, &mut noisy_repo] {
+        repo.write_file(
+            "src/g.c",
+            "int handle(int nitems, int limit) {\n    if (nitems > limit) return -1;\n    return nitems;\n}\n",
+        )?;
+        let _ = repo.commit("init")?;
+        repo.write_file(
+            "src/g.c",
+            "int handle(int nitems, int limit) {\n    return nitems;\n}\n",
+        )?;
+        let _ = repo.commit("drop check")?;
+        repo.write_file(
+            "src/g.c",
+            "int handle(int nitems, int limit) {\n    if (nitems > limit) return -1;\n    return nitems;\n}\n",
+        )?;
+    }
+    let clean_fix = clean_repo.commit("fix")?;
+    let init_short = noisy_repo.git(&["rev-parse", "--short=12", "HEAD~1"])?;
+    let noisy_fix = noisy_repo.commit(&format!(
+        "fix: fake_guard_tok_xyz nitems_decoy\n\nFixes: {init_short}"
+    ))?;
+
+    let cfg = CandidateConfig::default();
+    let r_clean = analyze_commit(&clean_repo.client(), clean_fix.as_str(), &cfg)?;
+    let r_noisy = analyze_commit(&noisy_repo.client(), noisy_fix.as_str(), &cfg)?;
+
+    let strip = |r: &git_cause::ranking::CauseReport| {
+        r.candidates
+            .iter()
+            .map(|c| (c.commit.clone(), c.score, c.evidence.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(strip(&r_clean), strip(&r_noisy));
+    assert_eq!(r_clean.confidence, r_noisy.confidence);
+    Ok(())
+}
