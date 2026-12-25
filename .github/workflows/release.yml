@@ -15,11 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26-intel
             target: aarch64-apple-darwin
             macosx_deployment_target: "11.0"
             ext: tar.gz
-          - os: macos-15-intel
+          - os: macos-26-intel
             target: x86_64-apple-darwin
             macosx_deployment_target: "10.15"
             ext: tar.gz
