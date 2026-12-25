@@ -1,5 +1,7 @@
 //! Multi-language tree-sitter symbol extraction and AST cosmetic-equivalence checks.
 
+use std::collections::HashMap;
+
 use tree_sitter::{Node, Parser, Tree};
 
 use crate::error::{CauseError, Result};
@@ -120,6 +122,18 @@ impl ParsedFile {
         Some(first)
     }
 
+    /// Builds the canonical structural token stream for this file.
+    #[must_use]
+    pub(crate) fn canonical_events(&self) -> Vec<AstEvent<'_>> {
+        canonical_ast_events(self.tree.root_node(), &self.source, self.lang)
+    }
+
+    /// Returns `true` when tree-sitter could not parse this file cleanly.
+    #[must_use]
+    pub(crate) fn has_parse_error(&self) -> bool {
+        self.tree.root_node().has_error()
+    }
+
     /// Returns `true` when `self` and `other` differ only in formatting or comments.
     ///
     /// # Errors
@@ -179,6 +193,25 @@ impl ParsedFile {
                 == symbol_ast_events(na, &other.source, other.lang)),
             _ => Ok(false),
         }
+    }
+
+    /// Returns `true` when `other` is `self` with identifier tokens consistently renamed
+    /// one-to-one (a mechanical rename sweep), ignoring comments and formatting.
+    ///
+    /// Such a change cannot alter program behavior, so blame and symbol history may be
+    /// peeled through it exactly like a formatting-only commit. The check is deliberately
+    /// strict: token shape must be identical, every differing leaf must be an identifier,
+    /// the substitution must be a bijection that renames *all* occurrences of each renamed
+    /// token (no merges or splits), and permutation cycles are rejected.
+    #[must_use]
+    pub fn is_rename_only_equivalent(&self, other: &Self) -> bool {
+        if self.lang != other.lang || self.source == other.source {
+            return false;
+        }
+        // Parse errors do not invalidate the comparison: every token is still emitted as a
+        // leaf, so an identical token shape with a consistent identifier bijection remains
+        // sound even when tree-sitter recovers from errors differently in each revision.
+        events_are_rename_only(&self.canonical_events(), &other.canonical_events())
     }
 
     /// Maps `after_range` in `after` back to its corresponding line range in `self`
@@ -1369,8 +1402,8 @@ fn node_line_range(node: Node<'_>) -> Option<LineRange> {
     LineRange::new(start, end).ok()
 }
 
-#[derive(PartialEq, Eq)]
-enum AstEvent<'a> {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum AstEvent<'a> {
     Enter(&'static str),
     Leaf(&'static str, &'a [u8]),
     Exit,
@@ -1465,6 +1498,112 @@ fn canonical_python_string_start(bytes: &[u8]) -> Option<&'static [u8]> {
     PREFIXES
         .iter()
         .find_map(|&(raw, canonical)| prefix.eq_ignore_ascii_case(raw).then_some(canonical))
+}
+
+/// tree-sitter leaf kinds that name a value-level identifier (variable, function, field,
+/// property). Type and namespace names are deliberately excluded: swapping one type name
+/// for another (`off_t` -> `__off64_t`) has identical token shape but can change widths
+/// or signedness, so it is never treated as a behavior-preserving rename.
+fn is_identifier_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "identifier"
+            | "field_identifier"
+            | "property_identifier"
+            | "shorthand_field_identifier"
+            | "shorthand_property_identifier"
+    )
+}
+
+fn is_identifier_text(bytes: &[u8]) -> bool {
+    let Some((first, rest)) = bytes.split_first() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || *first == b'_')
+        && rest.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+}
+
+/// Returns `true` when `after` is `before` under a consistent one-to-one identifier
+/// renaming that renames every occurrence of each renamed token and permutes nothing.
+pub(crate) fn events_are_rename_only(before: &[AstEvent<'_>], after: &[AstEvent<'_>]) -> bool {
+    if before.len() != after.len() {
+        return false;
+    }
+    let mut before_counts: HashMap<&[u8], usize> = HashMap::new();
+    let mut after_counts: HashMap<&[u8], usize> = HashMap::new();
+    let mut changed_counts: HashMap<&[u8], usize> = HashMap::new();
+    let mut forward: HashMap<&[u8], &[u8]> = HashMap::new();
+    let mut reverse: HashMap<&[u8], &[u8]> = HashMap::new();
+
+    for (left, right) in before.iter().zip(after) {
+        match (left, right) {
+            (AstEvent::Enter(a), AstEvent::Enter(b)) => {
+                if a != b {
+                    return false;
+                }
+            }
+            (AstEvent::Exit, AstEvent::Exit) => {}
+            (AstEvent::Leaf(kind_a, text_a), AstEvent::Leaf(kind_b, text_b)) => {
+                if kind_a != kind_b {
+                    return false;
+                }
+                let is_ident = is_identifier_kind(kind_a)
+                    && is_identifier_text(text_a)
+                    && is_identifier_text(text_b);
+                if is_ident {
+                    *before_counts.entry(text_a).or_default() += 1;
+                    *after_counts.entry(text_b).or_default() += 1;
+                }
+                if text_a == text_b {
+                    continue;
+                }
+                if !is_ident {
+                    return false;
+                }
+                if forward
+                    .insert(text_a, text_b)
+                    .is_some_and(|prev| prev != *text_b)
+                    || reverse
+                        .insert(text_b, text_a)
+                        .is_some_and(|prev| prev != *text_a)
+                {
+                    return false;
+                }
+                *changed_counts.entry(text_a).or_default() += 1;
+            }
+            _ => return false,
+        }
+    }
+
+    // Every occurrence of a renamed token must change, and every occurrence of its new
+    // spelling must come from it; otherwise two old names merged or one name split.
+    for (old, new) in &forward {
+        let Some(&changed) = changed_counts.get(old) else {
+            return false;
+        };
+        if before_counts.get(old) != Some(&changed) || after_counts.get(new) != Some(&changed) {
+            return false;
+        }
+    }
+
+    if forward.is_empty() {
+        // Identical structure: nothing was renamed.
+        return false;
+    }
+
+    // Reject permutations: following the mapping from any token must never return to it.
+    for start in forward.keys() {
+        let mut current = *start;
+        let mut steps = 0usize;
+        while let Some(next) = forward.get(current) {
+            current = next;
+            steps += 1;
+            if current == *start || steps > 64 {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn normalize_leaf_token<'a>(
@@ -2136,6 +2275,117 @@ describe('timer   lifecycle', () => {
             enc.as_ref().map(|s| s.qualified_name.as_str()),
             Some("describe:timer lifecycle.asyncTest:Gate Q: timer cleanup")
         );
+        Ok(())
+    }
+
+    fn parsed(src: &[u8], lang: Language) -> Result<ParsedFile> {
+        let path = RepoPath::parse("src/sample.c")?;
+        ParsedFile::parse(&path, src.to_vec(), Some(lang))?.ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "source did not parse".to_owned(),
+        })
+    }
+
+    #[test]
+    fn rename_only_peel_accepts_consistent_identifier_sweeps() -> Result<()> {
+        let before = parsed(
+            b"int f(EVP_MD *md) {\n    int n = EVP_MD_size(md);\n    return EVP_MD_size(md) + n;\n}\n",
+            Language::C,
+        )?;
+        let after = parsed(
+            b"int f(EVP_MD *md) {\n    int n = EVP_MD_get_size(md);\n    return EVP_MD_get_size(md) + n;\n}\n",
+            Language::C,
+        )?;
+        assert!(before.is_rename_only_equivalent(&after));
+        assert!(!before.is_ast_cosmetic_equivalent(&after)?);
+        // Reversed direction is equally a rename sweep.
+        assert!(after.is_rename_only_equivalent(&before));
+
+        // Comments and formatting noise on top of the rename do not matter.
+        let noisy = parsed(
+            b"int f(EVP_MD *md) {\n    /* size */ int n = EVP_MD_get_size(md);\n    return EVP_MD_get_size(md) + n;\n}\n",
+            Language::C,
+        )?;
+        assert!(before.is_rename_only_equivalent(&noisy));
+        Ok(())
+    }
+
+    #[test]
+    fn rename_only_peel_rejects_partial_merges_swaps_and_semantic_edits() -> Result<()> {
+        let base = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n += size(b);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        // Partial rename: one occurrence of `size` changes, another does not.
+        let partial = parsed(
+            b"int f(int a, int b) {\n    int n = get_size(a);\n    n += size(b);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&partial));
+        // Merge: two distinct names collapse into one.
+        let merged = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n += size(a);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&merged));
+        // Permutation: `a` and `b` swap names.
+        let swapped = parsed(
+            b"int f(int b, int a) {\n    int n = size(b);\n    n += size(a);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&swapped));
+        // Non-identifier leaves changed: operator, literal, string.
+        let operator = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n -= size(b);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&operator));
+        let literal = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n += size(b) + 1;\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&literal));
+        // Structural change: an extra statement.
+        let extra = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n += size(b);\n    n++;\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&extra));
+        // A type-name swap has the same token shape as a rename but may change widths or
+        // signedness, so it must not be peeled through.
+        let type_before = parsed(
+            b"int f(off_t off_in) {\n    return off_in;\n}\n",
+            Language::C,
+        )?;
+        let type_after = parsed(
+            b"int f(__off64_t off_in) {\n    return off_in;\n}\n",
+            Language::C,
+        )?;
+        assert!(!type_before.is_rename_only_equivalent(&type_after));
+        // Pure formatting/comment change is not a rename.
+        let comment = parsed(
+            b"int f(int a, int b) {\n    // note\n    int n = size(a);\n    n += size(b);\n    return n;\n}\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&comment));
+        assert!(base.is_ast_cosmetic_equivalent(&comment)?);
+        // String content changes stay semantic even when identifiers inside move.
+        let text_before = parsed(b"const char *n = \"size\";\nreturn size(n);\n", Language::C)?;
+        let text_after = parsed(
+            b"const char *n = \"length\";\nreturn size(n);\n",
+            Language::C,
+        )?;
+        assert!(!text_before.is_rename_only_equivalent(&text_after));
+        // Unparseable input with a real edit is never peeled.
+        let broken = parsed(
+            b"int f(int a, int b) {\n    int n = size(a);\n    n += size(b);\n    return n + 1;\n",
+            Language::C,
+        )?;
+        assert!(!base.is_rename_only_equivalent(&broken));
+        // ...but a rename inside a file that does not parse cleanly still is.
+        let broken_before = parsed(b"int f( {\n    return size(a);\n", Language::C)?;
+        let broken_after = parsed(b"int f( {\n    return get_size(a);\n", Language::C)?;
+        assert!(broken_before.is_rename_only_equivalent(&broken_after));
         Ok(())
     }
 

@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::git::{GitRepo, LineHistoryEntry};
 use crate::metadata::{CommitClassification, CommitMeta, classify_commit};
 use crate::seed::{Seed, SeedOrigin, SeedSet, token_specificity_key};
-use crate::symbols::{ParsedFile, is_whitespace_only_equivalent};
+use crate::symbols::{ParsedFile, events_are_rename_only, is_whitespace_only_equivalent};
 use crate::types::{CommitId, Language, LineNumber, LineRange, RepoPath, SymbolInfo};
 
 const MAX_PICKAXE_QUERIES_PER_RUN: usize = 24;
@@ -20,6 +20,8 @@ const MAX_CROSS_FILE_MATCH_COUNT: usize = 20;
 const MAX_CROSS_FILE_SIBLINGS_PER_TOKEN: usize = 1;
 const GIANT_CONTAINER_LINES: u32 = 80;
 const GIANT_CALLABLE_LINES: u32 = 160;
+/// Maximum identifier-only rename sweeps blamed through before giving up.
+const MAX_MECHANICAL_PEEL_DEPTH: usize = 12;
 
 const fn default_max_seeds() -> usize {
     64
@@ -749,8 +751,20 @@ impl CandidateAccumulator {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FileChangeAssessment {
     CosmeticVerified,
+    /// Identifier-only rename sweep: behavior-preserving, so blame peels through it.
+    MechanicalRenameVerified,
     SubstantiveVerified,
     Unverified,
+}
+
+impl FileChangeAssessment {
+    /// Returns `true` for changes that cannot alter behavior and may be peeled through.
+    const fn is_peelable(self) -> bool {
+        matches!(
+            self,
+            Self::CosmeticVerified | Self::MechanicalRenameVerified
+        )
+    }
 }
 
 struct FileChangeAssessmentInfo {
@@ -830,10 +844,24 @@ fn assess_file_change_in_commit(
 
     let assessment = match (before_parsed.as_ref(), after_parsed.as_ref()) {
         (Some(bp), Some(ap)) => {
-            if bp.is_ast_cosmetic_equivalent(ap)? {
+            if bp.source() == ap.source() {
                 FileChangeAssessment::CosmeticVerified
             } else {
-                FileChangeAssessment::SubstantiveVerified
+                let events_before = bp.canonical_events();
+                let events_after = ap.canonical_events();
+                if events_before == events_after {
+                    FileChangeAssessment::CosmeticVerified
+                } else if events_are_rename_only(&events_before, &events_after) {
+                    FileChangeAssessment::MechanicalRenameVerified
+                } else if bp.has_parse_error() || ap.has_parse_error() {
+                    if is_whitespace_only_equivalent(&before, &after) {
+                        FileChangeAssessment::CosmeticVerified
+                    } else {
+                        FileChangeAssessment::Unverified
+                    }
+                } else {
+                    FileChangeAssessment::SubstantiveVerified
+                }
             }
         }
         _ => {
@@ -917,23 +945,30 @@ fn peel_blame_group(
     cache: &mut CandidateWorkCache,
     acc: &mut CandidateAccumulator,
 ) -> Result<()> {
-    let mut stack: Vec<(CommitId, RepoPath, LineRange, Vec<CommitId>)> = vec![(
+    let mut stack: Vec<(CommitId, RepoPath, LineRange, Vec<CommitId>, usize)> = vec![(
         start_commit.clone(),
         start_path.clone(),
         start_range,
         Vec::new(),
+        0,
     )];
     let mut visited: BTreeSet<(CommitId, RepoPath, LineRange)> = BTreeSet::new();
 
-    while let Some((commit, path, range, skipped)) = stack.pop() {
+    while let Some((commit, path, range, skipped, mechanical_skips)) = stack.pop() {
         if !visited.insert((commit.clone(), path.clone(), range)) {
             continue;
         }
         let info = cache.assess_file_cached(repo, &commit, &path)?;
-        if info.assessment == FileChangeAssessment::CosmeticVerified && !allow_cosmetic_target {
+        if info.assessment.is_peelable() && !allow_cosmetic_target {
             acc.record_cosmetic(repo, &commit, seed_path, origin, true)?;
             let meta = repo.commit_meta(&commit)?;
-            if skipped.len() < max_depth
+            let is_mechanical = info.assessment == FileChangeAssessment::MechanicalRenameVerified;
+            let next_mechanical = mechanical_skips + usize::from(is_mechanical);
+            // Formatting-only commits share the cosmetic depth budget; mechanical rename
+            // sweeps get their own larger budget so long rename chains still resolve.
+            let within_budget = skipped.len() < max_depth + mechanical_skips
+                && next_mechanical <= MAX_MECHANICAL_PEEL_DEPTH;
+            if within_budget
                 && let Some(parent) = meta.parents.first()
                 && let Some(parent_range) = map_range_for_peel(&info, range)?
             {
@@ -951,7 +986,13 @@ fn peel_blame_group(
                     if let Some(next_range) = span_from_lines(&lines) {
                         let mut next_skipped = skipped.clone();
                         next_skipped.push(commit.clone());
-                        stack.push((next_commit, next_path, next_range, next_skipped));
+                        stack.push((
+                            next_commit,
+                            next_path,
+                            next_range,
+                            next_skipped,
+                            next_mechanical,
+                        ));
                     }
                 }
                 continue;
@@ -961,14 +1002,17 @@ fn peel_blame_group(
         }
 
         let ast_verified = info.assessment == FileChangeAssessment::SubstantiveVerified;
-        let kind = if !skipped.is_empty() {
+        // Anchor lines are unchanged context next to a pure addition: however many
+        // behavior-preserving commits they were reached through, they stay context
+        // evidence and must never be promoted to full-weight blame.
+        let kind = if is_context_anchor {
+            EvidenceKind::ContextAnchorBlame { path, lines: range }
+        } else if !skipped.is_empty() {
             EvidenceKind::BlamePeeledThroughCosmetic {
                 path,
                 lines: range,
                 skipped_cosmetic: skipped,
             }
-        } else if is_context_anchor {
-            EvidenceKind::ContextAnchorBlame { path, lines: range }
         } else {
             EvidenceKind::DirectLineBlame { path, lines: range }
         };

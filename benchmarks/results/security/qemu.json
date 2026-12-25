@@ -1,0 +1,1930 @@
+{
+ "repo": "qemu",
+ "split": {
+  "qemu-09153b7e5f8f": "tune",
+  "qemu-0b9935a84717": "tune",
+  "qemu-0f0fea61b300": "tune",
+  "qemu-10a81449a279": "holdout",
+  "qemu-1847dcd96d7d": "tune",
+  "qemu-1b70cdf9387e": "holdout",
+  "qemu-1ce27ff81adc": "tune",
+  "qemu-1d01d5883b47": "tune",
+  "qemu-20233b744d3b": "holdout",
+  "qemu-2541bb7d28f0": "holdout",
+  "qemu-29daa8a45eb7": "tune",
+  "qemu-2a2fc7ea6c72": "tune",
+  "qemu-2bf4854e7924": "holdout",
+  "qemu-2d52226f8029": "tune",
+  "qemu-2dd4094cfb25": "tune",
+  "qemu-2fba8b2298bf": "tune",
+  "qemu-325b8b75d508": "tune",
+  "qemu-363d7b282815": "tune",
+  "qemu-392df8488a9f": "tune",
+  "qemu-3992091713eb": "tune",
+  "qemu-3ec7bb19359c": "holdout",
+  "qemu-3fe45543bf42": "holdout",
+  "qemu-41f4a4554a6e": "tune",
+  "qemu-434b0d52dc8c": "holdout",
+  "qemu-4668899d6615": "holdout",
+  "qemu-470888ffb022": "tune",
+  "qemu-4828fff27b5b": "tune",
+  "qemu-4905143ef8d2": "tune",
+  "qemu-49851e859506": "tune",
+  "qemu-4bcf8c5b6ec0": "tune",
+  "qemu-4c3e4cd88527": "holdout",
+  "qemu-4ffa12178cfb": "tune",
+  "qemu-53c06d5239b4": "tune",
+  "qemu-59cb51091013": "holdout",
+  "qemu-63c965369686": "tune",
+  "qemu-66a7181eedab": "holdout",
+  "qemu-6ab4cd2f13de": "tune",
+  "qemu-7149c66149a5": "holdout",
+  "qemu-7ad318fe0144": "tune",
+  "qemu-7cdfef952196": "holdout",
+  "qemu-7dcf2a795503": "tune",
+  "qemu-811ec415a63c": "tune",
+  "qemu-87d784f6b449": "tune",
+  "qemu-8a91c8327cc8": "holdout",
+  "qemu-8bd04290e0fd": "tune",
+  "qemu-90fcba23c526": "holdout",
+  "qemu-919711cab297": "tune",
+  "qemu-93e8960718e5": "holdout",
+  "qemu-94289e796000": "holdout",
+  "qemu-a1fb1fefc85c": "tune",
+  "qemu-a378b4701c73": "tune",
+  "qemu-a86338565cea": "holdout",
+  "qemu-ac332a3c25cf": "tune",
+  "qemu-b5e0b450fc9a": "holdout",
+  "qemu-bbfb3b2b08b4": "tune",
+  "qemu-bd649f019f4d": "holdout",
+  "qemu-c27a586b8bd8": "tune",
+  "qemu-c341f8ce205f": "tune",
+  "qemu-c826f7d25c09": "holdout",
+  "qemu-c8b6ce2fa6d6": "holdout",
+  "qemu-cbf617a4c4ce": "holdout",
+  "qemu-d033951e5633": "tune",
+  "qemu-d7f20657e756": "holdout",
+  "qemu-d95e10195aca": "holdout",
+  "qemu-d9718fd3cfd3": "holdout",
+  "qemu-de0a9f21b45d": "tune",
+  "qemu-de8002534892": "holdout",
+  "qemu-e019b94a0bca": "tune",
+  "qemu-e02728395177": "holdout",
+  "qemu-e4236a7e877b": "tune",
+  "qemu-e44648f035cc": "holdout",
+  "qemu-e5be1f4f1dbf": "tune",
+  "qemu-e777dac72518": "tune",
+  "qemu-e91d320a5bbc": "tune",
+  "qemu-f2a3eb6bcf80": "holdout",
+  "qemu-f659157103de": "tune",
+  "qemu-f9e0f4d949a0": "tune",
+  "qemu-fb024800d6dd": "tune",
+  "qemu-fe2cbdda07c2": "tune",
+  "qemu-fe8c3c714990": "holdout"
+ },
+ "cases": [
+  {
+   "id": "qemu-09153b7e5f8f",
+   "fix_commit": "09153b7e5f8f90bda4c8d6a2ac39bedc9c6ba373",
+   "expected_causes": [
+    "b3976d3c8b895e8929d133b80ef5e373b60cf357"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "8aa1331c09a9b899f48d97f097bb49b7d458be1c",
+    "b3976d3c8b895e8929d133b80ef5e373b60cf357",
+    "98eb9733f4cf2eeab6d12db7e758665d2fd5367b"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 8319
+  },
+  {
+   "id": "qemu-0b9935a84717",
+   "fix_commit": "0b9935a847175c29ea794bbf42a79230fbf4031b",
+   "expected_causes": [
+    "d522aef88d42a05e46290c97602936a7f6d307e3"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "d522aef88d42a05e46290c97602936a7f6d307e3",
+    "df67805ee9b15f4c7d54f0e6276d8f9889ec36c4",
+    "44219b6029fc52d5e967a963be91a9cf33f9f185"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 9773
+  },
+  {
+   "id": "qemu-0f0fea61b300",
+   "fix_commit": "0f0fea61b30098ebbaa0d91187c1627690edaefc",
+   "expected_causes": [
+    "970657e490c05b0d2dd8ffbd68466d22685083d1",
+    "761eb76a3bc7493e2425f3ea659b018b099a409b",
+    "82f472fa380a865e357b51d1644569949d9f0276"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "970657e490c05b0d2dd8ffbd68466d22685083d1",
+    "82f472fa380a865e357b51d1644569949d9f0276",
+    "761eb76a3bc7493e2425f3ea659b018b099a409b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "970657e490c05b0d2dd8ffbd68466d22685083d1",
+    "82f472fa380a865e357b51d1644569949d9f0276",
+    "761eb76a3bc7493e2425f3ea659b018b099a409b"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 23968
+  },
+  {
+   "id": "qemu-10a81449a279",
+   "fix_commit": "10a81449a279be0d5b46c3422b445ca3f42d3393",
+   "expected_causes": [
+    "863f6f52b7134304234ea81554f62f54afb016fa",
+    "dfcee1ea4c52ac60e0a06221eafb7b6253eb10c3"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "dfcee1ea4c52ac60e0a06221eafb7b6253eb10c3",
+    "863f6f52b7134304234ea81554f62f54afb016fa",
+    "0f64fb674360393ae09605d8d53bf81c02c78a3e"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "dfcee1ea4c52ac60e0a06221eafb7b6253eb10c3",
+    "a9c94277f07d19d3eb14f199c3e93491aa3eae0e",
+    "863f6f52b7134304234ea81554f62f54afb016fa"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 12218
+  },
+  {
+   "id": "qemu-1847dcd96d7d",
+   "fix_commit": "1847dcd96d7dbb7d4478b61e1bd7a5ca563d910c",
+   "expected_causes": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112",
+    "8030dca376fa1bc4d8a6be7628196578f8783ab3",
+    "61b4887b41b270bc837ead57bc502d904af023bb"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 7060
+  },
+  {
+   "id": "qemu-1b70cdf9387e",
+   "fix_commit": "1b70cdf9387e09dbd246f8cff4991e9cab1fdeff",
+   "expected_causes": [
+    "429442e52d94f890fa194a151e8cd649b04e9e63"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 20,
+   "cause_top3": [
+    "bb185de42339025db9bbd5aa11f3f644c2a077f8",
+    "90434b7522dc79dcf0edfa146d426c1c92f85494",
+    "11ef6d50fcfaa29e547c9755bdc56b093bb9ba67"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "bb185de42339025db9bbd5aa11f3f644c2a077f8",
+    "11ef6d50fcfaa29e547c9755bdc56b093bb9ba67",
+    "df75a4e2c607836eee044d7e6b0d94724d6ebf21"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10727
+  },
+  {
+   "id": "qemu-1ce27ff81adc",
+   "fix_commit": "1ce27ff81adc64288846a98310236fc86d2f7a58",
+   "expected_causes": [
+    "9bad2a6b9d0aeb2dcf91a07652cc63bbb6e73141"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "9bad2a6b9d0aeb2dcf91a07652cc63bbb6e73141",
+    "ff0507c239a246fd7215b31c5658fc6a3ee1e4c5",
+    "f68d98b21fa74155dc7c1fd212474379ac3c7531"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "9bad2a6b9d0aeb2dcf91a07652cc63bbb6e73141"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 14702
+  },
+  {
+   "id": "qemu-1d01d5883b47",
+   "fix_commit": "1d01d5883b474bba9024cfb9afe12014ca6393fe",
+   "expected_causes": [
+    "c2d3d1c294151cea0e62d3ecca09837fc23ba4b3"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "c2d3d1c294151cea0e62d3ecca09837fc23ba4b3",
+    "cd5f9b9c0237936387f801aa01f4a6a0dc203341"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "c2d3d1c294151cea0e62d3ecca09837fc23ba4b3"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 4100
+  },
+  {
+   "id": "qemu-20233b744d3b",
+   "fix_commit": "20233b744d3bc6552252096ba19af12c61cece07",
+   "expected_causes": [
+    "507cb64d6e66d672bfddb275fe746241e0ed8db2"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "507cb64d6e66d672bfddb275fe746241e0ed8db2"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 1227
+  },
+  {
+   "id": "qemu-2541bb7d28f0",
+   "fix_commit": "2541bb7d28f045a481c92655e35e2992e93f56f0",
+   "expected_causes": [
+    "f3341e7b91548c38d484285307c23b8f9ce73307"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "f3341e7b91548c38d484285307c23b8f9ce73307",
+    "c08f5d0e53b00f101c6aab7b5c7eabe22bab1962"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "f3341e7b91548c38d484285307c23b8f9ce73307"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 5049
+  },
+  {
+   "id": "qemu-29daa8a45eb7",
+   "fix_commit": "29daa8a45eb78caa237ccce6d1cea2bae8278aa6",
+   "expected_causes": [
+    "be71ba48d5c632bbfceb95d19b6a6c26c6b760c0"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "be71ba48d5c632bbfceb95d19b6a6c26c6b760c0",
+    "bba3ddf72e75e0a0067aff2af424a5fd27004883",
+    "da3bd64234dc6c77091a0fb8a2612668dbaffd37"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "be71ba48d5c632bbfceb95d19b6a6c26c6b760c0"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3199
+  },
+  {
+   "id": "qemu-2a2fc7ea6c72",
+   "fix_commit": "2a2fc7ea6c72b0f07d6e58493b05296de85dee57",
+   "expected_causes": [
+    "298800cae72eb2a549374189e87615b2b0b79262"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "298800cae72eb2a549374189e87615b2b0b79262",
+    "19dfc44a94f759848a0f7de7378b2f8b9af6b5d0",
+    "b10170aca0616df85482dcc7ddda03437bc07cca"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "298800cae72eb2a549374189e87615b2b0b79262"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3802
+  },
+  {
+   "id": "qemu-2bf4854e7924",
+   "fix_commit": "2bf4854e7924883223fccfa139dbc87427c7f758",
+   "expected_causes": [
+    "9e518226f431454ce2d4d01051593b32515b3b55"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "53a5960aadd542dd27b8705ac30df154557d5ffc",
+    "e83a42cbf72bf83eabb71d85be88df34c953b158",
+    "45ad761c27dfb571d9a1ab3af80e8034d36d1b59"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "53a5960aadd542dd27b8705ac30df154557d5ffc"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 14189
+  },
+  {
+   "id": "qemu-2d52226f8029",
+   "fix_commit": "2d52226f8029ec725747ef453895fbfd01c78099",
+   "expected_causes": [
+    "40a2389207fb1a7ee179a9eba1b2fe9a5584bbc3"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "40a2389207fb1a7ee179a9eba1b2fe9a5584bbc3",
+    "47b70fb1e4b619c9d6de74776a6c7c8e5c7719ee",
+    "815d1799c3d3d6cd058cb4634392ca5a34830450"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "40a2389207fb1a7ee179a9eba1b2fe9a5584bbc3"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 13760
+  },
+  {
+   "id": "qemu-2dd4094cfb25",
+   "fix_commit": "2dd4094cfb255b17839a28990eb9145b9b4fe8ae",
+   "expected_causes": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d",
+    "7e64a9cabb6b8fe12d315e355e0c362e1453f227"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 8059
+  },
+  {
+   "id": "qemu-2fba8b2298bf",
+   "fix_commit": "2fba8b2298bf989d908a0f0e35db57c4eed92140",
+   "expected_causes": [
+    "bf51f62869f4f7623e66b8e2b9f138687575330d"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "bf51f62869f4f7623e66b8e2b9f138687575330d",
+    "0c5d04867a3ab35172d0c2f8f25adad0b7162950",
+    "0bc5c851f83dd853942ef6a885664382d0ea3867"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "bf51f62869f4f7623e66b8e2b9f138687575330d"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 8234
+  },
+  {
+   "id": "qemu-325b8b75d508",
+   "fix_commit": "325b8b75d508468f3d443673017acb0eba08e844",
+   "expected_causes": [
+    "e7b1948d510d2e8805db8efaf704bd82d3966963"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "e7b1948d510d2e8805db8efaf704bd82d3966963",
+    "d1e2c3e7bd22a99660b0c254fc05c020d0239ca0",
+    "2b53af2523f6a3387f71372f59d3717f1f7d5fd9"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 9626
+  },
+  {
+   "id": "qemu-363d7b282815",
+   "fix_commit": "363d7b2828155f8ae6a9be441452ef17c047cba0",
+   "expected_causes": [
+    "cc3cf42e618a489333ffc18ab020587dc3fac969"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "cc3cf42e618a489333ffc18ab020587dc3fac969",
+    "f1488fac0584cc095865e4d4d987f01f4e97fbe5",
+    "b33fd8ab1caa07aeb290ef5dac44a4e7fd4be02b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "cc3cf42e618a489333ffc18ab020587dc3fac969"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 5083
+  },
+  {
+   "id": "qemu-392df8488a9f",
+   "fix_commit": "392df8488a9f2d4764657501522313783f538ed5",
+   "expected_causes": [
+    "527d296f5d236cd68de496d0cf1260fe3fe98ab5"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "527d296f5d236cd68de496d0cf1260fe3fe98ab5",
+    "4663b72a48fd540cbe16053b01d6839a95656440",
+    "067a2b9c154c7024ecb1053e3cef1f22b085d9d8"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "527d296f5d236cd68de496d0cf1260fe3fe98ab5"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 11189
+  },
+  {
+   "id": "qemu-3992091713eb",
+   "fix_commit": "3992091713eb51a4a1cf0a592a30ae9e856c6b55",
+   "expected_causes": [
+    "ebf7a5d294a336c7701018884587646d89030073"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "ebf7a5d294a336c7701018884587646d89030073",
+    "31dd80e1e7a237cb7a096589b726801c085ebb19",
+    "5b6dd8683dc30e8e0970db3dd9176732dc819410"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "ebf7a5d294a336c7701018884587646d89030073",
+    "31dd80e1e7a237cb7a096589b726801c085ebb19",
+    "5b6dd8683dc30e8e0970db3dd9176732dc819410"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 9615
+  },
+  {
+   "id": "qemu-3ec7bb19359c",
+   "fix_commit": "3ec7bb19359c9368ac3e1556ffb156ab5f915ea3",
+   "expected_causes": [
+    "2dcbb11b399ada51f734229b612e4f561a2aae0a"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2dcbb11b399ada51f734229b612e4f561a2aae0a",
+    "fd358d83901d7ccf51a389bd2d0718b28ca77c1f",
+    "009cd8665095a04115940704d680a52dcc49d489"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "2dcbb11b399ada51f734229b612e4f561a2aae0a"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 5538
+  },
+  {
+   "id": "qemu-3fe45543bf42",
+   "fix_commit": "3fe45543bf42ae60be1fb20e7f0b5dba6210e810",
+   "expected_causes": [
+    "42a2890a76f4783cd1c212f27856edcf2b5e8a75"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "b2b109041ecd1095384f5be5bb9badd13c1cf286",
+    "42a2890a76f4783cd1c212f27856edcf2b5e8a75",
+    "a68cd70326e8a1ee710d420c64693c741403897c"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "b2b109041ecd1095384f5be5bb9badd13c1cf286"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 12342
+  },
+  {
+   "id": "qemu-41f4a4554a6e",
+   "fix_commit": "41f4a4554a6e2a28723e743dff5a50d0861a0ccd",
+   "expected_causes": [
+    "799c23548f0d1a7a49b8c5bbc6b9b86e736296c0"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "aa98ee38a5e77d1e40987c694abd0c5bc5d6c811",
+    "799c23548f0d1a7a49b8c5bbc6b9b86e736296c0",
+    "6096cf7877bc6ee84e6b3b44dfe144bc8b549724"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "c7504ba2a560fd884557f6e5142f03b491aad0c7",
+    "aa98ee38a5e77d1e40987c694abd0c5bc5d6c811"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10900
+  },
+  {
+   "id": "qemu-434b0d52dc8c",
+   "fix_commit": "434b0d52dc8c8515f3129aa1bf1b5b3d8cb8184c",
+   "expected_causes": [
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "ade6bad111f74e0e0a8f48de8c8955e7b70be7e3",
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe",
+    "d97f11590a0f60cd911ace8bb68180b5a09a068d"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "ade6bad111f74e0e0a8f48de8c8955e7b70be7e3",
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe",
+    "5930e5ccf38158b090f38554994dab604f01f017"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 24127
+  },
+  {
+   "id": "qemu-4668899d6615",
+   "fix_commit": "4668899d66159dd611cd6432f880d9610ce12771",
+   "expected_causes": [
+    "2d1d0e70cf3eadca967427e71b2c5c7d031bc5c8"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2d1d0e70cf3eadca967427e71b2c5c7d031bc5c8",
+    "268a53f50de795481dd73ffd0e0c1339ad3dc44b",
+    "eefa3d8ef649f9055611361e2201cca49f8c3433"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "2d1d0e70cf3eadca967427e71b2c5c7d031bc5c8"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 7609
+  },
+  {
+   "id": "qemu-470888ffb022",
+   "fix_commit": "470888ffb0220911a0ab58f9ffd41d95f36e4a22",
+   "expected_causes": [
+    "f140e3000371e67ff4e00df3213e2d576d9c91be"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 12,
+   "cause_top3": [
+    "86f8cdf3db8bc263ae08885e04ce96c089d1cac8",
+    "a34b1e5e06de777c0faaa78694c4e0775b2bef0c",
+    "ac132d0520c39f48a22e8666810792c5c9dd44b1"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "86f8cdf3db8bc263ae08885e04ce96c089d1cac8"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 17448
+  },
+  {
+   "id": "qemu-4828fff27b5b",
+   "fix_commit": "4828fff27b5b895791f9e258a92f31701fbc9a44",
+   "expected_causes": [
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "75020a7021513ad4cbad2aa5f6de5d390016f099"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "38462440ca22a8ead2ec1e98ef3c45e264fa6f60",
+    "75020a7021513ad4cbad2aa5f6de5d390016f099"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 23681
+  },
+  {
+   "id": "qemu-4905143ef8d2",
+   "fix_commit": "4905143ef8d29886c64daa8b78094c4f8d5aa9cc",
+   "expected_causes": [
+    "34e65944c0351fabcd82aa8c85018980c7e87bff"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "34e65944c0351fabcd82aa8c85018980c7e87bff",
+    "010746ae1db7f52700cb2e2c46eb94f299cfa0d2",
+    "120758fba4c52d1ccf3a8ae1fe3b7495f2b584d8"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "34e65944c0351fabcd82aa8c85018980c7e87bff"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 8592
+  },
+  {
+   "id": "qemu-49851e859506",
+   "fix_commit": "49851e859506c6326288162718573c1e22ab9bf4",
+   "expected_causes": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112",
+    "8030dca376fa1bc4d8a6be7628196578f8783ab3",
+    "9a77a0f58923443913e1071ffb47b74c54566e70"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 9597
+  },
+  {
+   "id": "qemu-4bcf8c5b6ec0",
+   "fix_commit": "4bcf8c5b6ec00433e6475f72a209caebffae9caf",
+   "expected_causes": [
+    "1585ab9f1baf6f0b471483455a74ea7abe9add0f"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 6,
+   "cause_top3": [
+    "0f2ff994793247c710c79f95302f3e8c10d070de",
+    "c2e857b4cac0186d4ba1521fcfeb9b5322831676",
+    "10a412dab3f54439ea3d60274eb41668f7d83bd2"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 11403
+  },
+  {
+   "id": "qemu-4c3e4cd88527",
+   "fix_commit": "4c3e4cd88527f865718b2e74df619728f72e675b",
+   "expected_causes": [
+    "cf472f48d57a533cc46ee651159abcbe0b362df0"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "f58aa483145789fbcc3b8a39873ce2b45d5b8d52",
+    "cf472f48d57a533cc46ee651159abcbe0b362df0",
+    "37035df51eaabb8d26b71da75b88a1c6727de8fa"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "f58aa483145789fbcc3b8a39873ce2b45d5b8d52"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 5898
+  },
+  {
+   "id": "qemu-4ffa12178cfb",
+   "fix_commit": "4ffa12178cfb6122f86a628ad0031afce8af2f68",
+   "expected_causes": [
+    "3ada003aee2004d24f23b9cd6f4eda87d9601ddb"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "88a411a8a09102b89ea52fe2511265edd3393cf2",
+    "3ada003aee2004d24f23b9cd6f4eda87d9601ddb",
+    "6cadb320c70cdcbfa38afe9ac864eb77ae6012a3"
+   ],
+   "blame_rank": 3,
+   "blame_top3": [
+    "88a411a8a09102b89ea52fe2511265edd3393cf2",
+    "1bf11332c4770e2750247733c713a4e771047282",
+    "3ada003aee2004d24f23b9cd6f4eda87d9601ddb"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 60440
+  },
+  {
+   "id": "qemu-53c06d5239b4",
+   "fix_commit": "53c06d5239b4a4cc21686710bce478207dfbaa6e",
+   "expected_causes": [
+    "2b2c8c5dec6ba0834a70ac1533272ff244a0abe1"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2b2c8c5dec6ba0834a70ac1533272ff244a0abe1",
+    "cfda94eddb6c9c49b66461c950b22845a46a75c9",
+    "dd3f6ee211d248bc8cf27cc839e94dfa42348cd9"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "2b2c8c5dec6ba0834a70ac1533272ff244a0abe1"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 7997
+  },
+  {
+   "id": "qemu-59cb51091013",
+   "fix_commit": "59cb5109101330fdc4588cbd5a081deeed0cd493",
+   "expected_causes": [
+    "2b2325ff6491224a42e1fec99b1c39fbc521c95c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2b2325ff6491224a42e1fec99b1c39fbc521c95c",
+    "8d1bd3c901a315d0000b09b495fa9d5b87641bd9",
+    "e7121b15411d0a9220d82d293537b91841f47c82"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 9766
+  },
+  {
+   "id": "qemu-63c965369686",
+   "fix_commit": "63c9653696862f55646fa7a88833857cabb6a07d",
+   "expected_causes": [
+    "1a9290ade33a8993ec0ceca8da36e504ec356ed0"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "1a9290ade33a8993ec0ceca8da36e504ec356ed0",
+    "a479335bfaf3aa286924c14fbd75307456ebe1fa",
+    "d88e784f349591786ea673e55fc0c87383f2430c"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "1a9290ade33a8993ec0ceca8da36e504ec356ed0",
+    "d88e784f349591786ea673e55fc0c87383f2430c"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 15957
+  },
+  {
+   "id": "qemu-66a7181eedab",
+   "fix_commit": "66a7181eedab350a3a4a33fd7e63c32a56c25424",
+   "expected_causes": [
+    "915b47078d6b4cffde209aab81ab56f73e4a2632"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "915b47078d6b4cffde209aab81ab56f73e4a2632",
+    "110d14948b230837851bd203a238a20665c84df7",
+    "2f0796d98be1ffbe24d021207851c9f0050125a3"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "915b47078d6b4cffde209aab81ab56f73e4a2632",
+    "2f0796d98be1ffbe24d021207851c9f0050125a3",
+    "110d14948b230837851bd203a238a20665c84df7"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 19224
+  },
+  {
+   "id": "qemu-6ab4cd2f13de",
+   "fix_commit": "6ab4cd2f13debf7682106ff1d9917478814dda10",
+   "expected_causes": [
+    "90c1a74271ce4667d16eeca575dfa78a6c7d465c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "90c1a74271ce4667d16eeca575dfa78a6c7d465c",
+    "375cb86d9f79d9b92eebdeffdd3eb69ccf7a5187",
+    "6de02a13232a84261bd2d5e07013d6e6572cd60f"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "90c1a74271ce4667d16eeca575dfa78a6c7d465c",
+    "375cb86d9f79d9b92eebdeffdd3eb69ccf7a5187"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 14544
+  },
+  {
+   "id": "qemu-7149c66149a5",
+   "fix_commit": "7149c66149a51495aaa7b6c1487cc564030ec622",
+   "expected_causes": [
+    "907209e3111dd62a553a19319b422ff8aba5b9c0"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "907209e3111dd62a553a19319b422ff8aba5b9c0",
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "65f474bbae9a33b08707084efb95701e187f79e3"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "907209e3111dd62a553a19319b422ff8aba5b9c0"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 10648
+  },
+  {
+   "id": "qemu-7ad318fe0144",
+   "fix_commit": "7ad318fe014443e8894f1e78b545a09885d2807a",
+   "expected_causes": [
+    "07536ddda73a07bba6da8087fed5dd5a02320b11"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "ad865ad765feb322a3f414c480dc57efaf78a529",
+    "9d94c21363537903a594a3f44d2cf7fa7d4b2ea7",
+    "07536ddda73a07bba6da8087fed5dd5a02320b11"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "9d94c21363537903a594a3f44d2cf7fa7d4b2ea7"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 16820
+  },
+  {
+   "id": "qemu-7cdfef952196",
+   "fix_commit": "7cdfef952196ee2bce9b408a3be15af500067c6c",
+   "expected_causes": [
+    "160947666276c5b7f6bca4d746bcac2966635d79"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "faefdba8474fbc30427a64caa4dcd6df611f5b60",
+    "905125d0e20395188a090c16d38e38694fc43fc4",
+    "4bbeeba023f22c117d7a4c561354b91a0bf62e42"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 15977
+  },
+  {
+   "id": "qemu-7dcf2a795503",
+   "fix_commit": "7dcf2a795503c3f4a5221a3bfe52164ab3d2dc47",
+   "expected_causes": [
+    "284a7ee2e290e0c9b8cd3ea6164d92386933054f"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 6,
+   "cause_top3": [
+    "4c0cfc72b31a79f737a64ebbe0411e4b83e25771",
+    "1643406520f8ff6f4cc11062950f5f898b03b573",
+    "60d010f66f2ad7c15388a605e6f1a2114dc60185"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 11024
+  },
+  {
+   "id": "qemu-811ec415a63c",
+   "fix_commit": "811ec415a63c89a88f4ae5c6d24d2128df66abd8",
+   "expected_causes": [
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe",
+    "434b0d52dc8c8515f3129aa1bf1b5b3d8cb8184c",
+    "f574633529926697ced51b6865e5c50bbb78bf1b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 9038
+  },
+  {
+   "id": "qemu-87d784f6b449",
+   "fix_commit": "87d784f6b449c870225ded7426f746894130b978",
+   "expected_causes": [
+    "99a8b5a0dda91e3cdabbf3fec47a504197af63c7"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "57941c9c86357a6a642f9ee3279d881df4043b6d",
+    "ed8ee42c4063809495d9eed738a26957b6dfe692",
+    "99a8b5a0dda91e3cdabbf3fec47a504197af63c7"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "57941c9c86357a6a642f9ee3279d881df4043b6d",
+    "ed8ee42c4063809495d9eed738a26957b6dfe692"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 8313
+  },
+  {
+   "id": "qemu-8a91c8327cc8",
+   "fix_commit": "8a91c8327cc8ffe0291af8f7d2970b7e2d6239ed",
+   "expected_causes": [
+    "8ca8a17c9a16eb3b2fedb3c74687c429e9cfc6aa"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "8ca8a17c9a16eb3b2fedb3c74687c429e9cfc6aa",
+    "6e270446d0e107b5227d8c51d2f85546f8811e99",
+    "81e705494f2915b7b6174bc5695d19ee4a083a85"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "8ca8a17c9a16eb3b2fedb3c74687c429e9cfc6aa",
+    "6e270446d0e107b5227d8c51d2f85546f8811e99",
+    "3052f0d59426a1f8120ffbf66fd438973bfd2912"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 28631
+  },
+  {
+   "id": "qemu-8bd04290e0fd",
+   "fix_commit": "8bd04290e0fd58dc8b59b51589fa8264172b9c82",
+   "expected_causes": [
+    "28cca59c469b16f1352e784b566fd36ace2be4b4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "28cca59c469b16f1352e784b566fd36ace2be4b4",
+    "227a8653669a8526dcef1020982628282f44820d",
+    "84597ff39484ec171567c7c80061100eb4a6c331"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "28cca59c469b16f1352e784b566fd36ace2be4b4",
+    "227a8653669a8526dcef1020982628282f44820d",
+    "f7b9358e2cf12a5eb07f5f9301fdadc932f9ee03"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 22296
+  },
+  {
+   "id": "qemu-90fcba23c526",
+   "fix_commit": "90fcba23c526f3417953429832d0a97be4389fdb",
+   "expected_causes": [
+    "44c2c09488db83b76cab8dd91f7319be82b2bd91"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "44c2c09488db83b76cab8dd91f7319be82b2bd91",
+    "5320d335fb8d254d3c2efa4aad9d112c52f4ba4c",
+    "9162f101257639cc4c7e20f72f77268b1256dd79"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "44c2c09488db83b76cab8dd91f7319be82b2bd91"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 12999
+  },
+  {
+   "id": "qemu-919711cab297",
+   "fix_commit": "919711cab29776f12209b375a4db251007c6d96e",
+   "expected_causes": [
+    "4c193bb129dae164ce19c1197c76b59c62b405aa"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "4c193bb129dae164ce19c1197c76b59c62b405aa",
+    "b1918fbb1ca080758390a0aee0588e59908d93e2",
+    "3c8ab23fb30328111304cb8eab9bda769d52048f"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 3647
+  },
+  {
+   "id": "qemu-93e8960718e5",
+   "fix_commit": "93e8960718e5aef36a1146831c673d428fa87367",
+   "expected_causes": [
+    "eb064db94ccd62f054019f41fb8be3f268463a13"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "8064d7bb54cf4e4b7bacb2020bbe2e2132aa7407",
+    "eb064db94ccd62f054019f41fb8be3f268463a13",
+    "84e944b2afba1e4e2a40619516ac2ea2996671d4"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "8064d7bb54cf4e4b7bacb2020bbe2e2132aa7407"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3326
+  },
+  {
+   "id": "qemu-94289e796000",
+   "fix_commit": "94289e7960008ceedd16ba366ddca986df739936",
+   "expected_causes": [
+    "e3b12d0c55e48603d56c9bef71d3487459efde55"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 6,
+   "cause_top3": [
+    "f9a09ca3ea69d108d828b7c82f1bd61b2df6fc96",
+    "2e41580328a9cdfffce3ee496857c1b2d6ed365e",
+    "f56a12475ff1b8aa61210d08522c3c8aaf0e2648"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2e41580328a9cdfffce3ee496857c1b2d6ed365e",
+    "f9a09ca3ea69d108d828b7c82f1bd61b2df6fc96"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10992
+  },
+  {
+   "id": "qemu-a1fb1fefc85c",
+   "fix_commit": "a1fb1fefc85c0fa6cdbc21e83ad0e42e5bf6511a",
+   "expected_causes": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112",
+    "463718527f324440f9afb4cf0447c25a1bc3d1fc",
+    "47bf53af7507986fc473cb308324340448fd85e7"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 11001
+  },
+  {
+   "id": "qemu-a378b4701c73",
+   "fix_commit": "a378b4701c73abfe124212b3de2084ffec471895",
+   "expected_causes": [
+    "a0562ada75ed4b7544f97a3dea14fbb67a819a29"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "a0562ada75ed4b7544f97a3dea14fbb67a819a29",
+    "576891bc313ebfdff04b3428818404c3be3a264e",
+    "89ce374897b5b5d9d123a3f2680266a9390f3677"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "a0562ada75ed4b7544f97a3dea14fbb67a819a29"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3037
+  },
+  {
+   "id": "qemu-a86338565cea",
+   "fix_commit": "a86338565ceaede2fd7d90a8e0376131a20f0655",
+   "expected_causes": [
+    "95efb20c714800de7eaf991f19dab6e7a29d5364"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 6,
+   "cause_top3": [
+    "2b2325ff6491224a42e1fec99b1c39fbc521c95c",
+    "72a02f711d11c78b88869dc00db392ef08504940",
+    "c4fe9700e6bb769059608f768d2efd3d80a69630"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 8786
+  },
+  {
+   "id": "qemu-ac332a3c25cf",
+   "fix_commit": "ac332a3c25cfccf858577f7b5a1d13e6a2b48265",
+   "expected_causes": [
+    "3e33af2cb306311d6fa4372c6d27489c165c1bd4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "3e33af2cb306311d6fa4372c6d27489c165c1bd4",
+    "87d6282e53a2db1915ea715cf9ee0634f6fb1c70",
+    "9a2fd4347c40321f5cbb4ab4220e759fcbf87d03"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "3e33af2cb306311d6fa4372c6d27489c165c1bd4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 6904
+  },
+  {
+   "id": "qemu-b5e0b450fc9a",
+   "fix_commit": "b5e0b450fc9abe70bc926c39d9d4bcb726002af4",
+   "expected_causes": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "75020a7021513ad4cbad2aa5f6de5d390016f099",
+    "4828fff27b5b895791f9e258a92f31701fbc9a44"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 14460
+  },
+  {
+   "id": "qemu-bbfb3b2b08b4",
+   "fix_commit": "bbfb3b2b08b46a211fde8ccf1f2fec96aeb38e69",
+   "expected_causes": [
+    "d7dfca0807a0f579d3ec985bf1220519420c4dfe"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "d7dfca0807a0f579d3ec985bf1220519420c4dfe",
+    "b3141c0625a18d35c45c175a20826271b3241d92",
+    "b82e7a2a1da5638c4c51fcf5a254b65762080b85"
+   ],
+   "blame_rank": 3,
+   "blame_top3": [
+    "b82e7a2a1da5638c4c51fcf5a254b65762080b85",
+    "b3141c0625a18d35c45c175a20826271b3241d92",
+    "d7dfca0807a0f579d3ec985bf1220519420c4dfe"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 14769
+  },
+  {
+   "id": "qemu-bd649f019f4d",
+   "fix_commit": "bd649f019f4d12cea6a658a4878030e0c759cb0e",
+   "expected_causes": [
+    "e263cd49c73c595af0917c83dc004234660e0c71"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 5,
+   "cause_top3": [
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d",
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "dd32b5ea7eeea367058ec8e0f9eb41de41a8d106"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 15345
+  },
+  {
+   "id": "qemu-c27a586b8bd8",
+   "fix_commit": "c27a586b8bd8b75ac5781d84e84657f94c2d7599",
+   "expected_causes": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "65f474bbae9a33b08707084efb95701e187f79e3",
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "907209e3111dd62a553a19319b422ff8aba5b9c0"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "65f474bbae9a33b08707084efb95701e187f79e3"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10835
+  },
+  {
+   "id": "qemu-c341f8ce205f",
+   "fix_commit": "c341f8ce205ff931e12df857fb69f4c87172bdbb",
+   "expected_causes": [
+    "9d5cd6587a70d613087a284763d44ff6fe798149"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "9d5cd6587a70d613087a284763d44ff6fe798149",
+    "f7077737531b40aa879d4644837aeda0f7fc6aa8",
+    "90ea967d149b2b3420f41ecbd0909be1f902bd2b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "9d5cd6587a70d613087a284763d44ff6fe798149"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 4183
+  },
+  {
+   "id": "qemu-c826f7d25c09",
+   "fix_commit": "c826f7d25c09e98b097f3789c4905dace8eccce9",
+   "expected_causes": [
+    "d175505bd68dc35150664a50f51eb9ec1eeee333"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "d175505bd68dc35150664a50f51eb9ec1eeee333",
+    "9d34e6d8a1a1db44d882cc307a0e6ebb7a406e28",
+    "f6061733a96314ccb732efe6c91357d66f8970af"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "d175505bd68dc35150664a50f51eb9ec1eeee333"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 6373
+  },
+  {
+   "id": "qemu-c8b6ce2fa6d6",
+   "fix_commit": "c8b6ce2fa6d65a65e8b535d6d9a94593a2927929",
+   "expected_causes": [
+    "d3c6369a96a8741523a617295306665773ca02e5"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "58ac482a66de09a7590f705e53fc6a3fb8a055e8",
+    "d3c6369a96a8741523a617295306665773ca02e5",
+    "fdf029762f50101a3d7927d8db1be015e00f441c"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "58ac482a66de09a7590f705e53fc6a3fb8a055e8",
+    "d3c6369a96a8741523a617295306665773ca02e5"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 38975
+  },
+  {
+   "id": "qemu-cbf617a4c4ce",
+   "fix_commit": "cbf617a4c4cebc0dea16565da5613315c4ddb980",
+   "expected_causes": [
+    "2f8f916b6d4482976bb5cf179f65aa2cfcd1aec9"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2f8f916b6d4482976bb5cf179f65aa2cfcd1aec9"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 1245
+  },
+  {
+   "id": "qemu-d033951e5633",
+   "fix_commit": "d033951e563397b3f6a7162e3de6bd90dcc770e9",
+   "expected_causes": [
+    "7b2e5c65f42fff7a418e2b8216e92f5e0a0c3e7e"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "93fec23d8cecebf0e6917044a0c1635df20e350d",
+    "05a58ce47167a95b554f9afc47f78f267c394c6e",
+    "7b2e5c65f42fff7a418e2b8216e92f5e0a0c3e7e"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10670
+  },
+  {
+   "id": "qemu-d7f20657e756",
+   "fix_commit": "d7f20657e756744fec8f84cd225a3b07cfb78526",
+   "expected_causes": [
+    "367071447ec5b0dabc5452384bbeb62371838112"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "367071447ec5b0dabc5452384bbeb62371838112",
+    "268c02424b0b8078c15acdf73edbdeeb0dd80808",
+    "c7dfbf322595ded4e70b626bf83158a9f3807c6a"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 9883
+  },
+  {
+   "id": "qemu-d95e10195aca",
+   "fix_commit": "d95e10195acaf9281efc6db2db64a50a90b233ba",
+   "expected_causes": [
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d",
+    "e263cd49c73c595af0917c83dc004234660e0c71",
+    "ffbd2dbd8e647b68406179697c06d2668438b789"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "02ef5fdc092bd495d6afd3c0212ff2e45931886d"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 9599
+  },
+  {
+   "id": "qemu-d9718fd3cfd3",
+   "fix_commit": "d9718fd3cfd3466ae96127af12e73faef30fac22",
+   "expected_causes": [
+    "b37eeb020123d16a2ba10b16b9923088f727b005"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 17,
+   "cause_top3": [
+    "f23ef34a5dec56103e1348a622a6adf7c87c821f",
+    "58560f2ae71b99d3032432a4a8457bb2cb21bce1",
+    "92e667f6fd5806a6a705a2a43e572bd9ec6819da"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "f23ef34a5dec56103e1348a622a6adf7c87c821f"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10713
+  },
+  {
+   "id": "qemu-de0a9f21b45d",
+   "fix_commit": "de0a9f21b45de2e07280ef38cb903ecc1a5aa01a",
+   "expected_causes": [
+    "e57dd20bb7062b398a7af7c6d109eda765b5aae2"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "e57dd20bb7062b398a7af7c6d109eda765b5aae2",
+    "9b773746908072bf0ec64aec12d02515ebcd717b",
+    "ba18fa2a8c9e1746f8229322be8e8893d9a3b192"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "7d37435bd5801bb49e1c4b550fedd1c5fe143131",
+    "e57dd20bb7062b398a7af7c6d109eda765b5aae2"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 11990
+  },
+  {
+   "id": "qemu-de8002534892",
+   "fix_commit": "de80025348925ba9f56070ce4ec0a5a0c512d450",
+   "expected_causes": [
+    "a181df93bb32847fad4de6d76360ea0006924b6c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "c29a65ed68535288551d2bf70ae32f3df371a57d",
+    "a181df93bb32847fad4de6d76360ea0006924b6c",
+    "30edcb4d4e7a265c2912ca6978b150c7c75b654f"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "c29a65ed68535288551d2bf70ae32f3df371a57d",
+    "a181df93bb32847fad4de6d76360ea0006924b6c",
+    "30edcb4d4e7a265c2912ca6978b150c7c75b654f"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 50899
+  },
+  {
+   "id": "qemu-e019b94a0bca",
+   "fix_commit": "e019b94a0bca322b312b3843dd1a8cd9c475a50e",
+   "expected_causes": [
+    "83d7ed5c570d4c1d5163951b3057cac2ae7da4ff",
+    "2e53b0b450246044efd27418c5d05ad6919deb87"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "83d7ed5c570d4c1d5163951b3057cac2ae7da4ff",
+    "2e53b0b450246044efd27418c5d05ad6919deb87",
+    "c1e244b6552efdff5612a33c6630aaf95964eaf5"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "2e53b0b450246044efd27418c5d05ad6919deb87",
+    "83d7ed5c570d4c1d5163951b3057cac2ae7da4ff"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 10976
+  },
+  {
+   "id": "qemu-e02728395177",
+   "fix_commit": "e02728395177647e91799b958ea1824884d6dc0f",
+   "expected_causes": [
+    "c9cf33075a4c8eb299e0ac3bb67ad96490499ced"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "dbaabb25f441264d9029dc53e84a156269ecd275",
+    "f910f1f9b0a3dafbc10a84f2b322f7bfc8d4d6a3",
+    "c9cf33075a4c8eb299e0ac3bb67ad96490499ced"
+   ],
+   "blame_rank": 5,
+   "blame_top3": [
+    "dbaabb25f441264d9029dc53e84a156269ecd275",
+    "1b2b12376c8a513a0c7b5e3b8ea702038d3d7db5",
+    "2539eade4f689eda7e9fe45486f18334bfbafaf0"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 47757
+  },
+  {
+   "id": "qemu-e4236a7e877b",
+   "fix_commit": "e4236a7e877be37a676680788dbce72a66eb4307",
+   "expected_causes": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4",
+    "0dacea92d26c31d453c58de2e99c178fee554166",
+    "65f474bbae9a33b08707084efb95701e187f79e3"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "eb700029c7836798046191d62d595363d92c84d4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 12268
+  },
+  {
+   "id": "qemu-e44648f035cc",
+   "fix_commit": "e44648f035cc7566c062bc39fefae5923c903eb8",
+   "expected_causes": [
+    "43579403a3d67d6aab5ceb682dedae8fde85703c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "9cfa7ab939f27ffca845ffb9a28c3fa1856c92e7",
+    "43579403a3d67d6aab5ceb682dedae8fde85703c",
+    "ee312992a323530ea2cda8680f3a34746c72db8f"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "9cfa7ab939f27ffca845ffb9a28c3fa1856c92e7"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 21803
+  },
+  {
+   "id": "qemu-e5be1f4f1dbf",
+   "fix_commit": "e5be1f4f1dbff19a9eda7468aa388f018598fd9c",
+   "expected_causes": [
+    "7bdc1acc249ba9cfe1659145d58a96ebc4dbf6e4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "ebf9a3630c911d0cfc9c20f7cafe9ba4f88cf583",
+    "46b12f461ca063e2cecc53d5805232f05336f02d",
+    "621ac47d3778b8e883affd04fe80e76e3c8b64e1"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "46b12f461ca063e2cecc53d5805232f05336f02d"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 6727
+  },
+  {
+   "id": "qemu-e777dac72518",
+   "fix_commit": "e777dac72518c20d8780e119fb5695c169e9bda4",
+   "expected_causes": [
+    "a8753c3466dcf5c08f51313a402eb09be5af7e30"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 22,
+   "cause_top3": [
+    "715c3f60efa9801a777a71cd06eaf8efa7eaa2a8",
+    "8e53abbc20d08ae3ec30c2054e1161314ad9501d",
+    "e3737b820b45e54b059656dc3f914f895ac7a88b"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "3dd8a6763bcc50dfc3de8da9279b741c0dea9fb1"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 11556
+  },
+  {
+   "id": "qemu-e91d320a5bbc",
+   "fix_commit": "e91d320a5bbce93b95d3b9ce3acff18977d05981",
+   "expected_causes": [
+    "e0998fe8910435f0e818e5c9ac58d4d2d9144a98",
+    "6e92c70c37547b6a247a206651dfcc583a57f484"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "4a957c2d43afc2ee7bf2aca7c5551ffbc49d7d73",
+    "c57aeb619e6314b7be0901354f567948b9d66233",
+    "5e3810a85855cce5a97985451e2acc9f6b769a01"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 5787
+  },
+  {
+   "id": "qemu-f2a3eb6bcf80",
+   "fix_commit": "f2a3eb6bcf80f0c02635be67177ed10547d16f30",
+   "expected_causes": [
+    "b8d7f1bc59276fec85e4d09f1567613a3e14d31e"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b8d7f1bc59276fec85e4d09f1567613a3e14d31e",
+    "33231e0e221543759b11a4a79b54b9a88d4b455e",
+    "82a13ff821a785357a0ce6ed4d51cc85bcc993e9"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "33231e0e221543759b11a4a79b54b9a88d4b455e",
+    "b8d7f1bc59276fec85e4d09f1567613a3e14d31e",
+    "82a13ff821a785357a0ce6ed4d51cc85bcc993e9"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 44678
+  },
+  {
+   "id": "qemu-f659157103de",
+   "fix_commit": "f659157103de6f335d83d3770e383a52818399cb",
+   "expected_causes": [
+    "7aee37b93a4f694cdd670807f30b8efd33d0c721"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "65a1c7c96a64cd69269c9ba854fa347dd0bbda0b",
+    "66ec3bba972b6d4433698397d25d039c230949dc",
+    "7aee37b93a4f694cdd670807f30b8efd33d0c721"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "65a1c7c96a64cd69269c9ba854fa347dd0bbda0b"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 8465
+  },
+  {
+   "id": "qemu-f9e0f4d949a0",
+   "fix_commit": "f9e0f4d949a0cec465e5f40ce8721b49b7850371",
+   "expected_causes": [
+    "2a8b36a4967db84b82ac248f60b981bcddb804b6"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 9,
+   "cause_top3": [
+    "4992210c844592663e8f3265cd4ff47c0bf03d6f",
+    "096434fea13acd19f4ead00cdf9babea8dc7e61e",
+    "329f16624499cf7ee7640a7addb2dc51c1e6f030"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "4992210c844592663e8f3265cd4ff47c0bf03d6f",
+    "6b1215d82f7cd8a0b562a02a1473aa6714759eed"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 22448
+  },
+  {
+   "id": "qemu-fb024800d6dd",
+   "fix_commit": "fb024800d6ddfbc1aea926fbbd43fed6b8676510",
+   "expected_causes": [
+    "1b80f1009dcaf19b4a82a63ab4e52833374e31cc"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "1b80f1009dcaf19b4a82a63ab4e52833374e31cc",
+    "af704c0e25264ba1cc4edb240aa86dc80ce45f25",
+    "ce4ce7f43da819473a51886a3c06c1694867020e"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "1b80f1009dcaf19b4a82a63ab4e52833374e31cc"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 6436
+  },
+  {
+   "id": "qemu-fe2cbdda07c2",
+   "fix_commit": "fe2cbdda07c20c3b55e91522113b10a5d70ac0b3",
+   "expected_causes": [
+    "5f4da8c0f3736b23744c27bf327d012480293b02"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "5f4da8c0f3736b23744c27bf327d012480293b02",
+    "9877860e7bd1e26ee70ab9bb5ebc34c92bf23bf5",
+    "ae261c86aaed62e7acddafab8262a2bf286d40b7"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 9769
+  },
+  {
+   "id": "qemu-fe8c3c714990",
+   "fix_commit": "fe8c3c714990779540660acc403a7ca03f988fce",
+   "expected_causes": [
+    "d34cab9f49bc3ad83a2a968fc2d2719179db2c15"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 12,
+   "cause_top3": [
+    "fe740c431666e2e34db199eef20d8a678f6a4a5f",
+    "c64a59552e44fbae22a565eec3632df59e79d57c",
+    "6832deb8ff0807e0b46a8a67f5d2abfa36ca3b47"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "7267c0947d7e8ae5dff7bafd932c3bc285f43e5c"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 10957
+  }
+ ]
+}

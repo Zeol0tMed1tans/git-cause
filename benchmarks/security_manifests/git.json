@@ -1,0 +1,412 @@
+[
+  {
+    "id": "git-2821a240d72d",
+    "fix_commit": "2821a240d72d1238c61e505f411381e993ad8520",
+    "expected_causes": [
+      "0f974e2124e5220674eee079988b87e23f5e2de1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "sequencer: clear saved HEAD OID when picking onto an unborn branch",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-52890fcfd41d",
+    "fix_commit": "52890fcfd41dc90c513ea375c146a54ff5f9d277",
+    "expected_causes": [
+      "ae3f36dea16e51041c56ba9ed6b38380c8421816"
+    ],
+    "category": "introduced_by_sha",
+    "description": "blame: ignore revs in .git-blame-ignore-revs by default",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-0ad7b239b236",
+    "fix_commit": "0ad7b239b236282c631cf0541578078c8c422742",
+    "expected_causes": [
+      "cd846bacc7dce3e71137e320adb01f5923353800"
+    ],
+    "category": "introduced_by_sha",
+    "description": "pack-objects: ensure tree/tag closure with '--stdin-packs=follow'",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-c88341b7e1a5",
+    "fix_commit": "c88341b7e1a5ca3c384c2a3aeb62b72fffbd8c00",
+    "expected_causes": [
+      "86d174b7246b634ddb991d67e1ee4575fcc8d1e4"
+    ],
+    "category": "introduced_by_sha",
+    "description": "test-read-midx: check midx_fill_entry() result",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-237edbc58d77",
+    "fix_commit": "237edbc58d77729588ed657ffe5d0f6908268e59",
+    "expected_causes": [
+      "adf45165e65beb4bc5c291b8debfcc3ed967aeb8"
+    ],
+    "category": "introduced_by_sha",
+    "description": "oss-fuzz: handle reftable iterator initialization failures",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-c3a6be233371",
+    "fix_commit": "c3a6be23337192248d7bd694992030433fd17441",
+    "expected_causes": [
+      "19419821bac508c5f40e1df45ca0b132b37d006b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "midx: validate incremental MIDX pack IDs",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-506a21b3123c",
+    "fix_commit": "506a21b3123cfd7d78ec520e431c68393e254812",
+    "expected_causes": [
+      "d70eb7f3600db5fabb538ce35b186db68854b2a8"
+    ],
+    "category": "introduced_by_sha",
+    "description": "wrapper: guard writev_in_full() against signed overflow",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-9f75e7a150ed",
+    "fix_commit": "9f75e7a150edfe931391047bf84c697b4b15c4c4",
+    "expected_causes": [
+      "08bb69d70f55cb6b44cdc6aefa7bc1d9cf4eb3f3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "prio-queue: fold lazy_queue into prio_queue for automatic get+put fusion",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-985b38ca6cdb",
+    "fix_commit": "985b38ca6cdbd04432a7072c790f8ddf9dcc717c",
+    "expected_causes": [
+      "8959555cee7ec045958f9b6dd62e541affb7e7d9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "safe.bareRepository: default to \"explicit\" with WITH_BREAKING_CHANGES",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-5dbc8c136722",
+    "fix_commit": "5dbc8c1367226cae6acaa1626d31f01bd186a28c",
+    "expected_causes": [
+      "4dbe66464b4fd695c5989cc272fa0edd6475037c",
+      "40a18fc77ca3ba1b018f0fbdcbdf4a6d237aadf3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "http: attempt Negotiate auth in http.emptyAuth=auto mode",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-85333aa1af6e",
+    "fix_commit": "85333aa1af6ebd609bf564a0ecae0b17c6388546",
+    "expected_causes": [
+      "7673ecd2dcdcf0aae01cccdb5c25f9b96160a8c0"
+    ],
+    "category": "introduced_by_sha",
+    "description": "test-tool: fix leak in delete-gpgsig command",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-98f8854c9483",
+    "fix_commit": "98f8854c948340e77532a3fe6978c005cf8f05e3",
+    "expected_causes": [
+      "ab791dd1383536405b8c68ffcf84246b3b0a9812"
+    ],
+    "category": "introduced_by_sha",
+    "description": "index-pack: allow revisiting REF_DELTA chains",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-0ffb5a6bf1b0",
+    "fix_commit": "0ffb5a6bf1b0fd9ce0c0b1fd9ce9fd30b89a2563",
+    "expected_causes": [
+      "f4aa8c8bb11dae6e769cd930565173808cbb69c8"
+    ],
+    "category": "introduced_by_sha",
+    "description": "Allow cloning from repositories owned by another user",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-98e40155936e",
+    "fix_commit": "98e40155936e32a1d827f510f4d8c37f0eb3aef1",
+    "expected_causes": [
+      "7f795a17154a2aeb80a7f52bfdaeef14fe298d68"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtin/difftool: intialize some hashmap variables",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-63aca3f7f14e",
+    "fix_commit": "63aca3f7f14e01cabccf2165b941205a8a9a01dc",
+    "expected_causes": [
+      "b1b8dfde6929ec9463eca0a858c4adb9786d7c93"
+    ],
+    "category": "regression_from_sha",
+    "description": "dumb-http: store downloaded pack idx as tempfile",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-c009bc898baf",
+    "fix_commit": "c009bc898bafadea8add49198cd30c40666b5f33",
+    "expected_causes": [
+      "399b198489a041e2842fb4b257bea5adb02d28d1"
+    ],
+    "category": "introduced_by_sha",
+    "description": "config.c: don't assign to \"cf_global\" directly",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-3ef1494685de",
+    "fix_commit": "3ef1494685dea925d4e98ed06d9ea3fb5b3ecb89",
+    "expected_causes": [
+      "17635fc900674037bcaa9ca0fadcc5c23d6162e9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "mailinfo -b: fix an out of bounds access",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-7ead46810b50",
+    "fix_commit": "7ead46810b507828c1481eaea6d64b9ed635b8b7",
+    "expected_causes": [
+      "c08830de41f15a8ee85cf7926266e1db732ec773"
+    ],
+    "category": "introduced_by_sha",
+    "description": "builtin/mv.c: fix possible segfault in add_slash()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-d51e1dff980b",
+    "fix_commit": "d51e1dff980b9fc87002436b6ab36120a39816b1",
+    "expected_causes": [
+      "3b0bf2704980b1ed6018622bdf5377ec22289688"
+    ],
+    "category": "introduced_by_sha",
+    "description": "setup: fix some formatting",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2022-24765"
+    ]
+  },
+  {
+    "id": "git-f40a69345085",
+    "fix_commit": "f40a693450853fda1b121d7d8c082271c54d03fb",
+    "expected_causes": [
+      "a310d4349467d78266f38d29e500c77b96ee5bef"
+    ],
+    "category": "introduced_by_sha",
+    "description": "test-tool delta: fix a memory leak",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-34e691288d4e",
+    "fix_commit": "34e691288d4e465fa457f6519ddbdc0f062a0619",
+    "expected_causes": [
+      "fa099d23227f88b5a1cd79c646551130d9b36e6d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "test-tool ref-store: fix a memory leak",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-ece3974ba601",
+    "fix_commit": "ece3974ba6018416ad4184c540f85d9db9b060b5",
+    "expected_causes": [
+      "44c175c7a46b3a0446e046bdaa566adb9e57d89d"
+    ],
+    "category": "introduced_by_sha",
+    "description": "pull: fix a \"struct oid_array\" memory leak",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-4627c67fa68d",
+    "fix_commit": "4627c67fa68d5669be511962a6437a11c0db3c99",
+    "expected_causes": [
+      "3b6a8db3b03adb118bfafb90bbc710068dbd6d14"
+    ],
+    "category": "regression_from_sha",
+    "description": "object-file: fix a unpack_loose_header() regression in 3b6a8db3b03",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-4369e3a1a398",
+    "fix_commit": "4369e3a1a39895ab51c2bef2985255ad05957a20",
+    "expected_causes": [
+      "a8cc594333848713b8e772cccf8159196ea85ede"
+    ],
+    "category": "regression_from_sha",
+    "description": "hooks: fix \"invoked hook\" regression in a8cc5943338",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-77e56d55ba6e",
+    "fix_commit": "77e56d55ba6eee1c6efe08d4872e5001ed8e563a",
+    "expected_causes": [
+      "a18d66cefb9e5ee4fd49be1d60e90523cd89ca0f"
+    ],
+    "category": "regression_from_sha",
+    "description": "diff.c: fix a double-free regression in a18d66cefb",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-9f6e63b966e9",
+    "fix_commit": "9f6e63b966e9876ca6f990819fabafc473a3c9b0",
+    "expected_causes": [
+      "bc40ce4de612942e9a6a755f7432806ee095bd82"
+    ],
+    "category": "introduced_by_sha",
+    "description": "merge: don't run post-hook logic on --no-verify",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-eec7f53b3150",
+    "fix_commit": "eec7f53b3150dcc54ea0f4441587724be65c105d",
+    "expected_causes": [
+      "74d156f4a1b1d563b422127ee347eaa348973a0c"
+    ],
+    "category": "introduced_by_sha",
+    "description": "diff --color-moved: stop clearing potential moved blocks",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-465028e0e255",
+    "fix_commit": "465028e0e25518bfff8b83057775cb6b2df2aade",
+    "expected_causes": [
+      "1c7b76be7d620bbaf2e6b8417f04012326bbb9df"
+    ],
+    "category": "introduced_by_sha",
+    "description": "merge: add missing strbuf_release()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-2ca245f8be56",
+    "fix_commit": "2ca245f8be56e3269d02076b658e825b91236e5d",
+    "expected_causes": [
+      "c38138cd78f284b261a02323e8f18a1dee87c7fa"
+    ],
+    "category": "introduced_by_sha",
+    "description": "csum-file.h: increase hashfile buffer size",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-9c2c0a82560a",
+    "fix_commit": "9c2c0a82560a49b6b491a88cbaeaaf30378ec6bb",
+    "expected_causes": [
+      "3258c66332abaf6e3e8fd81cab07ae804760cd08"
+    ],
+    "category": "introduced_by_sha",
+    "description": "commit-graph: compute generations separately",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-505a27659638",
+    "fix_commit": "505a27659638614157a36b218fdaf25fe9fed0ce",
+    "expected_causes": [
+      "a62387b3fc9f5aeeb04a2db278121d33a9caafa7"
+    ],
+    "category": "introduced_by_sha",
+    "description": "submodules: fix of regression on fetching of non-init subsub-repo",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-1b7ac4e6d4d4",
+    "fix_commit": "1b7ac4e6d4d490b224f5206af7418ed74e490608",
+    "expected_causes": [
+      "a62387b3fc9f5aeeb04a2db278121d33a9caafa7"
+    ],
+    "category": "introduced_by_sha",
+    "description": "submodules: fix of regression on fetching of non-init subsub-repo",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-002933f3fe2b",
+    "fix_commit": "002933f3fe2b016022ebbbbb359f6aeba58309a4",
+    "expected_causes": [
+      "12da1d1f6ffcd546a892a33302bb34fd37169022"
+    ],
+    "category": "introduced_by_sha",
+    "description": "line-log: try to use generation number-based topo-ordering",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-f06ab027efd2",
+    "fix_commit": "f06ab027efd2cff4c4319354f1ad7d5f09e853a1",
+    "expected_causes": [
+      "7c0fe330d5f3d2fc7aac57a19c7580ea2543c799"
+    ],
+    "category": "regression_from_sha",
+    "description": "rev-list: allow cached objects in existence check",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-715d0c50e1ba",
+    "fix_commit": "715d0c50e1ba479290d9fcb34119d8f9a09bfed3",
+    "expected_causes": [
+      "fff42755efc7585378ca562e54828532922371be"
+    ],
+    "category": "introduced_by_sha",
+    "description": "traverse_bitmap_commit_list(): don't free result",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-1b8132d99d80",
+    "fix_commit": "1b8132d99d80ca98218c2685bbe5ba016a0a42f8",
+    "expected_causes": [
+      "473166b99078a2724b4fcda11a6a5327b9af60da"
+    ],
+    "category": "introduced_by_sha",
+    "description": "i18n: config: unfold error messages marked for translation",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "git-6680a0874f86",
+    "fix_commit": "6680a0874f86600cc8b4b5327384934d83d752a8",
+    "expected_causes": [
+      "be58e70dbadf3cb3f4aa5829d513d886ae8bc460"
+    ],
+    "category": "introduced_by_sha",
+    "description": "drop odd return value semantics from userdiff_config",
+    "security_label": "security_keyword",
+    "cves": []
+  }
+]

@@ -1,0 +1,925 @@
+[
+  {
+    "id": "qemu-e5be1f4f1dbf",
+    "fix_commit": "e5be1f4f1dbff19a9eda7468aa388f018598fd9c",
+    "expected_causes": [
+      "7bdc1acc249ba9cfe1659145d58a96ebc4dbf6e4"
+    ],
+    "category": "fixes_trailer",
+    "description": "linux-user: reject a zero length after page rounding in mprotect",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-8bd04290e0fd",
+    "fix_commit": "8bd04290e0fd58dc8b59b51589fa8264172b9c82",
+    "expected_causes": [
+      "28cca59c469b16f1352e784b566fd36ace2be4b4"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/intc/arm_gicv3: Don't let NS Group 1 NMI override higher-priority Secure interrupts",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-392df8488a9f",
+    "fix_commit": "392df8488a9f2d4764657501522313783f538ed5",
+    "expected_causes": [
+      "527d296f5d236cd68de496d0cf1260fe3fe98ab5"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/intc/arm_gic: Pass physical CPU id in gic_do_hyp_write()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-ac332a3c25cf",
+    "fix_commit": "ac332a3c25cfccf858577f7b5a1d13e6a2b48265",
+    "expected_causes": [
+      "3e33af2cb306311d6fa4372c6d27489c165c1bd4"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/uefi: Fix double-free in build_trust_list_authvar() (CVE-2026-149289)",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-149289"
+    ]
+  },
+  {
+    "id": "qemu-87d784f6b449",
+    "fix_commit": "87d784f6b449c870225ded7426f746894130b978",
+    "expected_causes": [
+      "99a8b5a0dda91e3cdabbf3fec47a504197af63c7"
+    ],
+    "category": "fixes_trailer",
+    "description": "io: fix busy-wait when uncorking",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-141376"
+    ]
+  },
+  {
+    "id": "qemu-29daa8a45eb7",
+    "fix_commit": "29daa8a45eb78caa237ccce6d1cea2bae8278aa6",
+    "expected_causes": [
+      "be71ba48d5c632bbfceb95d19b6a6c26c6b760c0"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/block/pflash_cfi02: register VM change state handler once",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4c3e4cd88527",
+    "fix_commit": "4c3e4cd88527f865718b2e74df619728f72e675b",
+    "expected_causes": [
+      "cf472f48d57a533cc46ee651159abcbe0b362df0"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/nvram/spapr_nvram: register VM change state handler once",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-93e8960718e5",
+    "fix_commit": "93e8960718e5aef36a1146831c673d428fa87367",
+    "expected_causes": [
+      "eb064db94ccd62f054019f41fb8be3f268463a13"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/misc/mac_via: register VM change state handler once",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-d9718fd3cfd3",
+    "fix_commit": "d9718fd3cfd3466ae96127af12e73faef30fac22",
+    "expected_causes": [
+      "b37eeb020123d16a2ba10b16b9923088f727b005"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/9pfs/xen-9p-backend: Validate frontend-supplied connect parameters",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-2d52226f8029",
+    "fix_commit": "2d52226f8029ec725747ef453895fbfd01c78099",
+    "expected_causes": [
+      "40a2389207fb1a7ee179a9eba1b2fe9a5584bbc3"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/9pfs/xen-9p-backend: Use validated snapshot for request iovecs",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-123072"
+    ]
+  },
+  {
+    "id": "qemu-de0a9f21b45d",
+    "fix_commit": "de0a9f21b45de2e07280ef38cb903ecc1a5aa01a",
+    "expected_causes": [
+      "e57dd20bb7062b398a7af7c6d109eda765b5aae2"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/char/xen_console: Fix buffer trim when size exceeds twice the limit",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-123071"
+    ]
+  },
+  {
+    "id": "qemu-20233b744d3b",
+    "fix_commit": "20233b744d3bc6552252096ba19af12c61cece07",
+    "expected_causes": [
+      "507cb64d6e66d672bfddb275fe746241e0ed8db2"
+    ],
+    "category": "fixes_trailer",
+    "description": "i386/xen: Don't inject event on invalid port in qmp_xen_event_inject()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-41f4a4554a6e",
+    "fix_commit": "41f4a4554a6e2a28723e743dff5a50d0861a0ccd",
+    "expected_causes": [
+      "799c23548f0d1a7a49b8c5bbc6b9b86e736296c0"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/i386/kvm/xen_evtchn: Validate PIRQ numbers in physdev operations",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-123070"
+    ]
+  },
+  {
+    "id": "qemu-2541bb7d28f0",
+    "fix_commit": "2541bb7d28f045a481c92655e35e2992e93f56f0",
+    "expected_causes": [
+      "f3341e7b91548c38d484285307c23b8f9ce73307"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/xen: Fix partial request header handling in emulated XenStore",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-61403"
+    ]
+  },
+  {
+    "id": "qemu-363d7b282815",
+    "fix_commit": "363d7b2828155f8ae6a9be441452ef17c047cba0",
+    "expected_causes": [
+      "cc3cf42e618a489333ffc18ab020587dc3fac969"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/uefi: accept a PK enrolled in setup mode",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-7dcf2a795503",
+    "fix_commit": "7dcf2a795503c3f4a5221a3bfe52164ab3d2dc47",
+    "expected_causes": [
+      "284a7ee2e290e0c9b8cd3ea6164d92386933054f"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/block/pflash_cfi01: Reject out-of-range blk_offset on load",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-fe8c3c714990",
+    "fix_commit": "fe8c3c714990779540660acc403a7ca03f988fce",
+    "expected_causes": [
+      "d34cab9f49bc3ad83a2a968fc2d2719179db2c15"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/display/vmware_vga: Zero-initialize scratch space",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-f2a3eb6bcf80",
+    "fix_commit": "f2a3eb6bcf80f0c02635be67177ed10547d16f30",
+    "expected_causes": [
+      "b8d7f1bc59276fec85e4d09f1567613a3e14d31e"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/ide/atapi: fix abort on CD-ROM reads past LBA 2^31",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2020-29443"
+    ]
+  },
+  {
+    "id": "qemu-bbfb3b2b08b4",
+    "fix_commit": "bbfb3b2b08b46a211fde8ccf1f2fec96aeb38e69",
+    "expected_causes": [
+      "d7dfca0807a0f579d3ec985bf1220519420c4dfe"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/sd/sdhci: Report Auto CMD12 response timeout in error status",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4bcf8c5b6ec0",
+    "fix_commit": "4bcf8c5b6ec00433e6475f72a209caebffae9caf",
+    "expected_causes": [
+      "1585ab9f1baf6f0b471483455a74ea7abe9add0f"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/sd/sdcard: Fill SPI R1 response for rejected commands",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4ffa12178cfb",
+    "fix_commit": "4ffa12178cfb6122f86a628ad0031afce8af2f68",
+    "expected_causes": [
+      "3ada003aee2004d24f23b9cd6f4eda87d9601ddb"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/net/rtl8139: Limit DMA transfers to plain memory",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-128868"
+    ]
+  },
+  {
+    "id": "qemu-811ec415a63c",
+    "fix_commit": "811ec415a63c89a88f4ae5c6d24d2128df66abd8",
+    "expected_causes": [
+      "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/checksum: Correct handling of checksums when IP options present",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-434b0d52dc8c",
+    "fix_commit": "434b0d52dc8c8515f3129aa1bf1b5b3d8cb8184c",
+    "expected_causes": [
+      "50dbce6538d10c8ec9c346fdc0ff76906ae48ebe"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/checksum.c: Correct handling of IP header length",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-127233"
+    ]
+  },
+  {
+    "id": "qemu-63c965369686",
+    "fix_commit": "63c9653696862f55646fa7a88833857cabb6a07d",
+    "expected_causes": [
+      "1a9290ade33a8993ec0ceca8da36e504ec356ed0"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/nvme: fix zone descriptor extension allocation overflow",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-2bf4854e7924",
+    "fix_commit": "2bf4854e7924883223fccfa139dbc87427c7f758",
+    "expected_causes": [
+      "9e518226f431454ce2d4d01051593b32515b3b55"
+    ],
+    "category": "fixes_trailer",
+    "description": "linux-user: copy nanosleep's remaining time on EINTR",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-470888ffb022",
+    "fix_commit": "470888ffb0220911a0ab58f9ffd41d95f36e4a22",
+    "expected_causes": [
+      "f140e3000371e67ff4e00df3213e2d576d9c91be"
+    ],
+    "category": "fixes_trailer",
+    "description": "nbd/client: Don't leak uninitialized memory on malicious server",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2022-0485",
+      "CVE-2026-126657"
+    ]
+  },
+  {
+    "id": "qemu-8a91c8327cc8",
+    "fix_commit": "8a91c8327cc8ffe0291af8f7d2970b7e2d6239ed",
+    "expected_causes": [
+      "8ca8a17c9a16eb3b2fedb3c74687c429e9cfc6aa"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/scsi: validate IU buffer bounds in vscsi_preprocess_desc()",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-132127"
+    ]
+  },
+  {
+    "id": "qemu-e02728395177",
+    "fix_commit": "e02728395177647e91799b958ea1824884d6dc0f",
+    "expected_causes": [
+      "c9cf33075a4c8eb299e0ac3bb67ad96490499ced"
+    ],
+    "category": "fixes_trailer",
+    "description": "intel_iommu: Keep PASID cache consistent with PT fast path",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-e777dac72518",
+    "fix_commit": "e777dac72518c20d8780e119fb5695c169e9bda4",
+    "expected_causes": [
+      "a8753c3466dcf5c08f51313a402eb09be5af7e30"
+    ],
+    "category": "fixes_trailer",
+    "description": "block/bochs: validate bitmap size and compute extent_blocks after validation",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-0b9935a84717",
+    "fix_commit": "0b9935a847175c29ea794bbf42a79230fbf4031b",
+    "expected_causes": [
+      "d522aef88d42a05e46290c97602936a7f6d307e3"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/nvme: verify source and destination lba size for copy",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-e019b94a0bca",
+    "fix_commit": "e019b94a0bca322b312b3843dd1a8cd9c475a50e",
+    "expected_causes": [
+      "83d7ed5c570d4c1d5163951b3057cac2ae7da4ff",
+      "2e53b0b450246044efd27418c5d05ad6919deb87"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/nvme: prevent cq_pending underflow",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-e4236a7e877b",
+    "fix_commit": "e4236a7e877be37a676680788dbce72a66eb4307",
+    "expected_causes": [
+      "eb700029c7836798046191d62d595363d92c84d4"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/net/net_rx_pkt: Check for overflow in _net_rx_pkt_calc_l4_csum()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-d95e10195aca",
+    "fix_commit": "d95e10195acaf9281efc6db2db64a50a90b233ba",
+    "expected_causes": [
+      "02ef5fdc092bd495d6afd3c0212ff2e45931886d"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/net/net_tx_pkt: Sanity check virt hdr len in net_tx_tcp_fragment_init",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-bd649f019f4d",
+    "fix_commit": "bd649f019f4d12cea6a658a4878030e0c759cb0e",
+    "expected_causes": [
+      "e263cd49c73c595af0917c83dc004234660e0c71"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/net/net_tx_pkt: Sanity check GSO headers in net_tx_pkt_build_vheader()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-2dd4094cfb25",
+    "fix_commit": "2dd4094cfb255b17839a28990eb9145b9b4fe8ae",
+    "expected_causes": [
+      "eb700029c7836798046191d62d595363d92c84d4"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/eth.c: Tighten size checks in eth_get_l3_proto()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-b5e0b450fc9a",
+    "fix_commit": "b5e0b450fc9abe70bc926c39d9d4bcb726002af4",
+    "expected_causes": [
+      "eb700029c7836798046191d62d595363d92c84d4"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/eth.c: Harden _eth_tcp_has_data() against short lengths",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4828fff27b5b",
+    "fix_commit": "4828fff27b5b895791f9e258a92f31701fbc9a44",
+    "expected_causes": [
+      "eb700029c7836798046191d62d595363d92c84d4",
+      "75020a7021513ad4cbad2aa5f6de5d390016f099"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/eth.c: In eth_parse_ipv6_hdr(), fix check of input size",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-c27a586b8bd8",
+    "fix_commit": "c27a586b8bd8b75ac5781d84e84657f94c2d7599",
+    "expected_causes": [
+      "eb700029c7836798046191d62d595363d92c84d4"
+    ],
+    "category": "fixes_trailer",
+    "description": "net/eth.c: In eth_get_protocols(), don't report TCP data offset off end of packet",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-7149c66149a5",
+    "fix_commit": "7149c66149a51495aaa7b6c1487cc564030ec622",
+    "expected_causes": [
+      "907209e3111dd62a553a19319b422ff8aba5b9c0"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/net/net_rx_pkt: Handle bogus l4hdr_off when validating SCTP checksum",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-a378b4701c73",
+    "fix_commit": "a378b4701c73abfe124212b3de2084ffec471895",
+    "expected_causes": [
+      "a0562ada75ed4b7544f97a3dea14fbb67a819a29"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/intc/arm_gicv5: Use correct type for value in lpi_cache_get_hppi()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-325b8b75d508",
+    "fix_commit": "325b8b75d508468f3d443673017acb0eba08e844",
+    "expected_causes": [
+      "e7b1948d510d2e8805db8efaf704bd82d3966963"
+    ],
+    "category": "fixes_trailer",
+    "description": "nbd/server: Reject rather than assert on non-compliant NBD_OPT_SET_META_CONTEXT",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-125683"
+    ]
+  },
+  {
+    "id": "qemu-3ec7bb19359c",
+    "fix_commit": "3ec7bb19359c9368ac3e1556ffb156ab5f915ea3",
+    "expected_causes": [
+      "2dcbb11b399ada51f734229b612e4f561a2aae0a"
+    ],
+    "category": "fixes_trailer",
+    "description": "nbd/server: Reject rather than assert on non-compliant BLOCK_STATUS",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-124559"
+    ]
+  },
+  {
+    "id": "qemu-3fe45543bf42",
+    "fix_commit": "3fe45543bf42ae60be1fb20e7f0b5dba6210e810",
+    "expected_causes": [
+      "42a2890a76f4783cd1c212f27856edcf2b5e8a75"
+    ],
+    "category": "fixes_trailer",
+    "description": "qcow2: fix snapshot data corruption with discard-no-unref=on",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-09153b7e5f8f",
+    "fix_commit": "09153b7e5f8f90bda4c8d6a2ac39bedc9c6ba373",
+    "expected_causes": [
+      "b3976d3c8b895e8929d133b80ef5e373b60cf357"
+    ],
+    "category": "fixes_trailer",
+    "description": "block/vmdk: Reject a zero cluster_sectors parameter",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-53c06d5239b4",
+    "fix_commit": "53c06d5239b4a4cc21686710bce478207dfbaa6e",
+    "expected_causes": [
+      "2b2c8c5dec6ba0834a70ac1533272ff244a0abe1"
+    ],
+    "category": "fixes_trailer",
+    "description": "block/vmdk: Use larger types for byte counts in vmdk_read_extent()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-fe2cbdda07c2",
+    "fix_commit": "fe2cbdda07c20c3b55e91522113b10a5d70ac0b3",
+    "expected_causes": [
+      "5f4da8c0f3736b23744c27bf327d012480293b02"
+    ],
+    "category": "fixes_trailer",
+    "description": "block/vmdk: Avoid reading off the end of descriptor memory",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-94289e796000",
+    "fix_commit": "94289e7960008ceedd16ba366ddca986df739936",
+    "expected_causes": [
+      "e3b12d0c55e48603d56c9bef71d3487459efde55"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost: only use config notifier when exists/initialized",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-c8b6ce2fa6d6",
+    "fix_commit": "c8b6ce2fa6d65a65e8b535d6d9a94593a2927929",
+    "expected_causes": [
+      "d3c6369a96a8741523a617295306665773ca02e5"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/dma/xlnx_dpdma: Don't allow DMA off end of host buffers",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-1b70cdf9387e",
+    "fix_commit": "1b70cdf9387e09dbd246f8cff4991e9cab1fdeff",
+    "expected_causes": [
+      "429442e52d94f890fa194a151e8cd649b04e9e63"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/s390x/ipl: fix short SCSI loadparm buffer over-read",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-2a2fc7ea6c72",
+    "fix_commit": "2a2fc7ea6c72b0f07d6e58493b05296de85dee57",
+    "expected_causes": [
+      "298800cae72eb2a549374189e87615b2b0b79262"
+    ],
+    "category": "fixes_trailer",
+    "description": "qed: fix incorrect denominator in qed_bytes_to_clusters() (CVE-2026-118594)",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-118594"
+    ]
+  },
+  {
+    "id": "qemu-3992091713eb",
+    "fix_commit": "3992091713eb51a4a1cf0a592a30ae9e856c6b55",
+    "expected_causes": [
+      "ebf7a5d294a336c7701018884587646d89030073"
+    ],
+    "category": "fixes_trailer",
+    "description": "accel/tcg: Do not flush and retry in place in tb_gen_code",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-f9e0f4d949a0",
+    "fix_commit": "f9e0f4d949a0cec465e5f40ce8721b49b7850371",
+    "expected_causes": [
+      "2a8b36a4967db84b82ac248f60b981bcddb804b6"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/ufs: Check the PRDT size against the transfer length of the CDB",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-e91d320a5bbc",
+    "fix_commit": "e91d320a5bbce93b95d3b9ce3acff18977d05981",
+    "expected_causes": [
+      "e0998fe8910435f0e818e5c9ac58d4d2d9144a98",
+      "6e92c70c37547b6a247a206651dfcc583a57f484"
+    ],
+    "category": "fixes_trailer",
+    "description": "s390x/pci: Free FMB timer on zPCI device unplug",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4905143ef8d2",
+    "fix_commit": "4905143ef8d29886c64daa8b78094c4f8d5aa9cc",
+    "expected_causes": [
+      "34e65944c0351fabcd82aa8c85018980c7e87bff"
+    ],
+    "category": "fixes_trailer",
+    "description": "pcie_aer: fix pci_set_long overflow into PCI_EXP_LNKCAP",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-7ad318fe0144",
+    "fix_commit": "7ad318fe014443e8894f1e78b545a09885d2807a",
+    "expected_causes": [
+      "07536ddda73a07bba6da8087fed5dd5a02320b11"
+    ],
+    "category": "fixes_trailer",
+    "description": "virtio-qmp: Fix out-of-bounds vqs index in vhost queue status",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-7cdfef952196",
+    "fix_commit": "7cdfef952196ee2bce9b408a3be15af500067c6c",
+    "expected_causes": [
+      "160947666276c5b7f6bca4d746bcac2966635d79"
+    ],
+    "category": "fixes_trailer",
+    "description": "vhost-user: remove shared object entries during cleanup",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-de8002534892",
+    "fix_commit": "de80025348925ba9f56070ce4ec0a5a0c512d450",
+    "expected_causes": [
+      "a181df93bb32847fad4de6d76360ea0006924b6c"
+    ],
+    "category": "fixes_trailer",
+    "description": "migration/cpr: forbid saving duplicate CprFds into hash table",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-d033951e5633",
+    "fix_commit": "d033951e563397b3f6a7162e3de6bd90dcc770e9",
+    "expected_causes": [
+      "7b2e5c65f42fff7a418e2b8216e92f5e0a0c3e7e"
+    ],
+    "category": "fixes_trailer",
+    "description": "libvhost-user: protect against OOB memory table access",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-c341f8ce205f",
+    "fix_commit": "c341f8ce205ff931e12df857fb69f4c87172bdbb",
+    "expected_causes": [
+      "9d5cd6587a70d613087a284763d44ff6fe798149"
+    ],
+    "category": "fixes_trailer",
+    "description": "linux-user/loongarch64: In extframe_alloc, align before subtracting sctx_info size",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-0f0fea61b300",
+    "fix_commit": "0f0fea61b30098ebbaa0d91187c1627690edaefc",
+    "expected_causes": [
+      "970657e490c05b0d2dd8ffbd68466d22685083d1",
+      "761eb76a3bc7493e2425f3ea659b018b099a409b",
+      "82f472fa380a865e357b51d1644569949d9f0276"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/intc: Acess LoongArch irqchip data with align method",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-6ab4cd2f13de",
+    "fix_commit": "6ab4cd2f13debf7682106ff1d9917478814dda10",
+    "expected_causes": [
+      "90c1a74271ce4667d16eeca575dfa78a6c7d465c"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-mtp: Fix heap OOB read in usb_mtp_write_metadata()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-a86338565cea",
+    "fix_commit": "a86338565ceaede2fd7d90a8e0376131a20f0655",
+    "expected_causes": [
+      "95efb20c714800de7eaf991f19dab6e7a29d5364"
+    ],
+    "category": "fixes_trailer",
+    "description": "usb-host: delete bottom halves during unrealize",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-59cb51091013",
+    "fix_commit": "59cb5109101330fdc4588cbd5a081deeed0cd493",
+    "expected_causes": [
+      "2b2325ff6491224a42e1fec99b1c39fbc521c95c"
+    ],
+    "category": "fixes_trailer",
+    "description": "usb-host: free request on libusb submit failure",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-66a7181eedab",
+    "fix_commit": "66a7181eedab350a3a4a33fd7e63c32a56c25424",
+    "expected_causes": [
+      "915b47078d6b4cffde209aab81ab56f73e4a2632"
+    ],
+    "category": "fixes_trailer",
+    "description": "igvm/sev: forward the IGVM guest policy to the platform before launch",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-1ce27ff81adc",
+    "fix_commit": "1ce27ff81adc64288846a98310236fc86d2f7a58",
+    "expected_causes": [
+      "9bad2a6b9d0aeb2dcf91a07652cc63bbb6e73141"
+    ],
+    "category": "fixes_trailer",
+    "description": "pr-manager-helper: fix sense buffer overflow",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-f659157103de",
+    "fix_commit": "f659157103de6f335d83d3770e383a52818399cb",
+    "expected_causes": [
+      "7aee37b93a4f694cdd670807f30b8efd33d0c721"
+    ],
+    "category": "fixes_trailer",
+    "description": "dmg: avoid out-of-bounds memory load in dmg_read_mish_block()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-919711cab297",
+    "fix_commit": "919711cab29776f12209b375a4db251007c6d96e",
+    "expected_causes": [
+      "4c193bb129dae164ce19c1197c76b59c62b405aa"
+    ],
+    "category": "fixes_trailer",
+    "description": "chardev/char: fix use-after-free on mux creation failure",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-2fba8b2298bf",
+    "fix_commit": "2fba8b2298bf989d908a0f0e35db57c4eed92140",
+    "expected_causes": [
+      "bf51f62869f4f7623e66b8e2b9f138687575330d"
+    ],
+    "category": "fixes_trailer",
+    "description": "chardev/char-ringbuf: reject zero size with is_power_of_2",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-e44648f035cc",
+    "fix_commit": "e44648f035cc7566c062bc39fefae5923c903eb8",
+    "expected_causes": [
+      "43579403a3d67d6aab5ceb682dedae8fde85703c"
+    ],
+    "category": "fixes_trailer",
+    "description": "ui/input: fix integer overflow in qemu_input_scale_axis",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-1d01d5883b47",
+    "fix_commit": "1d01d5883b474bba9024cfb9afe12014ca6393fe",
+    "expected_causes": [
+      "c2d3d1c294151cea0e62d3ecca09837fc23ba4b3"
+    ],
+    "category": "fixes_trailer",
+    "description": "audio/pwaudio: fix integer underflow in qpw_read()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-c826f7d25c09",
+    "fix_commit": "c826f7d25c09e98b097f3789c4905dace8eccce9",
+    "expected_causes": [
+      "d175505bd68dc35150664a50f51eb9ec1eeee333"
+    ],
+    "category": "fixes_trailer",
+    "description": "audio/paaudio: avoid pidfile path truncation",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-4668899d6615",
+    "fix_commit": "4668899d66159dd611cd6432f880d9610ce12771",
+    "expected_causes": [
+      "2d1d0e70cf3eadca967427e71b2c5c7d031bc5c8"
+    ],
+    "category": "fixes_trailer",
+    "description": "io: prevent unbounded read of websocket data from client",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-101291"
+    ]
+  },
+  {
+    "id": "qemu-90fcba23c526",
+    "fix_commit": "90fcba23c526f3417953429832d0a97be4389fdb",
+    "expected_causes": [
+      "44c2c09488db83b76cab8dd91f7319be82b2bd91"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/nvme: fix assertion failure on sr-iov capable nvme controller removal",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-a1fb1fefc85c",
+    "fix_commit": "a1fb1fefc85c0fa6cdbc21e83ad0e42e5bf6511a",
+    "expected_causes": [
+      "367071447ec5b0dabc5452384bbeb62371838112"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-smartcard-reader: reject oversized responses safely",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-cbf617a4c4ce",
+    "fix_commit": "cbf617a4c4cebc0dea16565da5613315c4ddb980",
+    "expected_causes": [
+      "2f8f916b6d4482976bb5cf179f65aa2cfcd1aec9"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-smartcard-reader: fix OOB read in atr_get_protocol_num()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-d7f20657e756",
+    "fix_commit": "d7f20657e756744fec8f84cd225a3b07cfb78526",
+    "expected_causes": [
+      "367071447ec5b0dabc5452384bbeb62371838112"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-smartcard-reader: fix assert on pending answers overflow",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-18410"
+    ]
+  },
+  {
+    "id": "qemu-49851e859506",
+    "fix_commit": "49851e859506c6326288162718573c1e22ab9bf4",
+    "expected_causes": [
+      "367071447ec5b0dabc5452384bbeb62371838112"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-smartcard-reader: fix OOB read from pending bulk-in ring",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-18204"
+    ]
+  },
+  {
+    "id": "qemu-1847dcd96d7d",
+    "fix_commit": "1847dcd96d7dbb7d4478b61e1bd7a5ca563d910c",
+    "expected_causes": [
+      "367071447ec5b0dabc5452384bbeb62371838112"
+    ],
+    "category": "fixes_trailer",
+    "description": "hw/usb/dev-smartcard-reader: validate interrupt transfer length",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2026-18609"
+    ]
+  },
+  {
+    "id": "qemu-fb024800d6dd",
+    "fix_commit": "fb024800d6ddfbc1aea926fbbd43fed6b8676510",
+    "expected_causes": [
+      "1b80f1009dcaf19b4a82a63ab4e52833374e31cc"
+    ],
+    "category": "fixes_trailer",
+    "description": "target/i386: Migrate error code only with an exception",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "qemu-10a81449a279",
+    "fix_commit": "10a81449a279be0d5b46c3422b445ca3f42d3393",
+    "expected_causes": [
+      "863f6f52b7134304234ea81554f62f54afb016fa",
+      "dfcee1ea4c52ac60e0a06221eafb7b6253eb10c3"
+    ],
+    "category": "fixes_trailer",
+    "description": "s390x/pci: Use qemu_log_mask() for guest-triggered errors in reg_ioat()",
+    "security_label": "security_keyword",
+    "cves": []
+  }
+]

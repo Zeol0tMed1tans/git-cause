@@ -80,6 +80,8 @@ Adding zero-leakage **LLM adjudication** (`--adjudicate-top 5`, Gemini Flash ove
 
 Full per-language tables, LLM adjudication methodology, and honest caveats are documented in [`benchmarks/README.md`](benchmarks/README.md). Reproduce via `./benchmarks/run_public_bench.sh` and `./benchmarks/run_multilang_bench.sh` (raw JSON committed under `benchmarks/results/`).
 
+**Security-fix benchmark (228 real vulnerability-fix cases)**: developer-labeled introducing commits for security fixes in `qemu`, `openssl`, `git`, `systemd`, `libxml2`, and `curl` (frozen 60/40 split, `benchmarks/splits/security_holdout_v1.json`): Top-1 **131/228 (57.5%)** vs. plain blame **90 (39.5%)**, Top-3 **176 (77.2%)**, MRR **0.691** vs. **0.439**, 47 W / 6 L head-to-head, and **19/28** Top-1 on CVE-tagged cases. Deterministic tables above predate identifier-rename peel-through; on the current build Top-1/Top-3 are unchanged and Top-5 is 307 (one tail-case rank shift). Details and caveats: [`benchmarks/README.md`](benchmarks/README.md#security-fix-benchmark-228-real-vulnerability-fix-cases-c). Reproduce via `./benchmarks/run_security_bench.sh`.
+
 ## Agent / CLI Contract
 
 - **Default output is unchanged**: human-readable text on a TTY and when piped. Pass `--json` on any report subcommand for compact single-line JSON carrying `"schema_version": 1`.

@@ -1,0 +1,68 @@
+[
+  {
+    "slug": "curl",
+    "url": "https://github.com/curl/curl.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "43f2ebfb1c8ded65160e22f5a98cf5a0c35ab8b4",
+    "cases": 4
+  },
+  {
+    "slug": "openssl",
+    "url": "https://github.com/openssl/openssl.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "7c7d4fdd966d4b73fb65ca769f433797120854b3",
+    "cases": 71
+  },
+  {
+    "slug": "libxml2",
+    "url": "https://gitlab.gnome.org/GNOME/libxml2.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "83ef3a465137a5cbddd9a41a3f426ffb105d6510",
+    "cases": 5
+  },
+  {
+    "slug": "git",
+    "url": "https://github.com/git/git.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "dec13ab65fd1479d0d70a320aeac692fd289dcf2",
+    "cases": 37
+  },
+  {
+    "slug": "systemd",
+    "url": "https://github.com/systemd/systemd.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "40117154405c71396ba314094ec40e621fa034b6",
+    "cases": 31
+  },
+  {
+    "slug": "qemu",
+    "url": "https://github.com/qemu/qemu.git",
+    "language": "c",
+    "extensions": [
+      ".c",
+      ".h"
+    ],
+    "head": "096b0687e608d8b29fb16768af27c46bb4a44da1",
+    "cases": 80
+  }
+]

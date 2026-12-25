@@ -1,0 +1,128 @@
+{
+ "repo": "libxml2",
+ "split": {
+  "libxml2-13962f820ebd": "holdout",
+  "libxml2-207ebdfd2a77": "tune",
+  "libxml2-b3854fe964ef": "tune",
+  "libxml2-bfd2f4300fb3": "holdout",
+  "libxml2-e6ec58ecf7ad": "tune"
+ },
+ "cases": [
+  {
+   "id": "libxml2-13962f820ebd",
+   "fix_commit": "13962f820ebd37b93700252a5b7dcec1acbf62f6",
+   "expected_causes": [
+    "d53ba0588ef03c910d8956cbfec8a640e528059d"
+   ],
+   "category": "regression_from_sha",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "d53ba0588ef03c910d8956cbfec8a640e528059d",
+    "61b4c42f3854a9dd4ccd9080ea068d271e4e2960",
+    "f1e1f13b766eb580a8dcc0c4e7a447346dfd862e"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "d53ba0588ef03c910d8956cbfec8a640e528059d"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3563
+  },
+  {
+   "id": "libxml2-207ebdfd2a77",
+   "fix_commit": "207ebdfd2a77ed28719d52a142b124abac111d47",
+   "expected_causes": [
+    "56cc2211bcfad496c346c7e4da3b0ad273a08e16"
+   ],
+   "category": "regression_from_sha",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "56cc2211bcfad496c346c7e4da3b0ad273a08e16",
+    "14604a446ea95c3b9af663ab1c2e09de736d5403",
+    "453dff1e3b6f7aa724c4996a375c51df6d95abc4"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "56cc2211bcfad496c346c7e4da3b0ad273a08e16"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 7627
+  },
+  {
+   "id": "libxml2-b3854fe964ef",
+   "fix_commit": "b3854fe964ef0fd7a66e958c2e0c8fa830bfdfb9",
+   "expected_causes": [
+    "177067ea5a77c1c66a00ba7c6a222d32314d2a10"
+   ],
+   "category": "regression_from_sha",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "81611e06dab597c874d622fc85b80a47dabd5d9c",
+    "54c70ed57fbd485d0105d12bf26c49b124d817ea",
+    "157df34401091537dd3b8ab4a98a7162e4acc903"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 2332
+  },
+  {
+   "id": "libxml2-bfd2f4300fb3",
+   "fix_commit": "bfd2f4300fb348a0fb8265a17546a0eb8bdec719",
+   "expected_causes": [
+    "de5b624f10e9d29ff1b3bbc07358774a3725898e"
+   ],
+   "category": "introduced_since",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "62150ed2ab19a4dd76c15acc62c7d923d9f3b2cc",
+    "3e80560d4bbf2768c90b9a017743ec45f26c3c1c",
+    "8127390f0332ddf545fe59e406996deaedfee964"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "62150ed2ab19a4dd76c15acc62c7d923d9f3b2cc",
+    "3e80560d4bbf2768c90b9a017743ec45f26c3c1c",
+    "e57ec790de9de71a3b646a853447a842f4fc3c9b"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 7996
+  },
+  {
+   "id": "libxml2-e6ec58ecf7ad",
+   "fix_commit": "e6ec58ecf7adf73335cfb40f0d5bc673681f766b",
+   "expected_causes": [
+    "c2f4da1a9328251e9171a48b19b95ce4c699460f"
+   ],
+   "category": "introduced_since",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "c2f4da1a9328251e9171a48b19b95ce4c699460f",
+    "a72484438f798d821fcd65ef26ddd25f2380c5c7",
+    "fa33bf317aa9b455e08b211252092dd9110c49fb"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "c2f4da1a9328251e9171a48b19b95ce4c699460f",
+    "fec31bcd452e77c10579467ca87a785b41115de6"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 9986
+  }
+ ]
+}

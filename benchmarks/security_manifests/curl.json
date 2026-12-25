@@ -1,0 +1,50 @@
+[
+  {
+    "id": "curl-ca8893468f3c",
+    "fix_commit": "ca8893468f3ca1bcd04a61691878e09b5824180c",
+    "expected_causes": [
+      "24e469f6d61635f85bd4a0845c07aef0c6be661b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "http: fix crash in rate-limited upload",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "curl-81d135d67155",
+    "fix_commit": "81d135d67155c5295b1033679c606165d4e28f3f",
+    "expected_causes": [
+      "b46cfbc068ebe90f18e9777b9e877e4934c1b5e3"
+    ],
+    "category": "regression_from_sha",
+    "description": "Curl_close: clear data->multi_easy on free to avoid use-after-free",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2018-16840"
+    ]
+  },
+  {
+    "id": "curl-ca6ea6d9be51",
+    "fix_commit": "ca6ea6d9be5102a2246dff6e17b3ee9ad4ec64d0",
+    "expected_causes": [
+      "cb4e2be7c6d42ca0780f8e0a747cecf9ba45f151"
+    ],
+    "category": "regression_since",
+    "description": "TLS: make SSL_VERIFYSTATUS work again",
+    "security_label": "cve",
+    "cves": [
+      "CVE-2017-2629"
+    ]
+  },
+  {
+    "id": "curl-0ab97ba0090f",
+    "fix_commit": "0ab97ba0090f2609760c33000181f08757336a48",
+    "expected_causes": [
+      "345891edba32312686e18d8ff185f4476b74e417"
+    ],
+    "category": "introduced_by_sha",
+    "description": "chunked decoder: track overflows correctly",
+    "security_label": "security_keyword",
+    "cves": []
+  }
+]

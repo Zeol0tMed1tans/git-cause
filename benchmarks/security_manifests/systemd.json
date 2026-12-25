@@ -1,0 +1,344 @@
+[
+  {
+    "id": "systemd-f1f3ce0983c6",
+    "fix_commit": "f1f3ce0983c6759b62faba9d43f808acdce12d6d",
+    "expected_causes": [
+      "d52c8f2068b57e191bafd01d9d60bddbf4a20419"
+    ],
+    "category": "introduced_by_sha",
+    "description": "math-util: do not rely on overflow in xexp10i()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-2eff83757409",
+    "fix_commit": "2eff83757409db0a3eedfcdff1f2445a291c8ab7",
+    "expected_causes": [
+      "98ca65c36aa970f8fbcf0bf50d8c2f03ffba299a"
+    ],
+    "category": "fixes_trailer",
+    "description": "dissect-image: cast to uint64_t before *512 for sig lookup",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-f134bca68b5b",
+    "fix_commit": "f134bca68b5b2283483b95567313736359e4612b",
+    "expected_causes": [
+      "1be8caa6be6f5a10a7dea5ac562a0df5c5fac2e9"
+    ],
+    "category": "fixes_trailer",
+    "description": "dissect-image: fix swallowed open() error in mountfsd_make_directory",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-225dbd61085f",
+    "fix_commit": "225dbd61085f15fc1f52b917e29f275ac338e135",
+    "expected_causes": [
+      "81ae2237c1792943a1ec712ae2e630bcc592175b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "resolve: fix use-after-free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-008f23b7c5f2",
+    "fix_commit": "008f23b7c5f255e48c71c3b4da74a85448667817",
+    "expected_causes": [
+      "13e15dae9f0b4566d3ea2ed058a5dd44751216da"
+    ],
+    "category": "fixes_trailer",
+    "description": "resolved: authenticate bypass queries",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-a2fbe9f3f993",
+    "fix_commit": "a2fbe9f3f9938cf3e6fcfad9fe6fc9044f990fe8",
+    "expected_causes": [
+      "6d9ef22acdeac4b429efb75164341233955484af"
+    ],
+    "category": "introduced_by_sha",
+    "description": "network/sysctl-monitor: fix use-after-free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-32b8065e876c",
+    "fix_commit": "32b8065e876c6f89f55b1bb30eeb442d3921fb3a",
+    "expected_causes": [
+      "0b40688d1830abc6f59b1f1f67eccd757c23eb09"
+    ],
+    "category": "introduced_by_sha",
+    "description": "load-fragment: terminate the specifier table (#34421)",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-3b1b2d4e3d54",
+    "fix_commit": "3b1b2d4e3d544c593399e914fd1c3a5f61d7e827",
+    "expected_causes": [
+      "1ddb263d21099ae42195c2bc382bdf72a7f24f82"
+    ],
+    "category": "introduced_by_sha",
+    "description": "machine: fix use-after-free in Rename() DBus method",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-632d321050f5",
+    "fix_commit": "632d321050f58fe1b5bed7cfe769d212377c0301",
+    "expected_causes": [
+      "be8e93390003e45acbb318c6e1e48fbc3c772f78"
+    ],
+    "category": "introduced_by_sha",
+    "description": "network/tc: fix stack overflow when dropping tclass or qdisc",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-73f77f38cf8d",
+    "fix_commit": "73f77f38cf8db89b75ce86e0fb09793fea6c3531",
+    "expected_causes": [
+      "400171036592c4e3debc5b123e406155764f987d",
+      "47690634f157150e7b69c832d1f2d64d18b3f124"
+    ],
+    "category": "fixes_trailer",
+    "description": "resolve: really always initialize aux",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-16290f50e9f9",
+    "fix_commit": "16290f50e9f9adb7f0e1ef1f5b5078e705c2dff5",
+    "expected_causes": [
+      "9747955d2d60b818d008c7a3c255aedf8de1c673"
+    ],
+    "category": "fixes_trailer",
+    "description": "ndisc: clear ndisc captive portal value on bogus zero-len option",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-9b032f932c41",
+    "fix_commit": "9b032f932c4172fac379234d9d42cf2b266ccaea",
+    "expected_causes": [
+      "3e4d0f6cf99f8677edd6a237382a65bfe758de03"
+    ],
+    "category": "introduced_by_sha",
+    "description": "coredump: use unaligned_read_ne{32,64}() to parse auxv",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-eb18e7b7825e",
+    "fix_commit": "eb18e7b7825e8320bb4d6269690ef8c3f5461d2b",
+    "expected_causes": [
+      "acfc2a1d15560084e077ffb3be472cd117e9020a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "sd-device: fix double-free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-4473cd7f61b9",
+    "fix_commit": "4473cd7f61b9eb0860f2daab81491ad2145d554b",
+    "expected_causes": [
+      "324f818781a250b60f2fcfa74ff1c9101d2d1315"
+    ],
+    "category": "introduced_by_sha",
+    "description": "dhcp: fix potential buffer overflow",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-5862e5561c9b",
+    "fix_commit": "5862e5561c9bbe87ad201e8d6b2ce2d0f04e7c37",
+    "expected_causes": [
+      "1624114d74f55ad9791b7624b08d89d2339a68b3"
+    ],
+    "category": "introduced_by_sha",
+    "description": "analyze-security: always save syscall name",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-0cb09bcb825a",
+    "fix_commit": "0cb09bcb825ab86ba4ca70be4e6322eaf9baee95",
+    "expected_causes": [
+      "9ef15026c0e7e6600372056c43442c99ec53746e"
+    ],
+    "category": "introduced_by_sha",
+    "description": "logind: fix crash in logind on user-specified message string",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-e4d294c46d9c",
+    "fix_commit": "e4d294c46d9cb0f57fb2125cd6f2eec29f0ecc49",
+    "expected_causes": [
+      "c7ed7187203ca0b348a0bb8a355b01332c446101"
+    ],
+    "category": "fixes_trailer",
+    "description": "macro: fix ALIGN_TO() to use ULLONG_MAX instead of ULONGLONG_MAX",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-7f1238bd0400",
+    "fix_commit": "7f1238bd04000f3333e8e2fcb82c9c6e18ee3ffc",
+    "expected_causes": [
+      "e8630e695232bdfcd16b55f3faafb4329c961104"
+    ],
+    "category": "introduced_by_sha",
+    "description": "basic/unit-file: fix use-after-free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-0c2c0fd256d2",
+    "fix_commit": "0c2c0fd256d2be652910d65e5a4aacc08c240714",
+    "expected_causes": [
+      "ae45e1a3832fbb6c96707687e42f0b4aaab52c9b"
+    ],
+    "category": "introduced_by_sha",
+    "description": "resolve: fix use after free in DnsAnswer",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-1835a8a1055f",
+    "fix_commit": "1835a8a1055f797f8025a572a53088e2ccf0f1c6",
+    "expected_causes": [
+      "c24288d21ee94856f5c60473191d41c77b71da91"
+    ],
+    "category": "fixes_trailer",
+    "description": "sd-dhcp-client: avoid \"maybe-uninitialized\" warning in client_timeout_resend()",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-85fbebe61a1a",
+    "fix_commit": "85fbebe61a1aec2f86e36fb464283b6b55d3d76d",
+    "expected_causes": [
+      "2108b56749ebb8d17f06d08b6ada2f79ae4f097a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "journal: fix buffer overrun when urlifying",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-86a3d44de532",
+    "fix_commit": "86a3d44de5326fd4d714e90bf9012360f1d028a2",
+    "expected_causes": [
+      "6ef5c881dd5568f08dc35013e24f7d857f36b207"
+    ],
+    "category": "introduced_by_sha",
+    "description": "network: fix use-of-uninitialized-value or null dereference",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-67577508d8de",
+    "fix_commit": "67577508d8de4169f3d62c23da0016a481ac096d",
+    "expected_causes": [
+      "c3e658004a66115fa09abcf602d573e65e577aa9"
+    ],
+    "category": "introduced_by_sha",
+    "description": "curl-util: fix use after free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-8217ed5ec34e",
+    "fix_commit": "8217ed5ec34e58ef791bcf9637e301aba608b711",
+    "expected_causes": [
+      "0e408b82b8bd7675234cf58009475d4f4c0a491a"
+    ],
+    "category": "fixes_trailer",
+    "description": "network: fix handling of uninitialized and zero IAID setting",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-e8596ca5c401",
+    "fix_commit": "e8596ca5c401cfdb3fe07cb1ef741cf9911bbe5c",
+    "expected_causes": [
+      "9aadd28149ae2d8ce9956495c961d97ba4033b0e"
+    ],
+    "category": "introduced_by_sha",
+    "description": "backlight: do not unref parent device",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-2e016b98c37e",
+    "fix_commit": "2e016b98c37edc8d01f37e0126cae901cde8c708",
+    "expected_causes": [
+      "3bc424a3cc0bacc688ec2f4f93a5560fb4ca393b"
+    ],
+    "category": "fixes_trailer",
+    "description": "dhcp6: fix uninitialized variable in returning from client_parse_message() (#8187)",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-1330648562c6",
+    "fix_commit": "1330648562c6924f846b869cc40125776fcd4e04",
+    "expected_causes": [
+      "3e3c5a4571d22d6cc9773420d4d4ee82ae6f0f27"
+    ],
+    "category": "introduced_by_sha",
+    "description": "core: double free in bus_timer_set_transient_property",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-1893972894c1",
+    "fix_commit": "1893972894c197c1ac5999f8f555749bb673c262",
+    "expected_causes": [
+      "f2b9f2c83e5b4035b22eb2f610531fce275bf55f"
+    ],
+    "category": "introduced_by_sha",
+    "description": "run: double free",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-9ac8e913246d",
+    "fix_commit": "9ac8e913246d603c612b6083beac5a5ef7e307b2",
+    "expected_causes": [
+      "564cabd46c7c1532ad4d562bf8332eaed49ac201"
+    ],
+    "category": "fixes_trailer",
+    "description": "lldp: avoid compiler warnings in lldp_tfl_package_read* functions",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-e40872fc538f",
+    "fix_commit": "e40872fc538f3216fd4d00aa969785b999a357bf",
+    "expected_causes": [
+      "6feeeab0bc40b5a7f208adf79909fb85e2208e8e"
+    ],
+    "category": "introduced_by_sha",
+    "description": "path-util: fix breakage in path_is_mount_point",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "systemd-2667cc25896a",
+    "fix_commit": "2667cc25896a15f82f9f1583e80d416beb1316e1",
+    "expected_causes": [
+      "9ff09bcb86fb125768667aca9bc0b10b1745370a"
+    ],
+    "category": "introduced_by_sha",
+    "description": "timedatectl: avoid using uninitialized var",
+    "security_label": "security_keyword",
+    "cves": []
+  }
+]

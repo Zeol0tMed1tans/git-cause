@@ -1706,3 +1706,145 @@ fn scenario_26_churn_sweep_loses_to_focused_two_line_commit() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn scenario_30_identifier_rename_sweep_peels_through() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/verify.c",
+        "int verify(const EVP_MD *md) {\n    int n = EVP_MD_size(md);\n    return n;\n}\n",
+    )?;
+    let _init = repo.commit("init verify")?;
+    // The bug: the digest size is used without checking it is positive.
+    repo.write_file(
+        "src/verify.c",
+        "int verify(const EVP_MD *md) {\n    int n = EVP_MD_size(md);\n    return EVP_MD_size(md) * n;\n}\n",
+    )?;
+    let bug = repo.commit("multiply by digest size without validation")?;
+    // A later repository-wide accessor rename touches only identifier spellings.
+    repo.write_file(
+        "src/verify.c",
+        "int verify(const EVP_MD *md) {\n    int n = EVP_MD_get_size(md);\n    return EVP_MD_get_size(md) * n;\n}\n",
+    )?;
+    let rename = repo.commit("treewide: rename EVP_MD_size to EVP_MD_get_size")?;
+    repo.write_file(
+        "src/verify.c",
+        "int verify(const EVP_MD *md) {\n    int n = EVP_MD_get_size(md);\n    return EVP_MD_get_size(md) - n;\n}\n",
+    )?;
+    let fix = repo.commit("subtract digest size instead of multiplying")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+    assert_eq!(blame.candidates.first(), Some(&rename));
+    assert_eq!(top1_id(&report), Some(&bug));
+    assert!(report.candidates.first().is_some_and(|c| {
+        c.evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::BlamePeeledThroughCosmetic { .. }))
+    }));
+    // The rename sweep may still appear through symbol-history or pickaxe evidence, but
+    // never as a blamed author of the deleted line.
+    assert!(report.candidates.iter().all(|c| {
+        c.commit != rename
+            || c.evidence.iter().all(|e| {
+                !matches!(
+                    e.kind,
+                    EvidenceKind::DirectLineBlame { .. }
+                        | EvidenceKind::BlamePeeledThroughCosmetic { .. }
+                )
+            })
+    }));
+    Ok(())
+}
+
+#[test]
+fn scenario_31_partial_rename_is_not_peeled_through() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/sum.c",
+        "int sum(int a, int b) {\n    int n = size(a);\n    n += size(b);\n    return n;\n}\n",
+    )?;
+    let _init = repo.commit("init sum")?;
+    repo.write_file(
+        "src/sum.c",
+        "int sum(int a, int b) {\n    int n = size(a);\n    n -= size(b);\n    return n;\n}\n",
+    )?;
+    let _bug = repo.commit("flip accumulation sign")?;
+    // Only the buggy line's `size` call is renamed: the other call keeps the old name,
+    // so this is not a consistent rename sweep and must not be peeled through.
+    repo.write_file(
+        "src/sum.c",
+        "int sum(int a, int b) {\n    int n = size(a);\n    n -= get_size(b);\n    return n;\n}\n",
+    )?;
+    let partial = repo.commit("rename one size call")?;
+    repo.write_file(
+        "src/sum.c",
+        "int sum(int a, int b) {\n    int n = size(a);\n    n += size(b);\n    return n;\n}\n",
+    )?;
+    let fix = repo.commit("restore accumulation sign")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    assert_eq!(top1_id(&report), Some(&partial));
+    let partial_cand = report
+        .candidates
+        .iter()
+        .find(|c| c.commit == partial)
+        .ok_or_else(|| CauseError::ParseError {
+            context: "test",
+            detail: "missing partial rename candidate".to_owned(),
+        })?;
+    assert!(
+        partial_cand
+            .evidence
+            .iter()
+            .any(|e| matches!(e.kind, EvidenceKind::DirectLineBlame { .. })),
+        "partial rename must keep direct blame: {:?}",
+        partial_cand.evidence
+    );
+    Ok(())
+}
+
+#[test]
+fn scenario_32_type_swap_is_not_a_rename_sweep() -> Result<()> {
+    let mut repo = TestRepo::new()?;
+    repo.write_file(
+        "src/off.c",
+        "int copy(off_t off_in) {\n    off_t tmp = off_in;\n    return tmp;\n}\n",
+    )?;
+    let _init = repo.commit("init copy")?;
+    repo.write_file(
+        "src/off.c",
+        "int copy(off_t off_in) {\n    off_t tmp = off_in * 2;\n    return tmp;\n}\n",
+    )?;
+    let bug = repo.commit("double the offset")?;
+    // The type swap rewrites the buggy line itself and has the same token shape as a
+    // rename sweep, but it changes the type's width: not behavior-preserving.
+    repo.write_file(
+        "src/off.c",
+        "int copy(off_t off_in) {\n    __off64_t tmp = off_in * 2;\n    return tmp;\n}\n",
+    )?;
+    let type_swap = repo.commit("use __off64_t for the temporary offset")?;
+    repo.write_file(
+        "src/off.c",
+        "int copy(off_t off_in) {\n    __off64_t tmp = off_in;\n    return tmp;\n}\n",
+    )?;
+    let fix = repo.commit("stop doubling the offset")?;
+
+    let git = repo.client();
+    let report = analyze_commit(&git, fix.as_str(), &CandidateConfig::default())?;
+    let blame = baseline_blame(&git, fix.as_str())?;
+    assert_eq!(blame.candidates.first(), Some(&type_swap));
+    assert_eq!(top1_id(&report), Some(&type_swap));
+    assert!(
+        report.candidates.iter().all(|c| {
+            c.commit != bug
+                || c.evidence
+                    .iter()
+                    .all(|e| !matches!(e.kind, EvidenceKind::BlamePeeledThroughCosmetic { .. }))
+        }),
+        "a type swap must never be peeled through"
+    );
+    Ok(())
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "id": "libxml2-13962f820ebd",
+    "fix_commit": "13962f820ebd37b93700252a5b7dcec1acbf62f6",
+    "expected_causes": [
+      "d53ba0588ef03c910d8956cbfec8a640e528059d"
+    ],
+    "category": "regression_from_sha",
+    "description": "valid: Fix null deref in xmlValidateOneAttribute",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "libxml2-b3854fe964ef",
+    "fix_commit": "b3854fe964ef0fd7a66e958c2e0c8fa830bfdfb9",
+    "expected_causes": [
+      "177067ea5a77c1c66a00ba7c6a222d32314d2a10"
+    ],
+    "category": "regression_from_sha",
+    "description": "reader: Fix null deref on malloc failure",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "libxml2-207ebdfd2a77",
+    "fix_commit": "207ebdfd2a77ed28719d52a142b124abac111d47",
+    "expected_causes": [
+      "56cc2211bcfad496c346c7e4da3b0ad273a08e16"
+    ],
+    "category": "regression_from_sha",
+    "description": "malloc-fail: Fix out-of-bounds read in xmlGROW",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "libxml2-bfd2f4300fb3",
+    "fix_commit": "bfd2f4300fb348a0fb8265a17546a0eb8bdec719",
+    "expected_causes": [
+      "de5b624f10e9d29ff1b3bbc07358774a3725898e"
+    ],
+    "category": "introduced_since",
+    "description": "Fix null deref in legacy SAX1 parser",
+    "security_label": "security_keyword",
+    "cves": []
+  },
+  {
+    "id": "libxml2-e6ec58ecf7ad",
+    "fix_commit": "e6ec58ecf7adf73335cfb40f0d5bc673681f766b",
+    "expected_causes": [
+      "c2f4da1a9328251e9171a48b19b95ce4c699460f"
+    ],
+    "category": "introduced_since",
+    "description": "Fix null deref in XPointer expression error path",
+    "security_label": "security_keyword",
+    "cves": []
+  }
+]

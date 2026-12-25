@@ -1,0 +1,1703 @@
+{
+ "repo": "openssl",
+ "split": {
+  "openssl-02b1636fe3db": "tune",
+  "openssl-0e2a7f23387c": "tune",
+  "openssl-12a903f25738": "tune",
+  "openssl-15e06b12ee9d": "tune",
+  "openssl-165797c7d829": "tune",
+  "openssl-18097ee96131": "tune",
+  "openssl-18a30b5637cf": "tune",
+  "openssl-1a97d4178935": "tune",
+  "openssl-1d2d30377017": "tune",
+  "openssl-1d5bda32ce1e": "holdout",
+  "openssl-1f5a44a66df4": "tune",
+  "openssl-25b37961f734": "holdout",
+  "openssl-29864f2b0f10": "holdout",
+  "openssl-2bd2451da269": "holdout",
+  "openssl-2f3704f3b684": "tune",
+  "openssl-392fa7a952e9": "tune",
+  "openssl-3a5fa572bec5": "tune",
+  "openssl-3dc9834fb0da": "holdout",
+  "openssl-48e3cf25a80d": "holdout",
+  "openssl-4a5088259e78": "tune",
+  "openssl-4c49f3f1103f": "tune",
+  "openssl-4d9e2a5797ec": "holdout",
+  "openssl-54cd249e4fc4": "holdout",
+  "openssl-5dbd6501ee6c": "tune",
+  "openssl-63f62bf4e551": "tune",
+  "openssl-68d6dd335459": "tune",
+  "openssl-6a9d4acb5f7c": "tune",
+  "openssl-6c0f154750a3": "tune",
+  "openssl-6cdcfd710600": "holdout",
+  "openssl-6cfe188ea9ae": "tune",
+  "openssl-7638f4016a94": "holdout",
+  "openssl-78ced6c88ae3": "holdout",
+  "openssl-78dd79823215": "tune",
+  "openssl-7ad410d6c6a2": "tune",
+  "openssl-7c3d99088bdf": "tune",
+  "openssl-7f98abc730f7": "holdout",
+  "openssl-81f2b0420aba": "holdout",
+  "openssl-82befaf246e9": "holdout",
+  "openssl-83eed255aa53": "tune",
+  "openssl-84782b18e404": "tune",
+  "openssl-882a387d0dc1": "tune",
+  "openssl-8a7d94bd8357": "tune",
+  "openssl-97e3ce610ba8": "tune",
+  "openssl-9f6a48749afd": "holdout",
+  "openssl-9fe7bf38822b": "tune",
+  "openssl-a21f77dbc99c": "holdout",
+  "openssl-a24fbf403a89": "holdout",
+  "openssl-a5a95f8d65c2": "tune",
+  "openssl-aed986f07b58": "tune",
+  "openssl-aee3523489be": "tune",
+  "openssl-aeea7dfaff44": "holdout",
+  "openssl-b4ed1a8163d1": "holdout",
+  "openssl-b86b1098fd7e": "tune",
+  "openssl-b9cd3ae9af17": "holdout",
+  "openssl-bcf81f742dde": "holdout",
+  "openssl-bd9b7d799a87": "holdout",
+  "openssl-c02973aa85b9": "tune",
+  "openssl-c576d35a85d9": "holdout",
+  "openssl-ce58c02c5ba3": "tune",
+  "openssl-d6e619527993": "holdout",
+  "openssl-d8ea426e0931": "tune",
+  "openssl-df0ee35b53a6": "tune",
+  "openssl-e97f468589e8": "holdout",
+  "openssl-ea7dbd4fee74": "holdout",
+  "openssl-eb851cc1fb98": "tune",
+  "openssl-ecb4757b377f": "tune",
+  "openssl-f2924392d329": "tune",
+  "openssl-f4174b6db416": "tune",
+  "openssl-f7f2874c8a8e": "holdout",
+  "openssl-fd41cfc4a140": "tune",
+  "openssl-fdab63f53859": "holdout"
+ },
+ "cases": [
+  {
+   "id": "openssl-02b1636fe3db",
+   "fix_commit": "02b1636fe3db274497304a3e95a4e32ced7e841b",
+   "expected_causes": [
+    "c589c34e619c8700ab16b152dd9c8ee58356b319"
+   ],
+   "category": "introduced_by_sha",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "555cbb328ee2eaa9356cd23e2194c1600653c500",
+    "805a2e9e1388f21bd381a8c55e66bae2e6325667",
+    "1266eefdb66db6c01e859ae672ccc19261e75bbf"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 1583
+  },
+  {
+   "id": "openssl-0e2a7f23387c",
+   "fix_commit": "0e2a7f23387cf7b7cd22832c1f5bdc1200683d6e",
+   "expected_causes": [
+    "66be663b64e05fb5524edd051b85fb919f59e054"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "b971d4198def0b29654e8fbf7987f7157741aed2",
+    "66be663b64e05fb5524edd051b85fb919f59e054",
+    "fc9649f61a8ac5f980da6807214fcbbbae1c45aa"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "b971d4198def0b29654e8fbf7987f7157741aed2"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3073
+  },
+  {
+   "id": "openssl-12a903f25738",
+   "fix_commit": "12a903f25738f4c4398f8d30445acd70c55025fa",
+   "expected_causes": [
+    "90d28f0519427ffc293f880c423d9c4395a6fcd4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "dca561d4cdb84c7e813e9b28352928edd5b2cfd8",
+    "9d740909595546ebd34a845e6328cb60afa388b8",
+    "abdb0c7b4ec73d6e94d4d8a0d6ee027e3b8db428"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "dca561d4cdb84c7e813e9b28352928edd5b2cfd8",
+    "9d740909595546ebd34a845e6328cb60afa388b8"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 5617
+  },
+  {
+   "id": "openssl-15e06b12ee9d",
+   "fix_commit": "15e06b12ee9df6347433398cb3f732c4458d4218",
+   "expected_causes": [
+    "9d04f83410ac052aecf7a3031ad20f5237c02014"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "665d9d1c0655d6f709c99e1211c1e11fcebfeecd",
+    "9d04f83410ac052aecf7a3031ad20f5237c02014",
+    "a773b52a61bb269e75ebbac01cfca9ebcb6c78b9"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "665d9d1c0655d6f709c99e1211c1e11fcebfeecd",
+    "a773b52a61bb269e75ebbac01cfca9ebcb6c78b9"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 4613
+  },
+  {
+   "id": "openssl-165797c7d829",
+   "fix_commit": "165797c7d829aa699f5cfdea4969cad0916e8cdf",
+   "expected_causes": [
+    "919ba009429b3617e975933f37a23be996a33b8d"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "919ba009429b3617e975933f37a23be996a33b8d",
+    "6849b73ccc38ea95e4b9d50b01e1c94f5ce8bca7",
+    "6d4313f03eddd39ca8d06a5e1d20fc1adcb207c5"
+   ],
+   "blame_rank": 3,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "6849b73ccc38ea95e4b9d50b01e1c94f5ce8bca7",
+    "919ba009429b3617e975933f37a23be996a33b8d"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 6811
+  },
+  {
+   "id": "openssl-18097ee96131",
+   "fix_commit": "18097ee96131dfe0d12cd3ecd55410669a71530d",
+   "expected_causes": [
+    "80b7e49c273f9977394de54f338baec9273dd47a"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "80b7e49c273f9977394de54f338baec9273dd47a",
+    "21f72fa4c8534e918b5cb1b7612a6682d9932977",
+    "2f949642a11098a46cc47a8df5911d2d90433209"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "80b7e49c273f9977394de54f338baec9273dd47a"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 5178
+  },
+  {
+   "id": "openssl-18a30b5637cf",
+   "fix_commit": "18a30b5637cfaed0830183c1572cac76cfa40b4b",
+   "expected_causes": [
+    "fac8673b8aed77231e23d51d78cd8eb995d21f5c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "97f7a6d42e9d2f38969aff75b0d8f00d934ac8cf",
+    "a8b7ea8268e23a033750eb77380ef9a4f9a5aa27",
+    "fac8673b8aed77231e23d51d78cd8eb995d21f5c"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3332
+  },
+  {
+   "id": "openssl-1a97d4178935",
+   "fix_commit": "1a97d4178935b7d9ef4b905f889cdee412f8109a",
+   "expected_causes": [
+    "9368f86526d9feb1f511fab9c0eee8e8dc869b87"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "9368f86526d9feb1f511fab9c0eee8e8dc869b87",
+    "ec15acb6bc554b8f87a519c3519f5bf4d367ded9",
+    "5170ccab6c8e40d0d117411576405af96a8678ab"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087",
+    "48e3cf25a80db9a2991daccb0d8d1848065bca63"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 7497
+  },
+  {
+   "id": "openssl-1d2d30377017",
+   "fix_commit": "1d2d30377017457926616c160258d32b5e963f6c",
+   "expected_causes": [
+    "0b15147a37c5eeab01862fc374eeac11d4fb173b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "0b15147a37c5eeab01862fc374eeac11d4fb173b",
+    "6f38c59850105f5bf6f6780c73da6f0333f87582",
+    "e732f4456afc67efe87fbebcc97a2c5e4cce1369"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 4173
+  },
+  {
+   "id": "openssl-1d5bda32ce1e",
+   "fix_commit": "1d5bda32ce1e3f437305b313b3d9c3b761e0ce81",
+   "expected_causes": [
+    "c3d7ab55001030868eda69000b0f1c3967d220b5"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "c3d7ab55001030868eda69000b0f1c3967d220b5"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "c3d7ab55001030868eda69000b0f1c3967d220b5"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 1625
+  },
+  {
+   "id": "openssl-1f5a44a66df4",
+   "fix_commit": "1f5a44a66df44751d999fc90751ce098975f18a6",
+   "expected_causes": [
+    "4acc3e907d29d8d61ae7e11ad7985a986332a1c1"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "4acc3e907d29d8d61ae7e11ad7985a986332a1c1",
+    "002e66c0e81f94ac01d9a206e43eabb7f1c72a74",
+    "b54cab31d2593421198f75e715b5f851ce24fe6b"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "0f113f3ee4d629ef9a4a30911b22b224772085e5"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 5037
+  },
+  {
+   "id": "openssl-25b37961f734",
+   "fix_commit": "25b37961f7341de7ccb0f01e61fcdefc61a30e36",
+   "expected_causes": [
+    "97f6b621f7af2c4c4e162c75045a6e12a8fdf8d9"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "97f6b621f7af2c4c4e162c75045a6e12a8fdf8d9",
+    "bb86c43fa88ce485b13f94514dddb08ce8f60280",
+    "462f79ec44fb9259c48be448b231df3073c000d9"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "97f6b621f7af2c4c4e162c75045a6e12a8fdf8d9"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 5940
+  },
+  {
+   "id": "openssl-29864f2b0f10",
+   "fix_commit": "29864f2b0f1046177e8048a5b17440893d3f9425",
+   "expected_causes": [
+    "85cabd94958303859b1551364a609d4ff40b67a5"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "85cabd94958303859b1551364a609d4ff40b67a5",
+    "01d901e470d9e035a3bd78e77b9438a4cc0da785",
+    "966047ee13188e8634af25af348940acceb9316d"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "01d901e470d9e035a3bd78e77b9438a4cc0da785",
+    "85cabd94958303859b1551364a609d4ff40b67a5"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 5588
+  },
+  {
+   "id": "openssl-2bd2451da269",
+   "fix_commit": "2bd2451da269fe16279145c9824cd1464411dc7d",
+   "expected_causes": [
+    "a2e5848d9d11952a26c68ea7cca86b17aafbb028"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "a2e5848d9d11952a26c68ea7cca86b17aafbb028",
+    "08f6739dfa742cebddd54e1827dbc7520a424420",
+    "dba0ecd3bf1348bb875637fe9a97144b89fcda2c"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 1830
+  },
+  {
+   "id": "openssl-2f3704f3b684",
+   "fix_commit": "2f3704f3b68485daaba5e9243bb8b13791ea023b",
+   "expected_causes": [
+    "c0f39ded68ba0929698a8773e63e9806ec9e5c74"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "c0f39ded68ba0929698a8773e63e9806ec9e5c74",
+    "10481d33844218694929a7bad57314411a33ab74",
+    "54d175c7d5f476e2a2c93c050dc145f484c93fbd"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "c0f39ded68ba0929698a8773e63e9806ec9e5c74"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3247
+  },
+  {
+   "id": "openssl-392fa7a952e9",
+   "fix_commit": "392fa7a952e97d82eac6958c81ed1e256e6b8ca5",
+   "expected_causes": [
+    "62f45cc27d07187b59551e4fad3db4e52ea73f2c"
+   ],
+   "category": "introduced_by_sha",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "62f45cc27d07187b59551e4fad3db4e52ea73f2c",
+    "7409d7ad517650db332ae528915a570e4e0ab88b",
+    "1e24b3a09e31b10649e5024b502ac3d7276923fe"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "62f45cc27d07187b59551e4fad3db4e52ea73f2c"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2587
+  },
+  {
+   "id": "openssl-3a5fa572bec5",
+   "fix_commit": "3a5fa572bec5fcd18cf7161fed05228801d6fbb4",
+   "expected_causes": [
+    "4af71a77387cc07da326df26af12b5b35ea0d99c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "4af71a77387cc07da326df26af12b5b35ea0d99c",
+    "676b8d84d9fb371de428dd872d53d3b2d6cb22d5",
+    "a2e5848d9d11952a26c68ea7cca86b17aafbb028"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "4af71a77387cc07da326df26af12b5b35ea0d99c"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2471
+  },
+  {
+   "id": "openssl-3dc9834fb0da",
+   "fix_commit": "3dc9834fb0da094a0f71d82f404f07d6bcc6a3b4",
+   "expected_causes": [
+    "0bdae603e82f74f037711a3b813c721d510b8ebb"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "0bdae603e82f74f037711a3b813c721d510b8ebb",
+    "5170ccab6c8e40d0d117411576405af96a8678ab",
+    "ade10c5dbf2063d716c8130204fc8a905a769b39"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "0bdae603e82f74f037711a3b813c721d510b8ebb"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 1070
+  },
+  {
+   "id": "openssl-48e3cf25a80d",
+   "fix_commit": "48e3cf25a80db9a2991daccb0d8d1848065bca63",
+   "expected_causes": [
+    "9368f86526d9feb1f511fab9c0eee8e8dc869b87",
+    "1053a6e2281d81cd5d04d2d90da2c4905c9c3561"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "1053a6e2281d81cd5d04d2d90da2c4905c9c3561",
+    "c96ce52ce293785b54a42d119c457aef739cc2ce",
+    "add8d0e9e0bb80728f4b89d15573bf2e70596ceb"
+   ],
+   "blame_rank": 4,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "2894e9cb6de62baec5b17d4f248b4ff12eb62005",
+    "add8d0e9e0bb80728f4b89d15573bf2e70596ceb"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 15384
+  },
+  {
+   "id": "openssl-4a5088259e78",
+   "fix_commit": "4a5088259e78127354f497931568de409ac905fc",
+   "expected_causes": [
+    "045bd04706d2a798d5fb4b3ccf7fd56e6e09b082"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "045bd04706d2a798d5fb4b3ccf7fd56e6e09b082",
+    "6f22bcd631ab622c2436bc5b299ba2677c388375",
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "045bd04706d2a798d5fb4b3ccf7fd56e6e09b082",
+    "6f22bcd631ab622c2436bc5b299ba2677c388375"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3243
+  },
+  {
+   "id": "openssl-4c49f3f1103f",
+   "fix_commit": "4c49f3f1103fc731cf1ec64fec5b744fa031241e",
+   "expected_causes": [
+    "012c86ab74ae45873ea51eef7ca3c1d04d1441f1"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 7,
+   "cause_top3": [
+    "fe2f8aecfe4a0de483334bf671a8eb4f14444c00",
+    "7e31164ae08fdc00fb62f749f7b6d18aaa75523e",
+    "254ef80db19a6f6610ef07535efd699cef7aa855"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "fe2f8aecfe4a0de483334bf671a8eb4f14444c00",
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087",
+    "e66332418f84144478df43df91cf4cedf412fc85"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 5138
+  },
+  {
+   "id": "openssl-4d9e2a5797ec",
+   "fix_commit": "4d9e2a5797ec74a20426a6185df01d10a770ccc5",
+   "expected_causes": [
+    "427a02ad0a71a50c9be125d860a84d4e07d09f1e"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "427a02ad0a71a50c9be125d860a84d4e07d09f1e",
+    "90699176b07469e0b6b688ed88bc3f1deb5ccc26",
+    "d848520afed1d3a4e4c38307d3bf21e14bff096f"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "427a02ad0a71a50c9be125d860a84d4e07d09f1e"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2590
+  },
+  {
+   "id": "openssl-54cd249e4fc4",
+   "fix_commit": "54cd249e4fc4ca1d92a192ccc8024a6360e0a6e0",
+   "expected_causes": [
+    "7952bc4b8a31ba35d12f9109da0ab82a7ce3318a",
+    "ade10c5dbf2063d716c8130204fc8a905a769b39"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "7952bc4b8a31ba35d12f9109da0ab82a7ce3318a",
+    "34797e916292760bce5628d72ecb61e0ac555329",
+    "ade10c5dbf2063d716c8130204fc8a905a769b39"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "7952bc4b8a31ba35d12f9109da0ab82a7ce3318a",
+    "5e5a76fc2c08c1db7036076512acf8c404e9f1f4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 8418
+  },
+  {
+   "id": "openssl-5dbd6501ee6c",
+   "fix_commit": "5dbd6501ee6c07c8a397df5c979743c05d775603",
+   "expected_causes": [
+    "11b44359862632e283feabf15dab85bb550ebace"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "11b44359862632e283feabf15dab85bb550ebace",
+    "0c0c96c2a37f57c92129a8aa7fc46b7a4703983a",
+    "dce3a00be60aa4197c8009d3e20ecb14bd28fe9d"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "4333b89f504e7a8de9c42a0d27f68530b5301848"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 1993
+  },
+  {
+   "id": "openssl-63f62bf4e551",
+   "fix_commit": "63f62bf4e55111d87898f534ad0a2164e13ba289",
+   "expected_causes": [
+    "fe67753da40968765166f13f128ae7a3dc54081b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "fe67753da40968765166f13f128ae7a3dc54081b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "fe67753da40968765166f13f128ae7a3dc54081b"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2207
+  },
+  {
+   "id": "openssl-68d6dd335459",
+   "fix_commit": "68d6dd3354597de01e7a9534be813756004e1351",
+   "expected_causes": [
+    "8bf366519661e12fd894dc5420f5b64dccfd7ecd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "8bf366519661e12fd894dc5420f5b64dccfd7ecd",
+    "b24d6c335d3beb431f8f9847623d4db39ae1f96b",
+    "f000e82898af251442ca52e81fc1ee45996090dc"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 2973
+  },
+  {
+   "id": "openssl-6a9d4acb5f7c",
+   "fix_commit": "6a9d4acb5f7c70b310d27ed494f5d626e2d3950f",
+   "expected_causes": [
+    "80f4fd18f72c0d3faae864da6979b83acc4f89a2"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "0f9516855e3139ef999b58f2fa551afb3b6c2b15",
+    "89dde74b69debbf0c4d0a0ee925de87638bbfe16",
+    "80f4fd18f72c0d3faae864da6979b83acc4f89a2"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3539
+  },
+  {
+   "id": "openssl-6c0f154750a3",
+   "fix_commit": "6c0f154750a3380cced8ddab44d7ad100b6ab984",
+   "expected_causes": [
+    "6f4b7663150e2ee264836dbc5b338bd979828312"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "6f4b7663150e2ee264836dbc5b338bd979828312",
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "eaae5d69eb5a8cd9c054b23cc388397cbb4ffb98"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "6f4b7663150e2ee264836dbc5b338bd979828312"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 2522
+  },
+  {
+   "id": "openssl-6cdcfd710600",
+   "fix_commit": "6cdcfd710600343f99fecf96677c415f37a17e1a",
+   "expected_causes": [
+    "edd3b7a309f8767fc7d8a5c4f7d350b53e144c1b",
+    "f68ba38e189088cae4c625c995dd3fcec01d657c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "283320281bda4e1b5cfaedb0db723a96325aabb9",
+    "f68ba38e189088cae4c625c995dd3fcec01d657c",
+    "f590a5ea1ad7597c10dacab7c3a8c786cf4a7ea7"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "edd3b7a309f8767fc7d8a5c4f7d350b53e144c1b",
+    "283320281bda4e1b5cfaedb0db723a96325aabb9",
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "outcome": "blame_win",
+   "elapsed_ms": 8579
+  },
+  {
+   "id": "openssl-6cfe188ea9ae",
+   "fix_commit": "6cfe188ea9aea3515bb528ac234fbae76aa6588a",
+   "expected_causes": [
+    "000ef7818b24a61611825670299ab82b283e0501"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "000ef7818b24a61611825670299ab82b283e0501",
+    "e77ec2ba6f385e4b9d63a6dc5eadc1dbb336a174",
+    "d858c87653257185ead1c5baf3d84cd7276dd912"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 5164
+  },
+  {
+   "id": "openssl-7638f4016a94",
+   "fix_commit": "7638f4016a9438dccaf183a3ae7353d363dfc25a",
+   "expected_causes": [
+    "f3090fc710e30a749acaf9e5dfbe20dd163cf15d"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "f3090fc710e30a749acaf9e5dfbe20dd163cf15d"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "f3090fc710e30a749acaf9e5dfbe20dd163cf15d"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 1853
+  },
+  {
+   "id": "openssl-78ced6c88ae3",
+   "fix_commit": "78ced6c88ae3114a408428c54cac9ee9b883cc42",
+   "expected_causes": [
+    "35dc6c353bfeac6f94ba294cc336e1455d6b4453"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "35dc6c353bfeac6f94ba294cc336e1455d6b4453",
+    "cfd4dca5c946d93e06bdf28f196ab9f989a26400",
+    "f538b42155283879d1a55708292105437a96700d"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 2764
+  },
+  {
+   "id": "openssl-78dd79823215",
+   "fix_commit": "78dd79823215ff37a51d977b47cf0bcb4798cee2",
+   "expected_causes": [
+    "6f4b7663150e2ee264836dbc5b338bd979828312"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "ca519ad1d591a91138aa7d7a10686cd2f180a050",
+    "6f4b7663150e2ee264836dbc5b338bd979828312",
+    "3e2f54a718f541b02b599bbf5109587189368e4d"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3460
+  },
+  {
+   "id": "openssl-7ad410d6c6a2",
+   "fix_commit": "7ad410d6c6a238260b2f7da547f4a38bd023b706",
+   "expected_causes": [
+    "f17230ae6c9f622418b3f45bb68ed9014b4b79c4"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "f17230ae6c9f622418b3f45bb68ed9014b4b79c4",
+    "dc10560eba147b1b6484153b424d8f715c055e2f",
+    "d3442bc780473f0cd4f378bc31130d4579da640b"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "f17230ae6c9f622418b3f45bb68ed9014b4b79c4"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2750
+  },
+  {
+   "id": "openssl-7c3d99088bdf",
+   "fix_commit": "7c3d99088bdf115cd82316a7aa322038882423f2",
+   "expected_causes": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd",
+    "4157a32867e6643da8daee94e836aaa18b9feed6"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 857
+  },
+  {
+   "id": "openssl-7f98abc730f7",
+   "fix_commit": "7f98abc730f7b684e800caad26bd6824be4435ad",
+   "expected_causes": [
+    "cbecb3ac3763f1179dc220a69d28e92f58e9443e"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "0f113f3ee4d629ef9a4a30911b22b224772085e5",
+    "cbecb3ac3763f1179dc220a69d28e92f58e9443e",
+    "d6f25d70f165415c87b4f2a85756397818d930d2"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "0f113f3ee4d629ef9a4a30911b22b224772085e5"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3709
+  },
+  {
+   "id": "openssl-81f2b0420aba",
+   "fix_commit": "81f2b0420abab47a7fd9fc9ef69309578115d342",
+   "expected_causes": [
+    "8bf366519661e12fd894dc5420f5b64dccfd7ecd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "b24d6c335d3beb431f8f9847623d4db39ae1f96b",
+    "f000e82898af251442ca52e81fc1ee45996090dc",
+    "f553c0f0dd24f037f31d971a99a1ffe7a11f64e6"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 2726
+  },
+  {
+   "id": "openssl-82befaf246e9",
+   "fix_commit": "82befaf246e948475cdaf14bf3a04565ac5d3625",
+   "expected_causes": [
+    "1b0f21f0555cfada3e789c80100df40d1c429800"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "1b0f21f0555cfada3e789c80100df40d1c429800",
+    "92d1ea3bf2676ac66dd21e0237742e07c141ab02"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 546
+  },
+  {
+   "id": "openssl-83eed255aa53",
+   "fix_commit": "83eed255aa534700df51dadb2c5ff8677bbdd831",
+   "expected_causes": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 1803
+  },
+  {
+   "id": "openssl-84782b18e404",
+   "fix_commit": "84782b18e404e4970df7afe045077a2e9436680c",
+   "expected_causes": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd",
+    "4157a32867e6643da8daee94e836aaa18b9feed6",
+    "bd9b7d799a8705f29ca0c709a316dc35df0d3837"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087",
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 6241
+  },
+  {
+   "id": "openssl-882a387d0dc1",
+   "fix_commit": "882a387d0dc12afe8612c4d3f6b9cae5c04611d7",
+   "expected_causes": [
+    "75d44c0452e8807dcd9dd126390dd8df35c57efa"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 5,
+   "cause_top3": [
+    "79ebfc46817bc5da1082bcdc5bd50905c83fa712",
+    "5dc6489bb6026b679eb6cbe696e4227da9c7032e",
+    "137096a7ead3738a0035b9e760b7c3f74b7555a3"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "79ebfc46817bc5da1082bcdc5bd50905c83fa712"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 11162
+  },
+  {
+   "id": "openssl-8a7d94bd8357",
+   "fix_commit": "8a7d94bd83570fedac86d80e0dc37b09990a6a4b",
+   "expected_causes": [
+    "40240719507cfc09870f0faa28cc6e70084d3ee7"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 5,
+   "cause_top3": [
+    "b99e1a9736014f0ad4d887fab5085f2fa896cc49",
+    "d2136d9e730ca13fe12d6ac4c9e093bb348331ce",
+    "b20968dff56f85c5297343a0de488cdd871bd670"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "d2136d9e730ca13fe12d6ac4c9e093bb348331ce",
+    "b20968dff56f85c5297343a0de488cdd871bd670",
+    "b99e1a9736014f0ad4d887fab5085f2fa896cc49"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3614
+  },
+  {
+   "id": "openssl-97e3ce610ba8",
+   "fix_commit": "97e3ce610ba8b3610f572fcf510e26869ba0e710",
+   "expected_causes": [
+    "f584ae959cbc36a297fefa6b677d830709dfc747"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "f584ae959cbc36a297fefa6b677d830709dfc747",
+    "8abffa4a73fcbf6536e0a42d736ed9211a8204ea",
+    "297c67fcd817ea643de2fdeff4e434b050d571e2"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "f584ae959cbc36a297fefa6b677d830709dfc747"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 11210
+  },
+  {
+   "id": "openssl-9f6a48749afd",
+   "fix_commit": "9f6a48749afdcd5f35fb671651fc6af2b0b7d97a",
+   "expected_causes": [
+    "b362ccab5c1d52086f19d29a32f4acc11073b86b",
+    "0fe3db251a49b11cafdc3e4a25fdac947f3bdf3b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "620c97b671a9c7bc31ca36a24b2242aa1aa80022",
+    "0fe3db251a49b11cafdc3e4a25fdac947f3bdf3b",
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3309
+  },
+  {
+   "id": "openssl-9fe7bf38822b",
+   "fix_commit": "9fe7bf38822b60fd79504710c169db97ad522315",
+   "expected_causes": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2372
+  },
+  {
+   "id": "openssl-a21f77dbc99c",
+   "fix_commit": "a21f77dbc99c242b73b5b420714a2cd36bee084a",
+   "expected_causes": [
+    "839ffdd11cd48d329a1d89565d62e0be082f9d08"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "839ffdd11cd48d329a1d89565d62e0be082f9d08",
+    "5246183e7a9f9fb1819d50ab40e2fecc68235e0d",
+    "f6aa57741254723b0c32f0dfe1ed8ad886b43c80"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 8994
+  },
+  {
+   "id": "openssl-a24fbf403a89",
+   "fix_commit": "a24fbf403a891ec026847f70bef1fd582b1e9601",
+   "expected_causes": [
+    "2f9e152d86a750753ea729f8c9d79d764a73f20c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "2f9e152d86a750753ea729f8c9d79d764a73f20c",
+    "e240d39c6c9e78302b5d49555dcd2d6308ff0b43",
+    "148f4d23e1a9becf8984ddc92fa8ebcb3b760bd9"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "2f9e152d86a750753ea729f8c9d79d764a73f20c"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 4649
+  },
+  {
+   "id": "openssl-a5a95f8d65c2",
+   "fix_commit": "a5a95f8d65c2c616ebee13ae4b33eacde34bb2d3",
+   "expected_causes": [
+    "299ccadcdb99001c618d188fb243c1caaaa86a1c"
+   ],
+   "category": "introduced_by_sha",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "2238e0e45d03ec9ba15e9547f7739cc6987a8f57",
+    "299ccadcdb99001c618d188fb243c1caaaa86a1c",
+    "4400f6c61e586dde2aea8dd023c9d4573fbbc547"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2238e0e45d03ec9ba15e9547f7739cc6987a8f57"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 1439
+  },
+  {
+   "id": "openssl-aed986f07b58",
+   "fix_commit": "aed986f07b583c58870d1a1218cafaf9ebd7962a",
+   "expected_causes": [
+    "38b051a1fedc79ebf24a96de2e9a326ad3665baf"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "1449f02ce622d92bf8195ed76892fbebf652cf5b",
+    "43054d3d734a8fa8a3d2da20c206a47d4060b7bd",
+    "2f0ad0d852ea23fb81bcc4f4e633fe1ec59c4159"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 4796
+  },
+  {
+   "id": "openssl-aee3523489be",
+   "fix_commit": "aee3523489be43eecdd94c5cf89cf3939a237364",
+   "expected_causes": [
+    "95dcb1b719a1c94ab0a8389c94c323fb2ec1d371"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "95dcb1b719a1c94ab0a8389c94c323fb2ec1d371",
+    "f63a17d66dec01c123630682e0b20450b34c086a",
+    "41891086703e70b65d71da06e1c175b3852cf075"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 3449
+  },
+  {
+   "id": "openssl-aeea7dfaff44",
+   "fix_commit": "aeea7dfaff4449f13a335ca2a3fbc87b8a4417bf",
+   "expected_causes": [
+    "4b1c73d2dd748ec7dc8a82d517e1ff46db132e7b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 4,
+   "cause_top3": [
+    "02cada2e45a2867e304542f9c5440bfb29af0283",
+    "013e1174df1b3f8a51b393aaa22309dab66d371f",
+    "bc06a6c96c8707503b6fb0dd2e8f12d08c43d1a8"
+   ],
+   "blame_rank": 2,
+   "blame_top3": [
+    "02cada2e45a2867e304542f9c5440bfb29af0283",
+    "4b1c73d2dd748ec7dc8a82d517e1ff46db132e7b"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 2641
+  },
+  {
+   "id": "openssl-b4ed1a8163d1",
+   "fix_commit": "b4ed1a8163d11f997b5ec9dce7639da3979d31a2",
+   "expected_causes": [
+    "4f5b40c8fb1b12435c8a564dcbcd2abd393f425d"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 7,
+   "cause_top3": [
+    "0847e63ee5d58d824390aadcbcf10281c45900c4",
+    "2f018d14f06d54c9528ac41d40e95d7638371e50",
+    "7c88302b0120c22339a283947409b17bd349b075"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "4f5b40c8fb1b12435c8a564dcbcd2abd393f425d",
+    "44cb36d04adb737be1aee32908232003deeb67dd"
+   ],
+   "outcome": "blame_win",
+   "elapsed_ms": 4657
+  },
+  {
+   "id": "openssl-b86b1098fd7e",
+   "fix_commit": "b86b1098fd7ec47e1c9d43a7566bf4e287b1d390",
+   "expected_causes": [
+    "04589b59ef50b1f8a4cec5d15ce172c32e0aa01c"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "f0c58c3212d4796ea25d9baaea992bc5137fde34",
+    "04589b59ef50b1f8a4cec5d15ce172c32e0aa01c",
+    "09280480f986d9725f1ddaa301ceb99776b79f53"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "04589b59ef50b1f8a4cec5d15ce172c32e0aa01c",
+    "09280480f986d9725f1ddaa301ceb99776b79f53",
+    "f0c58c3212d4796ea25d9baaea992bc5137fde34"
+   ],
+   "outcome": "blame_win",
+   "elapsed_ms": 5619
+  },
+  {
+   "id": "openssl-b9cd3ae9af17",
+   "fix_commit": "b9cd3ae9af17583341c911ec3ef2a7e307e958ac",
+   "expected_causes": [
+    "95ac190979ecf38cfe07e79e3f69cf5677adca18"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "95ac190979ecf38cfe07e79e3f69cf5677adca18",
+    "bdbf2df2e685ae653f3c683ce2f734eb0c0888e0",
+    "6255955d08636ed533e36d663983c506533e1316"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "95ac190979ecf38cfe07e79e3f69cf5677adca18"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 2497
+  },
+  {
+   "id": "openssl-bcf81f742dde",
+   "fix_commit": "bcf81f742dded19321dc7f76c1d729f615f8656c",
+   "expected_causes": [
+    "6612d87b897f1f71237e6a7f5a075d46e74d8ac5",
+    "34574f193bf9961256d5b8bdb6950dcc890e0336"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 18,
+   "cause_top3": [
+    "ec15acb6bc554b8f87a519c3519f5bf4d367ded9",
+    "0fb2815b873304d145ed00283454fc9f3bd35e6b",
+    "4bf610bdce3b0e474c5ce7db5be77e152f3649b6"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "57389a3261075cc1266218742434aa749cf3733e",
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 9036
+  },
+  {
+   "id": "openssl-bd9b7d799a87",
+   "fix_commit": "bd9b7d799a8705f29ca0c709a316dc35df0d3837",
+   "expected_causes": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd",
+    "4157a32867e6643da8daee94e836aaa18b9feed6"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087",
+    "fecb3aae22aeda493f348739ebf7943071ecdbe1"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 1677
+  },
+  {
+   "id": "openssl-c02973aa85b9",
+   "fix_commit": "c02973aa85b973de3f702566f48d31be17e54c7b",
+   "expected_causes": [
+    "4169d58c855718d90424fd5da632cf2f2b46e691"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 2,
+   "cause_top3": [
+    "3252fe646b17c1a3cebed4ff8fe35c19c523e222",
+    "4169d58c855718d90424fd5da632cf2f2b46e691",
+    "0f229cce65c1e7a04ed114c04327d75169b6dac3"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "4169d58c855718d90424fd5da632cf2f2b46e691",
+    "3252fe646b17c1a3cebed4ff8fe35c19c523e222"
+   ],
+   "outcome": "blame_win",
+   "elapsed_ms": 1618
+  },
+  {
+   "id": "openssl-c576d35a85d9",
+   "fix_commit": "c576d35a85d9fbd8d84b9d0a0e75afd7eeb8c6b5",
+   "expected_causes": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "b037e3637a492fefe22b5fb12d7206afe6754ccd",
+    "84782b18e404e4970df7afe045077a2e9436680c",
+    "4157a32867e6643da8daee94e836aaa18b9feed6"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 2060
+  },
+  {
+   "id": "openssl-ce58c02c5ba3",
+   "fix_commit": "ce58c02c5ba30efc0d020bb79a38d8a0b679cbea",
+   "expected_causes": [
+    "0113ec8460a918f8bc782130db8f75540b3b1ab2"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "0113ec8460a918f8bc782130db8f75540b3b1ab2",
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "0113ec8460a918f8bc782130db8f75540b3b1ab2"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3875
+  },
+  {
+   "id": "openssl-d6e619527993",
+   "fix_commit": "d6e61952799396d42c73072eaf71e722df9940e4",
+   "expected_causes": [
+    "eff046524b970243196d4622d20ffb8e0aeb208b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "68ef88913e321bdb47eee88118ceba18ed2388cd",
+    "f538b42155283879d1a55708292105437a96700d",
+    "eff046524b970243196d4622d20ffb8e0aeb208b"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 8208
+  },
+  {
+   "id": "openssl-d8ea426e0931",
+   "fix_commit": "d8ea426e09314416d88f1cef9a25acb4caafcf80",
+   "expected_causes": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524",
+    "2230c67f94eaadd75351c36c232192458c821448",
+    "df8f3cc5342b848f8e6e00b866847e67684ce89e"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "6c3edd4f3a8ad16b0b17a3d2507752c78036a524"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 1457
+  },
+  {
+   "id": "openssl-df0ee35b53a6",
+   "fix_commit": "df0ee35b53a6cde959c119a165814d88e4492bb1",
+   "expected_causes": [
+    "edd3b7a309f8767fc7d8a5c4f7d350b53e144c1b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 3,
+   "cause_top3": [
+    "283320281bda4e1b5cfaedb0db723a96325aabb9",
+    "033e987c03e025fa15eeae036578384e65f49af0",
+    "edd3b7a309f8767fc7d8a5c4f7d350b53e144c1b"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "283320281bda4e1b5cfaedb0db723a96325aabb9"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 4493
+  },
+  {
+   "id": "openssl-e97f468589e8",
+   "fix_commit": "e97f468589e807e7f4722b150458edd53f374cd0",
+   "expected_causes": [
+    "6e624a645300d784eaa97ddda29364081ede36d7"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 5,
+   "cause_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "96d7e2733ef66e364f89aa394a6bdd49df48f2ae",
+    "f20a59cb1c21e360f000e541e2e41aceca515929"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 3611
+  },
+  {
+   "id": "openssl-ea7dbd4fee74",
+   "fix_commit": "ea7dbd4fee74c42a5432768a88d1123994477031",
+   "expected_causes": [
+    "70ef40a05e06d055a89c6c8f9309f047e7e834f1"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "23c57f001d997b939f9b7c76ffbf9e81a16b0141",
+    "abdbad370cdf6afb8ab6504fee200c4a8a84d3a8",
+    "9dd90232d537f0ccd457fe1e23f4cbe83917c70a"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "abdbad370cdf6afb8ab6504fee200c4a8a84d3a8",
+    "23c57f001d997b939f9b7c76ffbf9e81a16b0141"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 2105
+  },
+  {
+   "id": "openssl-eb851cc1fb98",
+   "fix_commit": "eb851cc1fb985edfcbeb5710bd671ab6db49bc2d",
+   "expected_causes": [
+    "7e1b7485706c2b11091b5fa897fe496a2faa56cc"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "medium",
+   "cause_abstain_reason": null,
+   "cause_rank": 9,
+   "cause_top3": [
+    "405988f2cca816fdfdf8ad62b1285dcf06822e85",
+    "e3994583a1e4bde9a589c379520d216bc0a0c515",
+    "50ca7e18954d901ee9215a1a4bb3ecf00b95642a"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "tie_miss",
+   "elapsed_ms": 5831
+  },
+  {
+   "id": "openssl-ecb4757b377f",
+   "fix_commit": "ecb4757b377ffb468b39bee76ed6d38f6bf51416",
+   "expected_causes": [
+    "839ffdd11cd48d329a1d89565d62e0be082f9d08"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": true,
+   "cause_confidence": "low",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "839ffdd11cd48d329a1d89565d62e0be082f9d08",
+    "5246183e7a9f9fb1819d50ab40e2fecc68235e0d",
+    "ae6b68b761b9c5f30897747487ea943ccfab53ba"
+   ],
+   "blame_rank": null,
+   "blame_top3": [],
+   "outcome": "cause_win",
+   "elapsed_ms": 4331
+  },
+  {
+   "id": "openssl-f2924392d329",
+   "fix_commit": "f2924392d32968f550afc0051c1108b1d553d6e1",
+   "expected_causes": [
+    "a29d157fdb6d5260888b4505c11f0d360fab16f8"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "a29d157fdb6d5260888b4505c11f0d360fab16f8",
+    "b7a42c6a3c5fe58a613e6d34ee5c23a5c072c5e2",
+    "e6629837a9794e25570f4fa3f2d90b51e00762e1"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 1347
+  },
+  {
+   "id": "openssl-f4174b6db416",
+   "fix_commit": "f4174b6db41650363e41af42e82de9cc7ef09a5e",
+   "expected_causes": [
+    "45a845e40bf68f1ed9aca6d465ddd508996d7d2f"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": null,
+   "cause_top3": [
+    "8bee651213c4755761ed5dd32d416d782cc5fc3c",
+    "e43b44824174fb35309b32db9c1cca5d6fdca74a",
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab"
+   ],
+   "blame_rank": null,
+   "blame_top3": [
+    "ed576acdf591d4164905ab98e89ca5a3b99d90ab",
+    "8bee651213c4755761ed5dd32d416d782cc5fc3c"
+   ],
+   "outcome": "tie_miss",
+   "elapsed_ms": 2329
+  },
+  {
+   "id": "openssl-f7f2874c8a8e",
+   "fix_commit": "f7f2874c8a8e15a10486188bbe86fd2142f74a22",
+   "expected_causes": [
+    "fb43ddceda79f0af5fca88b47c794337f207666e"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "fb43ddceda79f0af5fca88b47c794337f207666e",
+    "c403a1ddff475ae5346ba1b9ee431a5b995a1584",
+    "57c05c57c3aab2755ec6eeae5d1800ac9cbd2f6d"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "fb43ddceda79f0af5fca88b47c794337f207666e"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3388
+  },
+  {
+   "id": "openssl-fd41cfc4a140",
+   "fix_commit": "fd41cfc4a1403b74c0541f19cf0d9762aa29124c",
+   "expected_causes": [
+    "a30823c80f8c1f4ac22fb358cab65ce4e81a5046"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "a30823c80f8c1f4ac22fb358cab65ce4e81a5046",
+    "251c48183b4d8934716ac1e5e66e2a10b81373fe"
+   ],
+   "blame_rank": 1,
+   "blame_top3": [
+    "a30823c80f8c1f4ac22fb358cab65ce4e81a5046"
+   ],
+   "outcome": "tie_hit",
+   "elapsed_ms": 3997
+  },
+  {
+   "id": "openssl-fdab63f53859",
+   "fix_commit": "fdab63f53859695a29c11f7925802a9b78daf161",
+   "expected_causes": [
+    "e869c867c1c405de3b6538586f17b67937556a4b"
+   ],
+   "category": "fixes_trailer",
+   "is_pure_addition": false,
+   "cause_confidence": "high",
+   "cause_abstain_reason": null,
+   "cause_rank": 1,
+   "cause_top3": [
+    "e869c867c1c405de3b6538586f17b67937556a4b",
+    "f3652dff2faab0c0a197fa140984103c0b0a5e88",
+    "d7b659e18510771450b7e4794313902815f9e206"
+   ],
+   "blame_rank": 3,
+   "blame_top3": [
+    "95f35c26f3482e9f05391232d1645fca73da0be5",
+    "2fab90bb5e1937f1c2125eab144f7f6c39e70087",
+    "e869c867c1c405de3b6538586f17b67937556a4b"
+   ],
+   "outcome": "cause_win",
+   "elapsed_ms": 4483
+  }
+ ]
+}
