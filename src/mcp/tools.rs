@@ -187,27 +187,7 @@ fn exec_analyze(params: &AnalyzeParams) -> Result<Value> {
             }
         }
     }
-    let note_saved = if params.save_note {
-        match evaluate_save_note_gate(
-            &report,
-            params.min_confidence,
-            params.min_tier,
-            params.require_verified,
-        ) {
-            Ok(_) => {
-                let _ = save_causal_note(&git, &report)?;
-                true
-            }
-            Err(warn) => {
-                if !report.warnings.contains(&warn) {
-                    report.warnings.push(warn);
-                }
-                false
-            }
-        }
-    } else {
-        false
-    };
+    let note_saved = maybe_save_mcp_note(&git, &mut report, params)?;
     let total_candidates = report.candidates.len();
     let evidence_tier = report_evidence_tier(&report);
     let mut value = serde_json::to_value(&report)?;
@@ -227,6 +207,33 @@ fn exec_analyze(params: &AnalyzeParams) -> Result<Value> {
         }
     }
     Ok(value)
+}
+
+fn maybe_save_mcp_note(
+    git: &impl GitRepo,
+    report: &mut crate::ranking::CauseReport,
+    params: &AnalyzeParams,
+) -> Result<bool> {
+    if !params.save_note {
+        return Ok(false);
+    }
+    match evaluate_save_note_gate(
+        report,
+        params.min_confidence,
+        params.min_tier,
+        params.require_verified,
+    ) {
+        Ok(_) => {
+            let _ = save_causal_note(git, report)?;
+            Ok(true)
+        }
+        Err(warn) => {
+            if !report.warnings.contains(&warn) {
+                report.warnings.push(warn);
+            }
+            Ok(false)
+        }
+    }
 }
 
 fn call_blame(
